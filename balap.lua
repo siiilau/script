@@ -3195,44 +3195,60 @@ local function initLogic()
     syncNotify("LW", v, silent, "Lightweight")
   end
 
-  -- CAHAYA AUTO — tidak pernah mengubah ClockTime atau memulihkan snapshot lama.
+  -- CAHAYA AUTO — tidak pernah mengubah ClockTime. Siang: apa adanya.
+  -- Malam: FLOOD-FILL cahaya via Lighting.Ambient/OutdoorAmbient/Brightness +
+  -- GlobalShadows=false -> terang kayak siang, ga ada gelap/hitam, BUKAN putih
+  -- (post-process tak diangkat). Snapshot nilai asli Lighting dipulihkan pas siang/off.
   local CAHAYA = {
     JAM_MALAM_MULAI = 18,
     JAM_MALAM_AKHIR = 6,
-    -- Malam: BENAR-BENAR terang (bisa kelihatan), TAPI BUKAN putih/bleached.
-    -- Contrast DINAIKKAN (kunci anti-putih: jaga kedalaman & bayangan),
-    -- brightness secukupnya angkat gelap, saturation jaga warna hidup,
-    -- tint warm amber = kehangatan lampu (bukan putih steril).
-    NIGHT_BRIGHTNESS = 0.18,
-    NIGHT_CONTRAST = 0.16,
-    NIGHT_SATURATION = 0.08,
-    NIGHT_TINT = Color3.fromRGB(255, 235, 205),
+    MALAM_AMBIENT = Color3.fromRGB(200, 200, 210),
+    MALAM_OUTDOOR = Color3.fromRGB(200, 200, 210),
+    MALAM_BRIGHTNESS = 3,
   }
-  local autoLightEffect
+  local cahayaSnap = nil
+  local cahayaIsDay = nil
 
   local function apakahMalam()
     local jam = Lighting.ClockTime
     return jam >= CAHAYA.JAM_MALAM_MULAI or jam < CAHAYA.JAM_MALAM_AKHIR
   end
 
+  local function terapkanMalam()
+    if not cahayaSnap then
+      cahayaSnap = {
+        Ambient = Lighting.Ambient,
+        OutdoorAmbient = Lighting.OutdoorAmbient,
+        Brightness = Lighting.Brightness,
+        GlobalShadows = Lighting.GlobalShadows,
+      }
+    end
+    Lighting.Ambient = CAHAYA.MALAM_AMBIENT
+    Lighting.OutdoorAmbient = CAHAYA.MALAM_OUTDOOR
+    Lighting.Brightness = CAHAYA.MALAM_BRIGHTNESS
+    Lighting.GlobalShadows = false
+  end
+
+  local function pulihkanLighting()
+    if cahayaSnap then
+      Lighting.Ambient = cahayaSnap.Ambient
+      Lighting.OutdoorAmbient = cahayaSnap.OutdoorAmbient
+      Lighting.Brightness = cahayaSnap.Brightness
+      Lighting.GlobalShadows = cahayaSnap.GlobalShadows
+      cahayaSnap = nil
+    end
+  end
+
   local function perbaruiCahayaAuto()
     if not State.LightOn or State.Removed then return end
-    if not autoLightEffect or not autoLightEffect.Parent then
-      autoLightEffect = Instance.new("ColorCorrectionEffect")
-      autoLightEffect.Name = "ABSOLUTE_AUTO_LIGHT"
-      autoLightEffect.Brightness = CAHAYA.NIGHT_BRIGHTNESS
-      autoLightEffect.Contrast = CAHAYA.NIGHT_CONTRAST
-      autoLightEffect.Saturation = CAHAYA.NIGHT_SATURATION
-      autoLightEffect.TintColor = CAHAYA.NIGHT_TINT
-      autoLightEffect.Enabled = false
-      autoLightEffect.Parent = Lighting
+    local malam = apakahMalam()
+    if cahayaIsDay == (not malam) then return end
+    cahayaIsDay = not malam
+    if malam then
+      terapkanMalam()
+    else
+      pulihkanLighting()
     end
-    -- 06:00 sampai sebelum 18:00: biarkan siang asli tanpa efek.
-    -- Malam: efek lokal yang membuat gelap BENAR-BENAR terang (brightness naik)
-    -- TAPI BUKAN putih/bleached — contrast tinggi jaga kedalaman & bayangan,
-    -- tint warm amber beri kehangatan lampu, saturation jaga warna hidup.
-    -- ClockTime & Lighting asli tidak disentuh, jadi bukan dijadikan siang.
-    autoLightEffect.Enabled = apakahMalam()
   end
 
   local function bersihkanCahayaAuto()
@@ -3240,11 +3256,8 @@ local function initLogic()
       pcall(function() lightConn:Disconnect() end)
       lightConn = nil
     end
-    if autoLightEffect then
-      pcall(function() autoLightEffect.Enabled = false end)
-      pcall(function() autoLightEffect:Destroy() end)
-      autoLightEffect = nil
-    end
+    pulihkanLighting()
+    cahayaIsDay = nil
   end
 
   -- TANGGA / TALI / PAPAN / BATU (PART RESIZER) — deteksi NAME/ANCESTOR
@@ -3506,7 +3519,7 @@ local function initLogic()
         end
       end)
     else
-      -- Hapus efek saat itu juga; nilai real-time game tidak di-restore dari snapshot.
+      -- Pulihkan Lighting asli saat itu juga (snapshot di-restore, ClockTime tak diubah).
       bersihkanCahayaAuto()
     end
     syncNotify("Light", v, silent, "Cahaya Auto")
