@@ -1728,54 +1728,62 @@ setAnchorState()
 end)
 end
 -- ═══════════════ CAHAYA AUTO (TANPA MENGUBAH WAKTU SERVER) ═══════════════
-local AUTO_LIGHT_EFFECT = nil
-local AUTO_LIGHT_TWEEN = nil
+-- Siang: apa adanya (tanpa efek). Malam: FLOOD-FILL cahaya via Lighting.Ambient /
+-- OutdoorAmbient / Brightness + GlobalShadows=false -> terang kayak siang, ga ada
+-- gelap/hitam, TAPI BUKAN putih (post-process tak diangkat -> ga wash/bleach).
+-- ClockTime tak diubah = tetap malam. Snapshot nilai asli Lighting dipulihkan pas siang/off.
+local AUTO_LIGHT_SNAP = nil
 local AUTO_LIGHT_IS_DAY = nil
+local MALAM_AMBIENT = Color3.fromRGB(200, 200, 210)
+local MALAM_OUTDOOR = Color3.fromRGB(200, 200, 210)
+local MALAM_BRIGHTNESS = 3
 local function waktuSiang()
 local t = Lighting.ClockTime
 return t >= 6 and t <= 17
 end
+local function terapkanMalam()
+if not AUTO_LIGHT_SNAP then
+AUTO_LIGHT_SNAP = {
+Ambient = Lighting.Ambient,
+OutdoorAmbient = Lighting.OutdoorAmbient,
+Brightness = Lighting.Brightness,
+GlobalShadows = Lighting.GlobalShadows,
+}
+end
+Lighting.Ambient = MALAM_AMBIENT
+Lighting.OutdoorAmbient = MALAM_OUTDOOR
+Lighting.Brightness = MALAM_BRIGHTNESS
+Lighting.GlobalShadows = false
+end
+local function pulihkanLighting()
+if AUTO_LIGHT_SNAP then
+Lighting.Ambient = AUTO_LIGHT_SNAP.Ambient
+Lighting.OutdoorAmbient = AUTO_LIGHT_SNAP.OutdoorAmbient
+Lighting.Brightness = AUTO_LIGHT_SNAP.Brightness
+Lighting.GlobalShadows = AUTO_LIGHT_SNAP.GlobalShadows
+AUTO_LIGHT_SNAP = nil
+end
+end
 local function updateAutoLight()
-if not S.lightOn or not AUTO_LIGHT_EFFECT or not AUTO_LIGHT_EFFECT.Parent then return end
+if not S.lightOn then return end
 local isDay = waktuSiang()
 if AUTO_LIGHT_IS_DAY == isDay then return end
 AUTO_LIGHT_IS_DAY = isDay
-if AUTO_LIGHT_TWEEN then pcall(function() AUTO_LIGHT_TWEEN:Cancel() end) end
-local goals
 if isDay then
--- Siang: biarkan asli tanpa efek (netral).
-goals = { Brightness = 0, Contrast = 0, Saturation = 0, TintColor = Color3.fromRGB(255, 255, 255) }
+pulihkanLighting()
 else
--- Malam: BENAR-BENAR terang (bisa kelihatan), TAPI BUKAN putih/bleached — contrast DINAIKKAN (kunci anti-putih: jaga kedalaman & bayangan), brightness secukupnya angkat gelap, tint warm amber (kehangatan lampu, bukan putih steril), saturation jaga warna hidup. ClockTime tak diubah = bukan siang.
-goals = { Brightness = 0.18, Contrast = 0.16, Saturation = 0.08, TintColor = Color3.fromRGB(255, 235, 205) }
-end
-local ok, tw = pcall(function()
-return TweenService:Create(AUTO_LIGHT_EFFECT, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), goals)
-end)
-if ok and tw then
-AUTO_LIGHT_TWEEN = tw
-pcall(function() tw:Play() end)
-else
-for key, value in pairs(goals) do pcall(function() AUTO_LIGHT_EFFECT[key] = value end) end
+terapkanMalam()
 end
 end
 function matikanCahaya(silent)
-if not S.lightOn and not AUTO_LIGHT_EFFECT and not S.lightConn then return end
+if not S.lightOn and not S.lightConn and not AUTO_LIGHT_SNAP then return end
 S.lightOn = false
 if S.lightConn then
 pcall(function() S.lightConn:Disconnect() end)
 S.lightConn = nil
 end
-if AUTO_LIGHT_TWEEN then
-pcall(function() AUTO_LIGHT_TWEEN:Cancel() end)
-AUTO_LIGHT_TWEEN = nil
-end
-if AUTO_LIGHT_EFFECT then
-pcall(function() AUTO_LIGHT_EFFECT:Destroy() end)
-AUTO_LIGHT_EFFECT = nil
-end
+pulihkanLighting()
 AUTO_LIGHT_IS_DAY = nil
-S.oLight = nil
 if UI.waktuBtn then UI.waktuBtn.Text = "T · CAHAYA AUTO · OFF" end
 if not silent then updateChip() end
 end
@@ -1786,18 +1794,9 @@ return
 end
 S.lightOn = true
 S.lightPernahAktif = true
--- Bersihkan efek sisa dari versi lama jika ada.
 local stale = Lighting:FindFirstChild("CAMERA_AUTO_LIGHT")
 if stale then pcall(function() stale:Destroy() end) end
-local effect = Instance.new("ColorCorrectionEffect")
-effect.Name = "CAMERA_AUTO_LIGHT"
-effect.Enabled = true
-effect.Brightness = 0
-effect.Contrast = 0
-effect.Saturation = 0
-effect.TintColor = Color3.fromRGB(255, 255, 255)
-effect.Parent = Lighting
-AUTO_LIGHT_EFFECT = effect
+AUTO_LIGHT_IS_DAY = nil
 updateAutoLight()
 S.lightConn = Lighting:GetPropertyChangedSignal("ClockTime"):Connect(updateAutoLight)
 if UI.waktuBtn then UI.waktuBtn.Text = "T · CAHAYA AUTO · ON" end
