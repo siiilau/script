@@ -322,6 +322,14 @@ local function emoteIsMoving(hum)
       or state == Enum.HumanoidStateType.Climbing
       or state == Enum.HumanoidStateType.Swimming
       or state == Enum.HumanoidStateType.Dead
+    if not moved then
+      -- backup: velocity root part (catch sistem movement custom yang tak update MoveDirection).
+      local root = hum.Parent and hum.Parent:FindFirstChild("HumanoidRootPart")
+      if root then
+        local v = root.AssemblyLinearVelocity
+        moved = (v.X * v.X + v.Z * v.Z) > 2.25
+      end
+    end
   end)
   return moved
 end
@@ -344,7 +352,16 @@ emoteStop = function(reason)
   else
     setEmoteStatus("Tidak ada emote aktif")
   end
-end
+  end
+
+-- Backup poll: berhenti emote jika karakter bergerak (catch sistem movement custom
+-- yang tidak memicu event Running/StateChanged). Velocity root part sebagai fallback.
+catat(RunService.Heartbeat:Connect(function()
+  if not activeEmoteTrack then return end
+  local hum = getHum()
+  if not hum then return end
+  if emoteIsMoving(hum) then emoteStop("karakter bergerak") end
+end))
 
 local function playSingleEmote(name)
   local assetId = EMOTE_CATALOG[name]
