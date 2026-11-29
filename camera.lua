@@ -956,12 +956,21 @@ end
 local function emoteIsMovementState(hum)
     if not hum then return true end
     local state = hum:GetState()
-    return hum.MoveDirection.Magnitude > 0.05
+    if hum.MoveDirection.Magnitude > 0.05
         or state == Enum.HumanoidStateType.Jumping
         or state == Enum.HumanoidStateType.Freefall
         or state == Enum.HumanoidStateType.FallingDown
         or state == Enum.HumanoidStateType.Climbing
-        or state == Enum.HumanoidStateType.Swimming
+        or state == Enum.HumanoidStateType.Swimming then
+        return true
+    end
+    -- backup: velocity root part (catch sistem movement custom yang tak update MoveDirection).
+    local root = hum.Parent and hum.Parent:FindFirstChild("HumanoidRootPart")
+    if root then
+        local v = root.AssemblyLinearVelocity
+        if (v.X * v.X + v.Z * v.Z) > 2.25 then return true end
+    end
+    return false
 end
 local function setEmoteStatus(text)
     if UI.emoteNow and UI.emoteNow.Parent then UI.emoteNow.Text = text end
