@@ -1,6 +1,6 @@
 --========================================================
 --  ABSOLUTE V1.1 — LOCAL ONLY
---  Tab: MOVE/VISUAL • EMOTE • TITIK • SYSTEM
+--  Tab: MOVE/VISUAL • TITIK • SYSTEM
 --  Keybind: G=GUI  Q=Speed  C=Shift  LShift=Tengah
 --           F=Moon  R=Hide  T=Cahaya  X=Resize  K×2=Rejoin
 --========================================================
@@ -257,169 +257,15 @@ local function getHum()
   return c and c:FindFirstChildOfClass("Humanoid")
 end
 
-local EMOTE_CATALOG = {
-        -- 24 emote pilihan (dipangkas dari 489) — urutan abjad.
-        ["Baby Dance"] = 4265725525,
-        ["Beckon"] = 5230598276,
-        ["BLACKPINK As If It's Your Last"] = 18855536648,
-        ["BLACKPINK Pink Venom - Get em Get em Get em"] = 14548619594,
-        ["Bodybuilder"] = 3333387824,
-        ["Bone Chillin' Bop"] = 15122972413,
-        ["Bored"] = 5230599789,
-        ["BURBERRY LOLA ATTITUDE - NIMBUS"] = 10147821284,
-        ["Cower"] = 4940563117,
-        ["Cuco - Levitate"] = 15698404340,
-        ["Dizzy"] = 3361426436,
-        ["Dolphin Dance"] = 5918726674,
-        ["Dorky Dance"] = 4212455378,
-        ["Elton John - Elevate"] = 11394033602,
-        ["Fancy Feet"] = 3333432454,
-        ["Fashion Roadkill"] = 136831243854748,
-        ["Festive Dance"] = 15679621440,
-        ["Floss Dance"] = 5917459365,
-        ["Greatest"] = 3338042785,
-        ["Hype Dance"] = 3695333486,
-        ["Mae Stephens - Piano Hands"] = 16553163212,
-        ["Nicki Minaj That's That Super Bass"] = 15571446961,
-        ["Olivia Rodrigo Head Bop"] = 15517864808,
-        ["Olympic Dismount"] = 18665825805,
-}
-
-local EMOTE_CATALOG_NAMES = {}
-for name in pairs(EMOTE_CATALOG) do table.insert(EMOTE_CATALOG_NAMES, name) end
-table.sort(EMOTE_CATALOG_NAMES, function(a, b) return a:lower() < b:lower() end)
-local EMOTE_PAGE_SIZE = 24
-local EMOTE_FAVORITES = (type(GENVS.ABSOLUTE_EMOTE_FAVORITES) == "table")
-  and GENVS.ABSOLUTE_EMOTE_FAVORITES or {}
-local emoteLoop = false
-local activeEmoteTrack, activeEmoteAnimation
-local emoteStatusLabel
-local emoteStop
-
-local function currentRigName()
-  local hum = getHum()
-  if not hum then return "belum siap" end
-  if hum.RigType == Enum.HumanoidRigType.R6 then return "R6" end
-  if hum.RigType == Enum.HumanoidRigType.R15 then return "R15" end
-  return "tidak diketahui"
+-- cache hum/hrp per karakter: hindari FindFirstChild tiap frame di shiftlock/moonwalk/tengah.
+local cachedHum, cachedHrp
+local function refreshCharCache()
+  local c = getChar()
+  cachedHum = c and c:FindFirstChildOfClass("Humanoid")
+  cachedHrp = c and c:FindFirstChild("HumanoidRootPart")
 end
-
-local function setEmoteStatus(text)
-  if emoteStatusLabel and emoteStatusLabel.Parent then
-    emoteStatusLabel.Text = tostring(text)
-  end
-end
-
-local function emoteIsMoving(hum)
-  if not hum then return false end
-  local moved = false
-  pcall(function()
-    local state = hum:GetState()
-    moved = hum.MoveDirection.Magnitude > 0.05
-      or state == Enum.HumanoidStateType.Jumping
-      or state == Enum.HumanoidStateType.Freefall
-      or state == Enum.HumanoidStateType.FallingDown
-      or state == Enum.HumanoidStateType.Climbing
-      or state == Enum.HumanoidStateType.Swimming
-      or state == Enum.HumanoidStateType.Dead
-    if not moved then
-      -- backup: velocity root part (catch sistem movement custom yang tak update MoveDirection).
-      local root = hum.Parent and hum.Parent:FindFirstChild("HumanoidRootPart")
-      if root then
-        local v = root.AssemblyLinearVelocity
-        moved = (v.X * v.X + v.Z * v.Z) > 2.25
-      end
-    end
-  end)
-  return moved
-end
-
-emoteStop = function(reason)
-  local track, animation = activeEmoteTrack, activeEmoteAnimation
-  activeEmoteTrack, activeEmoteAnimation = nil, nil
-  if track then
-    pcall(function() track:Stop(0.12) end)
-    pcall(function() track:Destroy() end)
-  end
-  if animation then pcall(function() animation:Destroy() end) end
-  if not track and not animation then return end
-  if reason == "unload" then
-    setEmoteStatus("Emote dihentikan · script dibersihkan")
-  elseif reason and reason ~= "selesai" then
-    setEmoteStatus("Emote dihentikan · " .. tostring(reason))
-  elseif reason == "selesai" then
-    setEmoteStatus("Emote selesai")
-  else
-    setEmoteStatus("Tidak ada emote aktif")
-  end
-  end
-
--- Backup poll: berhenti emote jika karakter bergerak (catch sistem movement custom
--- yang tidak memicu event Running/StateChanged). Velocity root part sebagai fallback.
-catat(RunService.Heartbeat:Connect(function()
-  if not activeEmoteTrack then return end
-  local hum = getHum()
-  if not hum then return end
-  if emoteIsMoving(hum) then emoteStop("karakter bergerak") end
-end))
-
-local function playSingleEmote(name)
-  local assetId = EMOTE_CATALOG[name]
-  if not assetId then return end
-  local char = getChar()
-  local hum = char and char:FindFirstChildOfClass("Humanoid")
-  if not hum or hum.Health <= 0 then
-    setEmoteStatus("Karakter belum siap")
-    if toast then toast("Karakter belum siap untuk emote", Warna.Kuning) end
-    return
-  end
-  if emoteIsMoving(hum) then
-    setEmoteStatus("Berhenti bergerak dulu untuk emote")
-    if toast then toast("Berhenti dulu untuk memainkan emote", Warna.Kuning) end
-    return
-  end
-
-  if emoteStop then emoteStop("ganti emote") end
-  local animation = Instance.new("Animation")
-  animation.AnimationId = "rbxassetid://" .. tostring(assetId)
-  local animator = hum:FindFirstChildOfClass("Animator")
-  if not animator then
-    animator = Instance.new("Animator")
-    animator.Parent = hum
-  end
-  local ok, track = pcall(function() return animator:LoadAnimation(animation) end)
-  if (not ok or not track) then
-    ok, track = pcall(function() return hum:LoadAnimation(animation) end)
-  end
-  if not ok or not track then
-    pcall(function() animation:Destroy() end)
-    setEmoteStatus("Emote gagal dimuat · cek izin asset/game")
-    if toast then toast("Emote tidak bisa dimuat oleh Roblox", Warna.Merah) end
-    return
-  end
-
-  activeEmoteTrack, activeEmoteAnimation = track, animation
-  local played = pcall(function()
-    track.Priority = Enum.AnimationPriority.Action
-    track.Looped = emoteLoop
-    track:Play(0.15, 1, 1)
-  end)
-  if not played then
-    if emoteStop then emoteStop("tidak bisa diputar") end
-    if toast then toast("Emote tidak bisa diputar oleh Roblox", Warna.Merah) end
-    return
-  end
-  setEmoteStatus("Memutar: " .. tostring(name) .. " · Rig " .. currentRigName())
-  task.delay(2.5, function()
-    if activeEmoteTrack ~= track then return end
-    local okPlaying, playing = pcall(function() return track.IsPlaying end)
-    local okLength, length = pcall(function() return track.Length end)
-    if not okPlaying or not playing or (okLength and length <= 0) then
-      if emoteStop then emoteStop("asset ditolak/tidak cocok dengan rig atau game") end
-      if toast then toast("Emote mungkin tidak cocok dengan rig atau tidak diizinkan game", Warna.Merah) end
-    end
-  end)
-end
+catat(LocalPlayer.CharacterAdded:Connect(function() task.defer(refreshCharCache) end))
+if LocalPlayer.Character then task.defer(refreshCharCache) end
 
 -- [6] TITIK LOKAL ---------------------------------------
 local TITIK_FILE = "ABSOLUTE_TITIK.json"
@@ -1414,7 +1260,7 @@ ledSweep(accent, Warna.Biru, Warna.Putih, Warna.Ungu2, 2.6)
 -- [13] TAB BAR ------------------------------------------
 local function buildUI()
   tabBtns = {}
-  local tabLabels = {"MOVE / VISUAL", "EMOTE", "TITIK", "SYSTEM"}
+  local tabLabels = {"MOVE / VISUAL", "TITIK", "SYSTEM"}
   local tabColors = {Warna.Ungu2, Warna.Biru2, Warna.Hijau2, Warna.AbuGelap}
   kontenTabs = {}
   for i, lbl in ipairs(tabLabels) do
@@ -2204,310 +2050,7 @@ local function buildUI()
     LayoutOrder = titikNext(),
   }, scrollTitik)
 
-  -- [15b] TAB 2: EMOTE / ANIMASI -------------------------
-  local kontenEmote = buat("Frame", {
-    Position = UDim2.new(0, 0, 0, 80),
-    Size = UDim2.new(1, 0, 1, -110),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    Visible = false,
-  }, panel)
-  local scrollEmote = buat("ScrollingFrame", {
-    Position = UDim2.new(0, 12, 0, 2),
-    Size = UDim2.new(1, -24, 1, -6),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 4,
-    ScrollBarImageColor3 = Warna.Ungu2,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-  }, kontenEmote)
-  buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollEmote)
-
-  buatHeader(scrollEmote, "Browser Animasi / Emote")
-  local emoteRigInfo = buat("TextLabel", {
-    BackgroundColor3 = Warna.AbuItem,
-    Size = UDim2.new(1, 0, 0, 34),
-    FontFace = fnt("med"), TextSize = 10,
-    TextColor3 = Warna.TeksGelap,
-    TextWrapped = true,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    Text = "24 emote • Rig " .. currentRigName(),
-    LayoutOrder = nextOrder(),
-  }, scrollEmote)
-  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, emoteRigInfo)
-  buat("UIPadding", {PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 7)}, emoteRigInfo)
-
-  emoteStatusLabel = buat("TextLabel", {
-    BackgroundTransparency = 1,
-    Size = UDim2.new(1, 0, 0, 20),
-    FontFace = fnt("med"), TextSize = 10,
-    TextColor3 = Warna.AbuTeks,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    TextTruncate = Enum.TextTruncate.AtEnd,
-    Text = "Tidak ada emote aktif",
-    LayoutOrder = nextOrder(),
-  }, scrollEmote)
-
-  local emoteControls = buat("Frame", {
-    BackgroundTransparency = 1,
-    Size = UDim2.new(1, 0, 0, 32),
-    LayoutOrder = nextOrder(),
-  }, scrollEmote)
-  local btnLoopEmote = buat("TextButton", {
-    BackgroundColor3 = Warna.Gray,
-    Size = UDim2.new(0.5, -3, 1, 0),
-    FontFace = fnt("bold"), TextSize = 10,
-    TextColor3 = Warna.Putih,
-    Text = "↻ LOOP: OFF",
-    AutoButtonColor = false,
-  }, emoteControls)
-  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, btnLoopEmote)
-  local emoteFavoritesOnly = false
-  local btnEmoteFavorites = buat("TextButton", {
-    BackgroundColor3 = Warna.Card2,
-    Position = UDim2.new(0.5, 3, 0, 0),
-    Size = UDim2.new(0.5, -3, 1, 0),
-    FontFace = fnt("bold"), TextSize = 9,
-    TextColor3 = Warna.Putih,
-    Text = "★ FAVORIT SAJA",
-    AutoButtonColor = false,
-  }, emoteControls)
-  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, btnEmoteFavorites)
-
-  local btnStopEmote = buat("TextButton", {
-    BackgroundColor3 = Warna.Merah,
-    Size = UDim2.new(1, 0, 0, 28),
-    FontFace = fnt("bold"), TextSize = 10,
-    TextColor3 = Warna.Putih,
-    Text = "■ STOP EMOTE",
-    AutoButtonColor = false,
-    LayoutOrder = nextOrder(),
-  }, scrollEmote)
-  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, btnStopEmote)
-
-  local emoteSearchBox = buat("TextBox", {
-    BackgroundColor3 = Warna.AbuItem,
-    Size = UDim2.new(1, 0, 0, 30),
-    FontFace = fnt("med"), TextSize = 11,
-    TextColor3 = Warna.TeksGelap,
-    PlaceholderText = "Cari dari 24 emote...",
-    PlaceholderColor3 = Warna.AbuTeks,
-    Text = "", ClearTextOnFocus = false,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    LayoutOrder = nextOrder(),
-  }, scrollEmote)
-  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, emoteSearchBox)
-  buat("UIPadding", {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10)}, emoteSearchBox)
-
-  local emoteList = buat("ScrollingFrame", {
-    Name = "AbsoluteEmoteList",
-    BackgroundColor3 = Warna.AbuItem,
-    BackgroundTransparency = 0.15,
-    Size = UDim2.new(1, 0, 0, 360),
-    BorderSizePixel = 0,
-    ScrollBarThickness = 4,
-    ScrollBarImageColor3 = Warna.Ungu2,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-    LayoutOrder = nextOrder(),
-  }, scrollEmote)
-  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, emoteList)
-  buat("UIListLayout", {Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder}, emoteList)
-
-  local emotePage = 1
-  local emotePageControls = buat("Frame", {
-    BackgroundTransparency = 1,
-    Size = UDim2.new(1, 0, 0, 28),
-    LayoutOrder = nextOrder(),
-  }, scrollEmote)
-  local btnEmotePrev = buat("TextButton", {
-    BackgroundColor3 = Warna.Card2,
-    Size = UDim2.new(0.28, -2, 1, 0),
-    FontFace = fnt("bold"), TextSize = 10,
-    TextColor3 = Warna.Putih, Text = "‹ SEBELUM",
-    AutoButtonColor = false,
-  }, emotePageControls)
-  buat("UICorner", {CornerRadius = UDim.new(0, 7)}, btnEmotePrev)
-  local emotePageLabel = buat("TextLabel", {
-    BackgroundTransparency = 1,
-    Position = UDim2.new(0.28, 0, 0, 0),
-    Size = UDim2.new(0.44, 0, 1, 0),
-    FontFace = fnt("med"), TextSize = 9,
-    TextColor3 = Warna.AbuTeks,
-    TextWrapped = true,
-    Text = "...",
-  }, emotePageControls)
-  local btnEmoteNext = buat("TextButton", {
-    BackgroundColor3 = Warna.Card2,
-    Position = UDim2.new(0.72, 2, 0, 0),
-    Size = UDim2.new(0.28, -2, 1, 0),
-    FontFace = fnt("bold"), TextSize = 10,
-    TextColor3 = Warna.Putih, Text = "LANJUT ›",
-    AutoButtonColor = false,
-  }, emotePageControls)
-  buat("UICorner", {CornerRadius = UDim.new(0, 7)}, btnEmoteNext)
-
-  local function setEmoteLoop(on)
-    emoteLoop = on and true or false
-    btnLoopEmote.Text = emoteLoop and "↻ LOOP: ON" or "↻ LOOP: OFF"
-    btnLoopEmote.BackgroundColor3 = emoteLoop and Warna.Hijau2 or Warna.Gray
-    if activeEmoteTrack then pcall(function() activeEmoteTrack.Looped = emoteLoop end) end
-  end
-
-  local function renderEmoteList(resetPage)
-    if not emoteList or not emoteList.Parent then return end
-    if resetPage then emotePage = 1 end
-    local query = string.lower(tostring(emoteSearchBox.Text or ""))
-    local matched = {}
-    for _, name in ipairs(EMOTE_CATALOG_NAMES) do
-      if (not emoteFavoritesOnly or EMOTE_FAVORITES[name])
-        and (query == "" or string.find(string.lower(name), query, 1, true)) then
-        table.insert(matched, name)
-      end
-    end
-    local totalPages = math.max(1, math.ceil(#matched / EMOTE_PAGE_SIZE))
-    emotePage = math.clamp(emotePage, 1, totalPages)
-    for _, child in ipairs(emoteList:GetChildren()) do
-      if child.Name == "AbsoluteEmoteRow" or child.Name == "AbsoluteEmoteEmpty" then
-        child:Destroy()
-      end
-    end
-    if #matched == 0 then
-      buat("TextLabel", {
-        Name = "AbsoluteEmoteEmpty",
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, -8, 0, 34),
-        FontFace = fnt("med"), TextSize = 10,
-        TextColor3 = Warna.AbuTeks,
-        Text = "Tidak ada emote yang cocok",
-        LayoutOrder = 1,
-      }, emoteList)
-    else
-      local first = (emotePage - 1) * EMOTE_PAGE_SIZE + 1
-      local last = math.min(first + EMOTE_PAGE_SIZE - 1, #matched)
-      local order = 0
-      for index = first, last do
-        order += 1
-        local name = matched[index]
-        local row = buat("Frame", {
-          Name = "AbsoluteEmoteRow",
-          BackgroundColor3 = Warna.Card2,
-          Size = UDim2.new(1, -6, 0, 28),
-          BorderSizePixel = 0,
-          LayoutOrder = order,
-        }, emoteList)
-        buat("UICorner", {CornerRadius = UDim.new(0, 7)}, row)
-        local playButton = buat("TextButton", {
-          BackgroundTransparency = 1,
-          Size = UDim2.new(1, -38, 1, 0),
-          FontFace = fnt("med"), TextSize = 10,
-          TextColor3 = Warna.Putih,
-          TextXAlignment = Enum.TextXAlignment.Left,
-          TextTruncate = Enum.TextTruncate.AtEnd,
-          Text = "▶  " .. name,
-          AutoButtonColor = false,
-        }, row)
-        local favButton = buat("TextButton", {
-          BackgroundTransparency = 1,
-          Position = UDim2.new(1, -36, 0, 0),
-          Size = UDim2.fromOffset(32, 28),
-          FontFace = fnt("bold"), TextSize = 16,
-          TextColor3 = EMOTE_FAVORITES[name] and Warna.Kuning or Warna.AbuGelap,
-          Text = EMOTE_FAVORITES[name] and "★" or "☆",
-          AutoButtonColor = false,
-        }, row)
-        playButton.MouseButton1Click:Connect(function()
-          ripple(playButton, Warna.Ungu2)
-          playSingleEmote(name)
-        end)
-        favButton.MouseButton1Click:Connect(function()
-          if EMOTE_FAVORITES[name] then
-            EMOTE_FAVORITES[name] = nil
-          else
-            EMOTE_FAVORITES[name] = true
-          end
-          pcall(function() GENVS.ABSOLUTE_EMOTE_FAVORITES = EMOTE_FAVORITES end)
-          if emoteFavoritesOnly then renderEmoteList(false) else
-            favButton.Text = EMOTE_FAVORITES[name] and "★" or "☆"
-            favButton.TextColor3 = EMOTE_FAVORITES[name] and Warna.Kuning or Warna.AbuGelap
-          end
-        end)
-      end
-    end
-    local firstShown = #matched == 0 and 0 or ((emotePage - 1) * EMOTE_PAGE_SIZE + 1)
-    local lastShown = math.min(emotePage * EMOTE_PAGE_SIZE, #matched)
-    emotePageLabel.Text = string.format("%d–%d / %d · %d/%d", firstShown, lastShown, #matched, emotePage, totalPages)
-    btnEmotePrev.AutoButtonColor = emotePage > 1
-    btnEmoteNext.AutoButtonColor = emotePage < totalPages
-    emoteRigInfo.Text = "24 emote • Rig " .. currentRigName()
-  end
-
-  btnLoopEmote.MouseButton1Click:Connect(function()
-    setEmoteLoop(not emoteLoop)
-    toast(emoteLoop and "Auto loop emote ON" or "Auto loop emote OFF", emoteLoop and Warna.Hijau or Warna.Kuning)
-  end)
-  btnEmoteFavorites.MouseButton1Click:Connect(function()
-    emoteFavoritesOnly = not emoteFavoritesOnly
-    btnEmoteFavorites.Text = emoteFavoritesOnly and "★ SEMUA EMOTE" or "★ FAVORIT SAJA"
-    btnEmoteFavorites.BackgroundColor3 = emoteFavoritesOnly and Warna.Ungu or Warna.Card2
-    renderEmoteList(true)
-  end)
-  btnStopEmote.MouseButton1Click:Connect(function()
-    if emoteStop then emoteStop("dihentikan manual") end
-  end)
-  emoteSearchBox:GetPropertyChangedSignal("Text"):Connect(function()
-    renderEmoteList(true)
-  end)
-  btnEmotePrev.MouseButton1Click:Connect(function()
-    emotePage = math.max(1, emotePage - 1)
-    renderEmoteList(false)
-  end)
-  btnEmoteNext.MouseButton1Click:Connect(function()
-    emotePage += 1
-    renderEmoteList(false)
-  end)
-  renderEmoteList(true)
-
-  local emoteMotionConnections = {}
-  local function hookEmoteCharacter(char)
-    for _, connection in ipairs(emoteMotionConnections) do
-      pcall(function() connection:Disconnect() end)
-    end
-    table.clear(emoteMotionConnections)
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if not hum then return end
-    local runningConn = hum.Running:Connect(function(speed)
-      if speed > 0.5 and emoteStop then emoteStop("bergerak") end
-    end)
-    table.insert(emoteMotionConnections, runningConn)
-    catat(runningConn)
-    local stateConn = hum.StateChanged:Connect(function(_, state)
-      if state == Enum.HumanoidStateType.Jumping
-        or state == Enum.HumanoidStateType.Freefall
-        or state == Enum.HumanoidStateType.FallingDown
-        or state == Enum.HumanoidStateType.Climbing
-        or state == Enum.HumanoidStateType.Swimming
-        or state == Enum.HumanoidStateType.Dead then
-        if emoteStop then emoteStop("karakter bergerak") end
-      end
-    end)
-    table.insert(emoteMotionConnections, stateConn)
-    catat(stateConn)
-    setEmoteStatus("Siap memainkan emote · Rig " .. currentRigName())
-  end
-  if LocalPlayer.Character then hookEmoteCharacter(LocalPlayer.Character) end
-  catat(LocalPlayer.CharacterAdded:Connect(function(char)
-    if emoteStop then emoteStop("respawn") end
-    task.defer(function()
-      if not State.Removed then hookEmoteCharacter(char) end
-    end)
-  end))
-
   -- urutan kontenTabs
-  table.insert(kontenTabs, kontenEmote)
   table.insert(kontenTabs, kontenTitik)
   table.insert(kontenTabs, kontenSistem)
 
@@ -2812,9 +2355,8 @@ local function initLogic()
       if hum then hum.AutoRotate = false end
       pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_SHIFTLOCK") end)
       RunService:BindToRenderStep("ABSOLUTE_SHIFTLOCK", Enum.RenderPriority.Character.Value + 1, function()
-        local char = getChar()
-        local h = char and char:FindFirstChildOfClass("Humanoid")
-        local r = char and char:FindFirstChild("HumanoidRootPart")
+        local h, r = cachedHum, cachedHrp
+        if not (h and h.Parent and r and r.Parent) then refreshCharCache(); h, r = cachedHum, cachedHrp end
         if h and sedangDuduk(h) then
           if not h.AutoRotate then h.AutoRotate = true end
           return
@@ -2846,9 +2388,8 @@ local function initLogic()
       if hum then hum.AutoRotate = false end
       pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_MOONWALK") end)
       RunService:BindToRenderStep("ABSOLUTE_MOONWALK", Enum.RenderPriority.Character.Value + 1, function(dt)
-        local char = getChar()
-        local h = char and char:FindFirstChildOfClass("Humanoid")
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
+        local h, hrp = cachedHum, cachedHrp
+        if not (h and h.Parent and hrp and hrp.Parent) then refreshCharCache(); h, hrp = cachedHum, cachedHrp end
         if h and sedangDuduk(h) then
           if not h.AutoRotate then h.AutoRotate = true end
           return
@@ -2943,10 +2484,13 @@ local function initLogic()
       end
       pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_TENGAH") end)
       RunService:BindToRenderStep("ABSOLUTE_TENGAH", Enum.RenderPriority.Camera.Value + 1, function()
-        local h = getHum()
+        local h = cachedHum
+        if not (h and h.Parent) then refreshCharCache(); h = cachedHum end
         if h and h.Health > 0 then
-          UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
-          if sltUGS then
+          if UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
+            UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+          end
+          if sltUGS and sltUGS.RotationType ~= Enum.RotationType.CameraRelative then
             pcall(function() sltUGS.RotationType = Enum.RotationType.CameraRelative end)
           end
           if not sltTweening and h.CameraOffset ~= Vector3.zero then
@@ -3565,7 +3109,6 @@ local function initLogic()
     pcall(setFeature, "Tangga", false, true) -- FIX: restore ukuran part tangga/tali/papan/batu
     pcall(setFeature, "LW", false, true)
     pcall(setFeature, "Light", false, true)
-    pcall(function() if emoteStop then emoteStop("unload") end end)
     pcall(bersihkanCahayaAuto)
     pcall(setFeature, "Cuaca", false, true)
     pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_SHIFTLOCK") end)
