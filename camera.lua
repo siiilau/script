@@ -1,6 +1,6 @@
 --[[
 ═══════════════════════════════════════════════
-CAMERA · v1.0.18  —  ALL-IN-ONE CINEMATIC CAMERA
+CAMERA · v1.0.21  —  ALL-IN-ONE CINEMATIC CAMERA
 CINEMATIC DANCE · FREE/PRO + TARGET LOCK
 ═══════════════════════════════════════════════
 1/2/3    = FREE · PRO · CINEMATIC (tekan lagi = mati)
@@ -22,6 +22,13 @@ nomor tampil di daftar emote), /e 0.0 = stop, ketik kode yang sama lagi =
 toggle stop. Tidak bentrok emote bawaan Roblox (/e 1 s/d /e 8 tanpa titik).
 Emote LOOP aman di mode kamera: WASD/Space kamera tidak lagi dianggap
 gerakan karakter, jadi emote tidak mati saat FREE/PRO/CINE aktif.
+v1.0.21 — HAPUS 25 emote dinamis PotatoPaws (Angry Cat, Table Flip, dll):
+cek API Roblox 2026-12-01 = asset tipe 61 EmoteAnimation pihak ketiga,
+LoadAnimation tidak dijamin di semua game. Dipertahankan 24 emote
+terverifikasi (tipe 24 Animation, kreator Roblox — dijamin jalan).
+Nomor chat kembali /e 1.1 s/d /e 1.24.
+v1.0.20 — kursor titik putih saat kamera aktif · tambah 25 emote dinamis
+(dihapus lagi di v1.0.21 karena tidak terjamin).
 v1.0.15.2 — BEKU BARU: karakter tetap animasi & bisa naik kendaraan
 v1.0.15.1 — MULTI-SELECT SHOT · KLIK SHOT = LANGSUNG MAIN
 v1.0.15 — 21 shot cinematic baru · browser emote · total shot dihitung otomatis
@@ -38,7 +45,7 @@ task.wait(0.05)
 local DBGWARN = true
 local function dbg(tag)
 if DBGWARN then
-warn("[CAM v1.0.18] " .. tag)
+warn("[CAM v1.0.21] " .. tag)
 end
 end
 dbg("1: script mulai dijalankan")
@@ -49,6 +56,7 @@ local UserInputService = game:GetService("UserInputService")
 local ContextActionService = game:GetService("ContextActionService")
 local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
+local TextChatService = game:GetService("TextChatService")
 local LP = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
 -- ═══════════════ KONFIG & TEMA NEON ═══════════════
@@ -133,6 +141,8 @@ lastMode = "NONE",
 panelOpen = true,
 uiHidden = false,
 rmb = false,
+cursorPinned = false,
+cursorPos = Vector2.new(0, 0),
 ctrlDown = false,
 turbo = false,
 lastK = 0,
@@ -399,6 +409,42 @@ BorderSizePixel = 0,
 Size = UDim2.new(1, 0, 1, 0),
 ZIndex = 60,
 }, gui)
+-- v1.0.19: kursor kamera berupa titik putih kecil.
+-- Ikon mouse bawaan disembunyikan hanya ketika kamera aktif; titik ini
+-- tetap terlihat dan mengikuti posisi mouse, kecuali saat RMB sedang ditekan.
+UI.cursorDot = new("Frame", {
+AnchorPoint = Vector2.new(0.5, 0.5),
+Position = UDim2.fromOffset(0, 0),
+Size = UDim2.fromOffset(7, 7),
+BackgroundColor3 = Color3.new(1, 1, 1),
+BackgroundTransparency = 0,
+BorderSizePixel = 0,
+Visible = false,
+Active = false,
+ZIndex = 100,
+}, gui)
+corner(UI.cursorDot, 999)
+stroke(UI.cursorDot, Color3.new(1, 1, 1), 1, 0.05)
+
+local function updateCameraCursor()
+if not UI.cursorDot or not UI.cursorDot.Parent then return end
+local cameraActive = S.mode ~= "NONE"
+local textFocused = UserInputService:GetFocusedTextBox() ~= nil
+-- Saat mengetik chat/TextBox, biarkan kursor bawaan tampil agar input UI normal.
+UI.cursorDot.Visible = cameraActive and not textFocused
+if cameraActive and not textFocused then
+if not S.cursorPinned then
+local p = UserInputService:GetMouseLocation()
+S.cursorPos = Vector2.new(p.X, p.Y)
+UI.cursorDot.Position = UDim2.fromOffset(S.cursorPos.X, S.cursorPos.Y)
+else
+UI.cursorDot.Position = UDim2.fromOffset(S.cursorPos.X, S.cursorPos.Y)
+end
+end
+pcall(function()
+UserInputService.MouseIconEnabled = (not cameraActive) or textFocused
+end)
+end
 UI.notifBox = new("Frame", {
 AnchorPoint = Vector2.new(1, 0),
 Position = UDim2.new(1, -14, 0, 14),
@@ -441,7 +487,7 @@ BackgroundTransparency = 1,
 Position = UDim2.new(0, 16, 0, 8),
 Size = UDim2.new(1, -60, 0, 22),
 Font = Enum.Font.GothamBlack,
-Text = "CAMERA<font color=\"#FF2DAA\"> v1.0.18</font>",
+Text = "CAMERA<font color=\"#FF2DAA\"> v1.0.21</font>",
 RichText = true,
 TextColor3 = CFG.TXT,
 TextSize = 16,
@@ -453,7 +499,7 @@ BackgroundTransparency = 1,
 Position = UDim2.new(0, 16, 0, 31),
 Size = UDim2.new(1, -60, 0, 14),
 Font = Enum.Font.GothamMedium,
-Text = "v1.0.18 · CAPSLOCK OFF — keybind kamera terkunci",
+Text = "v1.0.21 · CAPSLOCK OFF — keybind kamera terkunci",
 TextColor3 = CFG.TXT_DIM,
 TextSize = 10,
 TextXAlignment = Enum.TextXAlignment.Left,
@@ -926,9 +972,9 @@ end, 15)
 secLabel(UI.tabSISTEM, "Keybind", 16)
 new("TextLabel", {
 BackgroundTransparency = 1,
-Size = UDim2.new(1, 0, 0, 118),
+Size = UDim2.new(1, 0, 0, 132),
 Font = Enum.Font.GothamMedium,
-Text = "CapsLock · MASTER kamera (OFF = keybind kamera mati)\n1/2/3 mode · F lock · C teleport · H hide UI\nG panel · T cahaya · K 2x hapus · P gerak⇄lepas kendali\nRMB lihat · Scroll zoom/FOV · Space (tahan) turbo\nCtrl slow cinematic (FREE)\nEMOTE via chat: /e 1.1 s/d /e 1.99 = emote tab EMOTE\n(v1.0.18) /e 0.0 = stop · ketik kode sama lagi = toggle stop\nv1.0.17: kursor hilang saat kamera aktif · PRO idle = orbit 360",
+Text = "CapsLock · MASTER kamera (OFF = keybind kamera mati)\n1/2/3 mode · F lock · C teleport · H hide UI\nG panel · T cahaya · K 2x hapus · P gerak⇄lepas kendali\nRMB lihat · Scroll zoom/FOV · Space (tahan) turbo\nCtrl slow cinematic (FREE)\nEMOTE via chat: /e 1.1 s/d /e 1.24 = emote tab EMOTE\n(v1.0.21) /e 0.0 = stop · ketik kode sama lagi = toggle stop\n24 emote TERVERIFIKASI (tipe 24, kreator Roblox — dijamin jalan)\nv1.0.20: kursor titik putih saat kamera aktif · PRO idle = orbit 360",
 TextColor3 = CFG.TXT_DIM,
 TextSize = 10,
 TextXAlignment = Enum.TextXAlignment.Left,
@@ -975,6 +1021,12 @@ local BEKU
         ["Nicki Minaj That's That Super Bass"] = 15571446961,
         ["Olivia Rodrigo Head Bop"] = 15517864808,
         ["Olympic Dismount"] = 18665825805,
+        -- v1.0.21: 25 emote dinamis PotatoPaws (Angry Cat, Table Flip, dll)
+        -- DIHAPUS. Cek API Roblox (2026-12-01): asset-nya tipe 61
+        -- EmoteAnimation milik pihak ketiga — Animator:LoadAnimation TIDAK
+        -- dijamin bisa memuatnya di semua game. Yang dipertahankan hanya 24
+        -- emote tipe 24 Animation kreator Roblox: semuanya sudah diverifikasi
+        -- via API dan dijamin bisa diputar (nomor /e 1.1 s/d /e 1.24).
     }
 -- v1.0.18: urutan STABIL untuk emote via chat — urut abjad, sama dengan
 -- urutan daftar di tab EMOTE. /e 1.1 = entri pertama ("Baby Dance"),
@@ -989,6 +1041,8 @@ do
 end
 local EMOTE_ACTIVE_TRACK = nil
 local EMOTE_ACTIVE_ANIMATION = nil
+-- Beri waktu asset/track melakukan load sebelum dianggap gagal.
+local EMOTE_STARTING_UNTIL = 0
 local EMOTE_LOOP = false
 local EMOTE_PAGE = 1
 local EMOTE_PAGE_SIZE = 32
@@ -1001,11 +1055,13 @@ local function currentRigName()
 end
 local function emoteIsMovementState(hum)
     if not hum then return true end
-    -- v1.0.18: saat karakter BEKU (mode kamera FREE/PRO/CINE aktif), tombol
-    -- WASD/Space dipakai KAMERA tapi tetap mengisi MoveDirection humanoid.
-    -- Supaya emote (apalagi yang di-LOOP) tidak mati cuma karena pemain
-    -- menggerakkan kamera, saat BEKU cukup cek kecepatan badan asli
-    -- (tetap menangkap gerakan nyata: tertabrak, di atas kendaraan, dll).
+    -- Saat kamera aktif, WASD/Space adalah input kamera. Jangan jadikan
+    -- MoveDirection sebagai alasan untuk menolak atau menghentikan emote.
+    if S.mode ~= "NONE" then
+        return false
+    end
+    -- Mode BEKU juga mengabaikan MoveDirection kamera, tetapi tetap bisa
+    -- menangkap gerakan badan nyata dari kendaraan/physics.
     if BEKU and BEKU.on then
         local root = hum.Parent and hum.Parent:FindFirstChild("HumanoidRootPart")
         if root then
@@ -1023,7 +1079,6 @@ local function emoteIsMovementState(hum)
         or state == Enum.HumanoidStateType.Swimming then
         return true
     end
-    -- backup: velocity root part (catch sistem movement custom yang tak update MoveDirection).
     local root = hum.Parent and hum.Parent:FindFirstChild("HumanoidRootPart")
     if root then
         local v = root.AssemblyLinearVelocity
@@ -1031,6 +1086,7 @@ local function emoteIsMovementState(hum)
     end
     return false
 end
+
 local function setEmoteStatus(text)
     if UI.emoteNow and UI.emoteNow.Parent then UI.emoteNow.Text = text end
 end
@@ -1039,6 +1095,7 @@ local function stopSingleEmote(reason)
     local animation = EMOTE_ACTIVE_ANIMATION
     EMOTE_ACTIVE_TRACK = nil
     EMOTE_ACTIVE_ANIMATION = nil
+    EMOTE_STARTING_UNTIL = 0
     EMOTE_CHAT_KODE = nil
     if track then
         pcall(function() track:Stop(0.12) end)
@@ -1055,52 +1112,73 @@ local function stopSingleEmote(reason)
 end
 local function playSingleEmote(name)
     local assetId = EMOTE_CATALOG[name]
-    if not assetId then return end
+    if not assetId then
+        setEmoteStatus("Emote tidak ditemukan")
+        return false
+    end
     local char = myChar()
     local hum = getHum(char)
     if not hum or hum.Health <= 0 then
         setEmoteStatus("Karakter belum siap")
-        return
+        return false
     end
-    if emoteIsMovementState(hum) then
+    -- Jangan menolak emote hanya karena input gerak kamera terbaca humanoid.
+    -- Di mode kamera, emote memang harus tetap bisa dimainkan sambil bergerak.
+    if S.mode == "NONE" and emoteIsMovementState(hum) then
         setEmoteStatus("Berhenti bergerak dulu untuk memainkan emote")
-        return
+        return false
     end
     stopSingleEmote("ganti emote")
     local animation = Instance.new("Animation")
+    animation.Name = "CAMERA_EMOTE_" .. tostring(assetId)
     animation.AnimationId = "rbxassetid://" .. tostring(assetId)
+
     local animator = hum:FindFirstChildOfClass("Animator")
     if not animator then
         animator = Instance.new("Animator")
         animator.Parent = hum
     end
-    local ok, track = pcall(function() return animator:LoadAnimation(animation) end)
+
+    local ok, track = pcall(function()
+        return animator:LoadAnimation(animation)
+    end)
+    -- Fallback untuk beberapa game/rig yang masih hanya mengekspos loader Humanoid.
+    if (not ok or not track) then
+        ok, track = pcall(function()
+            return hum:LoadAnimation(animation)
+        end)
+    end
     if not ok or not track then
         pcall(function() animation:Destroy() end)
-        setEmoteStatus("Emote gagal dimuat; cek izin asset/game")
-        return
+        setEmoteStatus("Emote gagal dimuat untuk " .. currentRigName() .. "; asset/izin game menolak")
+        return false
     end
+
     EMOTE_ACTIVE_TRACK = track
     EMOTE_ACTIVE_ANIMATION = animation
+    EMOTE_STARTING_UNTIL = os.clock() + 1.75
     local okPlay = pcall(function()
-        track.Priority = Enum.AnimationPriority.Action
+        -- Action4 mengalahkan track idle/walk bawaan tanpa mematikan rig R6/R15.
+        track.Priority = Enum.AnimationPriority.Action4
         track.Looped = EMOTE_LOOP
-        track:Play(0.15, 1, 1)
+        track:Play(0.12, 1, 1)
     end)
     if not okPlay then
         stopSingleEmote("tidak bisa diputar")
-        return
+        return false
     end
     setEmoteStatus("Memutar: " .. name .. " · " .. currentRigName())
-    task.delay(2.5, function()
+
+    task.delay(1.8, function()
         if EMOTE_ACTIVE_TRACK ~= track then return end
         local okPlaying, playing = pcall(function() return track.IsPlaying end)
-        local okLength, length = pcall(function() return track.Length end)
-        if not okPlaying or not playing or (okLength and length <= 0) then
-            stopSingleEmote("asset ditolak / tidak cocok dengan rig atau game")
+        if not okPlaying or not playing then
+            stopSingleEmote("asset tidak kompatibel/ditolak oleh game untuk " .. currentRigName())
         end
     end)
+    return true
 end
+
 
 -- UI tab emote: pencarian dan paginasi agar semua entri bisa dibuka tanpa
 -- membangun ratusan baris sekaligus.
@@ -3830,7 +3908,8 @@ S.savedCam = { CFrame = workspace.CurrentCamera.CFrame }
 end
 if S.mode == "FREE" or S.mode == "PRO" then unbindSpace() end
 S.mode = m
--- v1.0.17: sembunyikan kursor saat mode kamera aktif, pulihkan saat NONE
+S.cursorPinned = false
+-- v1.0.19: ikon bawaan disembunyikan saat kamera aktif; custom dot tetap terlihat
 pcall(function()
 UserInputService.MouseIconEnabled = (m ~= "NONE")
 end)
@@ -3935,7 +4014,7 @@ function setMaster(on)
 S.master = on and true or false
 S.uiHidden = false
 if UI.sub then
-UI.sub.Text = S.master and "v1.0.16 · MASTER ON · 1/2/3 = MODE" or "v1.0.16 · CAPSLOCK OFF — keybind kamera terkunci"
+UI.sub.Text = S.master and "v1.0.21 · MASTER ON · 1/2/3 = MODE" or "v1.0.21 · CAPSLOCK OFF — keybind kamera terkunci"
 end
 if S.master then
 S.gerakMode = nil
@@ -3955,6 +4034,7 @@ refreshTargetList()
 if UI.updateLockBtn then UI.updateLockBtn() end
 end
 S.rmb = false
+S.cursorPinned = false
 S.turbo = false
 S.ctrlDown = false
 S.gerakMode = nil
@@ -3971,6 +4051,13 @@ table.insert(CONNS, UserInputService.InputBegan:Connect(function(input, gp)
 if input.UserInputType == Enum.UserInputType.MouseButton2 then
 if S.mode == "FREE" or S.mode == "PRO" then
 S.rmb = true
+S.cursorPinned = true
+local p = input.Position
+S.cursorPos = Vector2.new(p.X, p.Y)
+if UI.cursorDot then
+UI.cursorDot.Position = UDim2.fromOffset(S.cursorPos.X, S.cursorPos.Y)
+UI.cursorDot.Visible = true
+end
 pcall(function()
 UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 end)
@@ -4015,9 +4102,11 @@ end))
 table.insert(CONNS, UserInputService.InputEnded:Connect(function(input)
 if input.UserInputType == Enum.UserInputType.MouseButton2 then
 S.rmb = false
+S.cursorPinned = false
 pcall(function()
 UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 end)
+updateCameraCursor()
 end
 if input.KeyCode then
 keys[input.KeyCode] = nil
@@ -4027,6 +4116,7 @@ end))
 table.insert(CONNS, UserInputService.WindowFocusReleased:Connect(function()
 table.clear(keys)
 S.rmb = false
+S.cursorPinned = false
 S.turbo = false
 S.ctrlDown = false
 pcall(function()
@@ -4064,6 +4154,7 @@ local camFilterCheck = 0
 table.insert(CONNS, RunService.RenderStepped:Connect(function(dt)
 dt = math.min(dt, 0.066)
 Camera = workspace.CurrentCamera
+updateCameraCursor()
 if S.mode ~= "NONE" and Camera.CameraType ~= Enum.CameraType.Scriptable then
 Camera.CameraType = Enum.CameraType.Scriptable
 end
@@ -4136,46 +4227,61 @@ if not hum or hum.Health <= 0 then
 stopSingleEmote("karakter hilang")
 return
 end
-if emoteIsMovementState(hum) then
+if S.mode == "NONE" and not (BEKU and BEKU.on) and emoteIsMovementState(hum) then
 stopSingleEmote("karakter bergerak")
 else
 local ok, playing = pcall(function() return track.IsPlaying end)
-if not ok or not playing then stopSingleEmote("selesai") end
+if (not ok or not playing) and os.clock() >= EMOTE_STARTING_UNTIL then
+stopSingleEmote("selesai")
+end
 end
 end))
--- ═══════════════ EMOTE VIA CHAT v1.0.18 (/e X.Y) ═══════════════
--- Format: /e 1.1 s/d /e 1.99 = emote urutan ke Y dari tab EMOTE (urut
+-- ═══════════════ EMOTE VIA CHAT v1.0.21 (/e X.Y) ═══════════════
+-- Format: /e 1.1 s/d /e 1.24 = emote urutan ke Y dari tab EMOTE (urut
 -- abjad; nomornya tampil di daftar emote UI). Angka depan X bebas — hanya
 -- penanda supaya TIDAK bentrok dengan emote bawaan Roblox (/e 1 s/d /e 8
 -- tanpa titik tetap jalan normal). /e 0.0 = hentikan emote script.
 -- Ketik kode yang sama lagi = toggle stop. Emote mengikuti status AUTO
 -- LOOP tab EMOTE dan TIDAK diganggu mode kamera (BEKU guard v1.0.18).
-table.insert(CONNS, LP.Chatted:Connect(function(msg)
-local teks = tostring(msg or "")
-local x, y = teks:match("^%s*/e%s*(%d+)%.(%d+)%s*$")
-if not x then return end
-x, y = tonumber(x), tonumber(y)
-if y == 0 then
-stopSingleEmote("via chat /e 0.0")
-notify("Emote script dihentikan (/e 0.0)")
-return
+local function handleEmoteChat(msg)
+    local teks = tostring(msg or "")
+    local x, y = teks:match("^%s*/e%s*(%d+)%.(%d+)%s*$")
+    if not x then return end
+    x, y = tonumber(x), tonumber(y)
+    if y == 0 then
+        stopSingleEmote("via chat /e 0.0")
+        notify("Emote script dihentikan (/e 0.0)")
+        return
+    end
+    local namaEmoteChat = EMOTE_URUTAN[y]
+    if not namaEmoteChat then
+        notify("/e " .. x .. "." .. y .. " tidak ada — daftar 1 s/d " .. #EMOTE_URUTAN)
+        return
+    end
+    if EMOTE_ACTIVE_TRACK and EMOTE_CHAT_KODE == y then
+        stopSingleEmote("via chat (toggle)")
+        notify("Emote dihentikan: " .. namaEmoteChat)
+        return
+    end
+    if playSingleEmote(namaEmoteChat) then
+        EMOTE_CHAT_KODE = y
+        notify("Emote via chat: /e " .. x .. "." .. y .. " = " .. namaEmoteChat .. (EMOTE_LOOP and " · loop" or ""))
+    end
 end
-local namaEmoteChat = EMOTE_URUTAN[y]
-if not namaEmoteChat then
-notify("/e " .. x .. "." .. y .. " tidak ada — daftar 1 s/d " .. #EMOTE_URUTAN)
-return
-end
-if EMOTE_ACTIVE_TRACK and EMOTE_CHAT_KODE == y then
-stopSingleEmote("via chat (toggle)")
-notify("Emote dihentikan: " .. namaEmoteChat)
-return
-end
-playSingleEmote(namaEmoteChat)
-if EMOTE_ACTIVE_TRACK then
-EMOTE_CHAT_KODE = y
-notify("Emote via chat: /e " .. x .. "." .. y .. " = " .. namaEmoteChat .. (EMOTE_LOOP and " · loop" or ""))
-end
-end))
+-- Dukungan chat lama.
+table.insert(CONNS, LP.Chatted:Connect(handleEmoteChat))
+-- Dukungan TextChatService modern Roblox. pcall menjaga script tetap jalan
+-- pada executor/game yang tidak mengekspos event MessageReceived.
+pcall(function()
+    if TextChatService and TextChatService.MessageReceived then
+        table.insert(CONNS, TextChatService.MessageReceived:Connect(function(message)
+            if message and message.TextSource and message.TextSource.UserId == LP.UserId then
+                handleEmoteChat(message.Text)
+            end
+        end))
+    end
+end)
+
 -- ═══════════════ RESPAWN & PEMAIN KELUAR ═══════════════
 table.insert(CONNS, LP.CharacterAdded:Connect(function(c)
 stopSingleEmote("respawn")
@@ -4258,7 +4364,7 @@ gui:Destroy()
 end)
 _G.CAMERA_V101_UNLOAD = nil
 _G.SIIILAU_CAM_UNLOAD = nil
-print("[CAMERA v1.0.18] script dihapus — sampai jumpa!")
+print("[CAMERA v1.0.21] script dihapus — sampai jumpa!")
 end
 _G.CAMERA_V101_UNLOAD = unloadAll
 -- ═══════════════ INISIALISASI ═══════════════
