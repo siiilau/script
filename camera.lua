@@ -1,6 +1,6 @@
 --[[
 ═══════════════════════════════════════════════
-CAMERA · v1.0.16  —  ALL-IN-ONE CINEMATIC CAMERA
+CAMERA · v1.0.18  —  ALL-IN-ONE CINEMATIC CAMERA
 CINEMATIC DANCE · FREE/PRO + TARGET LOCK
 ═══════════════════════════════════════════════
 1/2/3    = FREE · PRO · CINEMATIC (tekan lagi = mati)
@@ -13,6 +13,15 @@ v1.0.16 — FIX BEKU: karakter tidak bisa kontrol WASD/Space,
 tapi kamera FREE CAM tetap bisa pakai WASD/Space. Pakai
 WalkSpeed=0 + JumpPower=0 (bukan BindActionAtPriority).
 Karakter tetap animasi & bisa naik kendaraan. Chat/emot tetap bisa.
+v1.0.17 — KURSOR HILANG saat mode kamera aktif · BLUR DOF auto-fokus
+kepala target + auto-aktif saat LOCK (F) · PRO DUAL CONTROL: manual (RMB)
+<-> AUTO ORBIT 360 saat idle, pitch ikut kondisi karakter (diam/jalan/lompat)
+· POV minimum PRO turun 4 -> 2 stud (extreme close-up)
+v1.0.18 — EMOTE VIA CHAT /e X.Y: /e 1.1 = emote #1 tab EMOTE (urut abjad,
+nomor tampil di daftar emote), /e 0.0 = stop, ketik kode yang sama lagi =
+toggle stop. Tidak bentrok emote bawaan Roblox (/e 1 s/d /e 8 tanpa titik).
+Emote LOOP aman di mode kamera: WASD/Space kamera tidak lagi dianggap
+gerakan karakter, jadi emote tidak mati saat FREE/PRO/CINE aktif.
 v1.0.15.2 — BEKU BARU: karakter tetap animasi & bisa naik kendaraan
 v1.0.15.1 — MULTI-SELECT SHOT · KLIK SHOT = LANGSUNG MAIN
 v1.0.15 — 21 shot cinematic baru · browser emote · total shot dihitung otomatis
@@ -29,7 +38,7 @@ task.wait(0.05)
 local DBGWARN = true
 local function dbg(tag)
 if DBGWARN then
-warn("[CAM v1.0.16] " .. tag)
+warn("[CAM v1.0.18] " .. tag)
 end
 end
 dbg("1: script mulai dijalankan")
@@ -83,6 +92,19 @@ ProErr        = 0.30,
 ProErrFast    = 0.10,
 ProStab       = true,
 ProStabAir    = 1.1,
+ProOrbitIdleDelay = 1.5,
+ProOrbitSpeed     = 0.35,
+ProOrbitPitchIdle = -0.10,
+ProOrbitPitchMove = 0.12,
+ProOrbitPitchAir  = 0.30,
+ProMinDist        = 2,
+ProMaxDist        = 80,
+DofAuto           = true,
+DofFarMax         = 0.95,
+DofNearMax        = 0.6,
+DofRadiusBase     = 2,
+DofRadiusBlurScale = 0.02,
+DofFocusLerp      = 14,
 JamMalamMulai   = 18,
 JamMalamAkhir   = 6,
 ClockTerangi    = 14,
@@ -133,6 +155,9 @@ proPitchT = 0.24,
 proDistT = 14,
 proPivotVel = Vector3.new(0, 0, 0),
 proCF = nil,
+proOrbit = true,
+proOrbitFade = 0,
+proLastInput = 0,
 locked = false,
 lockPlayer = nil,
 selected = nil,
@@ -416,7 +441,7 @@ BackgroundTransparency = 1,
 Position = UDim2.new(0, 16, 0, 8),
 Size = UDim2.new(1, -60, 0, 22),
 Font = Enum.Font.GothamBlack,
-Text = "CAMERA<font color=\"#FF2DAA\"> v1.0.16</font>",
+Text = "CAMERA<font color=\"#FF2DAA\"> v1.0.18</font>",
 RichText = true,
 TextColor3 = CFG.TXT,
 TextSize = 16,
@@ -428,7 +453,7 @@ BackgroundTransparency = 1,
 Position = UDim2.new(0, 16, 0, 31),
 Size = UDim2.new(1, -60, 0, 14),
 Font = Enum.Font.GothamMedium,
-Text = "v1.0.16 · CAPSLOCK OFF — keybind kamera terkunci",
+Text = "v1.0.18 · CAPSLOCK OFF — keybind kamera terkunci",
 TextColor3 = CFG.TXT_DIM,
 TextSize = 10,
 TextXAlignment = Enum.TextXAlignment.Left,
@@ -757,6 +782,9 @@ end, 11)
 UI.tg.Stab = makeToggle(UI.tabCAM, "STABILIZER LOMPAT/JATUH (PRO·CINE)", CFG.ProStab, function(state)
 CFG.ProStab = state
 end, 12)
+UI.tg.ProOrbit = makeToggle(UI.tabCAM, "PRO · AUTO ORBIT 360 (idle)", S.proOrbit, function(state)
+S.proOrbit = state and true or false
+end, 12)
 -- ═══════════════ PILIH SHOT CINE (Multi-Select v1.0.15.1) ═══════════════
 secLabel(UI.tabCAM, "Pilih Shot CINE (Multi-Select)", 13)
 new("TextLabel", {
@@ -871,6 +899,9 @@ secLabel(UI.tabSISTEM, "Blur DOF (Fokus Target)", 11)
 UI.tg.BlurFoto = makeToggle(UI.tabSISTEM, "BLUR OTOMATIS · ON/OFF", false, function(state)
 S.foto.dof = state
 end, 12)
+UI.tg.DofAutoLock = makeToggle(UI.tabSISTEM, "AUTO BLUR SAAT LOCK (F)", CFG.DofAuto, function(state)
+CFG.DofAuto = state and true or false
+end, 12)
 new("TextLabel", {
 BackgroundTransparency = 1,
 Size = UDim2.new(1, 0, 0, 26),
@@ -895,9 +926,9 @@ end, 15)
 secLabel(UI.tabSISTEM, "Keybind", 16)
 new("TextLabel", {
 BackgroundTransparency = 1,
-Size = UDim2.new(1, 0, 0, 86),
+Size = UDim2.new(1, 0, 0, 118),
 Font = Enum.Font.GothamMedium,
-Text = "CapsLock · MASTER kamera (OFF = keybind kamera mati)\n1/2/3 mode · F lock · C teleport · H hide UI\nG panel · T cahaya · K 2x hapus · P gerak⇄lepas kendali\nRMB lihat · Scroll zoom/FOV · Space (tahan) turbo\nCtrl slow cinematic (FREE)",
+Text = "CapsLock · MASTER kamera (OFF = keybind kamera mati)\n1/2/3 mode · F lock · C teleport · H hide UI\nG panel · T cahaya · K 2x hapus · P gerak⇄lepas kendali\nRMB lihat · Scroll zoom/FOV · Space (tahan) turbo\nCtrl slow cinematic (FREE)\nEMOTE via chat: /e 1.1 s/d /e 1.99 = emote tab EMOTE\n(v1.0.18) /e 0.0 = stop · ketik kode sama lagi = toggle stop\nv1.0.17: kursor hilang saat kamera aktif · PRO idle = orbit 360",
 TextColor3 = CFG.TXT_DIM,
 TextSize = 10,
 TextXAlignment = Enum.TextXAlignment.Left,
@@ -913,6 +944,10 @@ unloadAll()
 end)
 dangerBtn.TextColor3 = CFG.DANGER
 dangerBtn:FindFirstChildOfClass("UIStroke").Color = CFG.DANGER
+-- v1.0.18: BEKU dideklarasikan maju di sini (tabelnya diisi di bagian
+-- KARAKTER LEPAS KENDALI) supaya pengecekan gerakan emote bisa membaca
+-- status "karakter beku / mode kamera" dari bagian emote.
+local BEKU
 -- ═══════════════ TAB EMOTE / SINGLE EMOTE CATALOG ═══════════════
     local EMOTE_CATALOG = {
         -- 24 emote pilihan awal (tanpa tambahan group). Urut abjad.
@@ -941,6 +976,17 @@ dangerBtn:FindFirstChildOfClass("UIStroke").Color = CFG.DANGER
         ["Olivia Rodrigo Head Bop"] = 15517864808,
         ["Olympic Dismount"] = 18665825805,
     }
+-- v1.0.18: urutan STABIL untuk emote via chat — urut abjad, sama dengan
+-- urutan daftar di tab EMOTE. /e 1.1 = entri pertama ("Baby Dance"),
+-- /e 1.2 = kedua, dst. Nomor ini juga ditampilkan di daftar emote UI.
+local EMOTE_URUTAN = {}
+local EMOTE_CHAT_KODE = nil
+do
+    local daftarEmote = {}
+    for name in pairs(EMOTE_CATALOG) do daftarEmote[#daftarEmote + 1] = name end
+    table.sort(daftarEmote, function(a, b) return string.lower(a) < string.lower(b) end)
+    EMOTE_URUTAN = daftarEmote
+end
 local EMOTE_ACTIVE_TRACK = nil
 local EMOTE_ACTIVE_ANIMATION = nil
 local EMOTE_LOOP = false
@@ -955,6 +1001,19 @@ local function currentRigName()
 end
 local function emoteIsMovementState(hum)
     if not hum then return true end
+    -- v1.0.18: saat karakter BEKU (mode kamera FREE/PRO/CINE aktif), tombol
+    -- WASD/Space dipakai KAMERA tapi tetap mengisi MoveDirection humanoid.
+    -- Supaya emote (apalagi yang di-LOOP) tidak mati cuma karena pemain
+    -- menggerakkan kamera, saat BEKU cukup cek kecepatan badan asli
+    -- (tetap menangkap gerakan nyata: tertabrak, di atas kendaraan, dll).
+    if BEKU and BEKU.on then
+        local root = hum.Parent and hum.Parent:FindFirstChild("HumanoidRootPart")
+        if root then
+            local v = root.AssemblyLinearVelocity
+            if (v.X * v.X + v.Z * v.Z) > 2.25 then return true end
+        end
+        return false
+    end
     local state = hum:GetState()
     if hum.MoveDirection.Magnitude > 0.05
         or state == Enum.HumanoidStateType.Jumping
@@ -980,6 +1039,7 @@ local function stopSingleEmote(reason)
     local animation = EMOTE_ACTIVE_ANIMATION
     EMOTE_ACTIVE_TRACK = nil
     EMOTE_ACTIVE_ANIMATION = nil
+    EMOTE_CHAT_KODE = nil
     if track then
         pcall(function() track:Stop(0.12) end)
         pcall(function() track:Destroy() end)
@@ -1210,13 +1270,14 @@ local function refreshEmoteList(resetPage)
             order = order + 1
             local emoteName = names[index]
             local assetId = EMOTE_CATALOG[emoteName]
+            local noUrut = table.find(EMOTE_URUTAN, emoteName) or index
             local button = new("TextButton", {
                 Size = UDim2.new(1, -4, 0, 28),
                 BackgroundColor3 = CFG.BGCard,
                 BackgroundTransparency = 0.15,
                 BorderSizePixel = 0,
                 Font = Enum.Font.GothamMedium,
-                Text = "▶  " .. emoteName,
+                Text = "▶ " .. noUrut .. ". " .. emoteName,
                 TextColor3 = CFG.TXT,
                 TextSize = 10,
                 TextXAlignment = Enum.TextXAlignment.Left,
@@ -1397,7 +1458,7 @@ end
 -- ═══════════════ KARAKTER LEPAS KENDALI v1.0.16 (FIX) ═══════════════
 -- v1.0.16: karakter tidak bisa kontrol WASD/Space, tapi kamera FREE CAM tetap bisa
 -- Solusi: set WalkSpeed=0 + JumpPower=0 (bukan BindActionAtPriority)
-local BEKU = {
+BEKU = {
 on = false,
 char = nil,
 saved = nil,
@@ -1892,17 +1953,23 @@ flash()
 end
 -- ═══════════════ BLUR DOF ═══════════════
 function applyDof(dt)
-if S.foto.dof then
+-- v1.0.17: auto-aktifkan blur DOF saat ada LOCK (F) atau toggle manual
+local wantDof = S.foto.dof or (CFG.DofAuto and S.locked and S.lockPlayer ~= nil and S.mode ~= "NONE")
+if wantDof then
 DOF.Enabled = true
 local want = S.foto.focus
-local r = getRoot(getSubjectChar())
-if r then want = (Camera.CFrame.Position - r.Position).Magnitude end
+-- Fokus ke kepala target bila ada; fallback UpperTorso -> root -> slider
+local subj = getSubjectChar()
+local focusPart = subj and (subj:FindFirstChild("Head") or subj:FindFirstChild("UpperTorso") or getRoot(subj)) or nil
+if focusPart then
+want = (Camera.CFrame.Position - focusPart.Position).Magnitude
+end
 if not S.fotoFocus then S.fotoFocus = want end
-S.fotoFocus = S.fotoFocus + (want - S.fotoFocus) * (1 - math.exp(-(dt or 0.016) * 10))
+S.fotoFocus = S.fotoFocus + (want - S.fotoFocus) * (1 - math.exp(-(dt or 0.016) * (CFG.DofFocusLerp or 14)))
 DOF.FocusDistance = S.fotoFocus
-DOF.InFocusRadius = 6 + S.foto.blur * 0.06
-DOF.FarIntensity = 0.15 + (S.foto.blur / 100) * 0.65
-DOF.NearIntensity = (S.foto.blur / 100) * 0.4
+DOF.InFocusRadius = (CFG.DofRadiusBase or 2) + S.foto.blur * (CFG.DofRadiusBlurScale or 0.02)
+DOF.FarIntensity  = 0.15 + (S.foto.blur / 100) * (CFG.DofFarMax or 0.95)
+DOF.NearIntensity = (S.foto.blur / 100) * (CFG.DofNearMax or 0.6)
 elseif S.mode == "CINE" and (S.cine.dofK or 0) > 0.02 then
 DOF.Enabled = true
 DOF.FocusDistance = S.cine.focusDist or 10
@@ -2119,6 +2186,31 @@ local function proUpdate(dt)
 local char = getSubjectChar()
 local root = getRoot(char)
 if not root then return end
+-- v1.0.17 PRO DUAL CONTROL: manual (RMB) <-> auto-orbit 360 saat idle
+if S.proOrbit then
+local wantAuto = (not S.rmb) and ((os.clock() - (S.proLastInput or 0)) > (CFG.ProOrbitIdleDelay or 1.5))
+local target = wantAuto and 1 or 0
+S.proOrbitFade = (S.proOrbitFade or 0) + (target - (S.proOrbitFade or 0)) * (1 - math.exp(-dt * 2.5))
+local fade = S.proOrbitFade or 0
+if fade > 0.01 then
+-- yaw 360 derajat kontinu
+S.proYawT = S.proYawT + (CFG.ProOrbitSpeed or 0.35) * dt * fade
+-- pitch ikut kondisi karakter: diam / jalan / lompat-jatuh
+local hum = getHum(char)
+local vel = root.AssemblyLinearVelocity
+local moving = (hum and hum.MoveDirection.Magnitude > 0.05) or (vel.X*vel.X + vel.Z*vel.Z) > 4
+local airborne = hum and hum.FloorMaterial == Enum.Material.Air
+local tPitch
+if airborne then
+tPitch = (CFG.ProOrbitPitchAir or 0.30) + math.clamp(vel.Y / 40, -0.2, 0.2)
+elseif moving then
+tPitch = (CFG.ProOrbitPitchMove or 0.12)
+else
+tPitch = (CFG.ProOrbitPitchIdle or -0.10)
+end
+S.proPitchT = S.proPitchT + (tPitch - S.proPitchT) * (1 - math.exp(-dt * 1.5)) * fade
+end
+end
 local la = 1 - math.exp(-dt / CFG.ProLook)
 S.proYaw = lerpAngle(S.proYaw, S.proYawT, la)
 S.proPitch = S.proPitch + (S.proPitchT - S.proPitch) * la
@@ -3738,6 +3830,10 @@ S.savedCam = { CFrame = workspace.CurrentCamera.CFrame }
 end
 if S.mode == "FREE" or S.mode == "PRO" then unbindSpace() end
 S.mode = m
+-- v1.0.17: sembunyikan kursor saat mode kamera aktif, pulihkan saat NONE
+pcall(function()
+UserInputService.MouseIconEnabled = (m ~= "NONE")
+end)
 S.cine.loopTransition = nil
 lastFreePos = nil
 S.exitGlide = nil
@@ -3806,7 +3902,7 @@ S.proPitchT = S.proPitch
 local subjRoot = getRoot(getSubjectChar())
 if subjRoot then
 S.proPivot = subjRoot.Position + Vector3.new(0, 1.5, 0)
-S.proDist = math.clamp((camCF.Position - S.proPivot).Magnitude, 6, 70)
+S.proDist = math.clamp((camCF.Position - S.proPivot).Magnitude, (CFG.ProMinDist or 2), (CFG.ProMaxDist or 80))
 else
 S.proPivot = nil
 S.proDist = 14
@@ -3816,6 +3912,8 @@ S.proPos = camCF.Position
 S.proCF = nil
 S.proPivotVel = Vector3.new(0, 0, 0)
 S.proGlide = nil
+S.proOrbitFade = 0
+S.proLastInput = os.clock()
 Camera.CameraType = Enum.CameraType.Scriptable
 mulaiTransisi()
 setAnchorState()
@@ -3864,6 +3962,7 @@ setAnchorState()
 applyUIVisibility()
 pcall(function()
 UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+UserInputService.MouseIconEnabled = true
 end)
 end
 end
@@ -3946,6 +4045,7 @@ S.pitchT = math.clamp(S.pitchT - dy * sens, -1.45, 1.45)
 else
 S.proYawT = S.proYawT - dx * sens
 S.proPitchT = math.clamp(S.proPitchT - dy * sens, -1.35, 1.35)
+S.proLastInput = os.clock()
 end
 end
 elseif input.UserInputType == Enum.UserInputType.MouseWheel then
@@ -3954,7 +4054,7 @@ if S.mode == "FREE" then
 CFG.FOV = math.clamp(CFG.FOV - z * 3, 30, 105)
 if UI.fovSlider then UI.fovSlider.Set(CFG.FOV) end
 elseif S.mode == "PRO" then
-S.proDistT = math.clamp(S.proDistT - z * 2.5, 4, 80)
+S.proDistT = math.clamp(S.proDistT - z * 2.5, (CFG.ProMinDist or 2), (CFG.ProMaxDist or 80))
 end
 end
 end))
@@ -4043,6 +4143,39 @@ local ok, playing = pcall(function() return track.IsPlaying end)
 if not ok or not playing then stopSingleEmote("selesai") end
 end
 end))
+-- ═══════════════ EMOTE VIA CHAT v1.0.18 (/e X.Y) ═══════════════
+-- Format: /e 1.1 s/d /e 1.99 = emote urutan ke Y dari tab EMOTE (urut
+-- abjad; nomornya tampil di daftar emote UI). Angka depan X bebas — hanya
+-- penanda supaya TIDAK bentrok dengan emote bawaan Roblox (/e 1 s/d /e 8
+-- tanpa titik tetap jalan normal). /e 0.0 = hentikan emote script.
+-- Ketik kode yang sama lagi = toggle stop. Emote mengikuti status AUTO
+-- LOOP tab EMOTE dan TIDAK diganggu mode kamera (BEKU guard v1.0.18).
+table.insert(CONNS, LP.Chatted:Connect(function(msg)
+local teks = tostring(msg or "")
+local x, y = teks:match("^%s*/e%s*(%d+)%.(%d+)%s*$")
+if not x then return end
+x, y = tonumber(x), tonumber(y)
+if y == 0 then
+stopSingleEmote("via chat /e 0.0")
+notify("Emote script dihentikan (/e 0.0)")
+return
+end
+local namaEmoteChat = EMOTE_URUTAN[y]
+if not namaEmoteChat then
+notify("/e " .. x .. "." .. y .. " tidak ada — daftar 1 s/d " .. #EMOTE_URUTAN)
+return
+end
+if EMOTE_ACTIVE_TRACK and EMOTE_CHAT_KODE == y then
+stopSingleEmote("via chat (toggle)")
+notify("Emote dihentikan: " .. namaEmoteChat)
+return
+end
+playSingleEmote(namaEmoteChat)
+if EMOTE_ACTIVE_TRACK then
+EMOTE_CHAT_KODE = y
+notify("Emote via chat: /e " .. x .. "." .. y .. " = " .. namaEmoteChat .. (EMOTE_LOOP and " · loop" or ""))
+end
+end))
 -- ═══════════════ RESPAWN & PEMAIN KELUAR ═══════════════
 table.insert(CONNS, LP.CharacterAdded:Connect(function(c)
 stopSingleEmote("respawn")
@@ -4106,6 +4239,7 @@ local hum = getHum(myChar())
 if hum then Camera.CameraSubject = hum end
 Camera.FieldOfView = 70
 UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+UserInputService.MouseIconEnabled = true
 end)
 pcall(function()
 lebaskanKarakter()
@@ -4124,7 +4258,7 @@ gui:Destroy()
 end)
 _G.CAMERA_V101_UNLOAD = nil
 _G.SIIILAU_CAM_UNLOAD = nil
-print("[CAMERA v1.0.16] script dihapus — sampai jumpa!")
+print("[CAMERA v1.0.18] script dihapus — sampai jumpa!")
 end
 _G.CAMERA_V101_UNLOAD = unloadAll
 -- ═══════════════ INISIALISASI ═══════════════
