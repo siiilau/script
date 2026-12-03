@@ -245,6 +245,7 @@ local tabBtns, kontenTabs, setTab
 local kontenMove, scrollMove
 local kontenTitik, scrollTitik
 local kontenSistem, scrollSistem
+local kontenEmote, scrollEmote, emoteList, emoteSearch, emoteStatus, emotePageLabel, emotePrev, emoteNext
 
 setFeature = function(name, v, silent)
   local f = Setters[name]
@@ -1260,8 +1261,8 @@ ledSweep(accent, Warna.Biru, Warna.Putih, Warna.Ungu2, 2.6)
 -- [13] TAB BAR ------------------------------------------
 local function buildUI()
   tabBtns = {}
-  local tabLabels = {"MOVE / VISUAL", "TITIK", "SYSTEM"}
-  local tabColors = {Warna.Ungu2, Warna.Biru2, Warna.Hijau2, Warna.AbuGelap}
+  local tabLabels = {"MOVE / VISUAL", "EMOTE", "TITIK", "SYSTEM"}
+  local tabColors = {Warna.Ungu2, Warna.Biru2, Warna.Oranye, Warna.Hijau2}
   kontenTabs = {}
   for i, lbl in ipairs(tabLabels) do
     local tab = buat("TextButton", {
@@ -1324,6 +1325,58 @@ local function buildUI()
     AutomaticCanvasSize = Enum.AutomaticSize.Y,
   }, kontenMove)
   buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollMove)
+
+  -- [14b] TAB EMOTE: katalog Animation tipe 24 dari file Studio.
+  kontenEmote = buat("Frame", {
+    Position = UDim2.new(0, 0, 0, 80), Size = UDim2.new(1, 0, 1, -110),
+    BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false,
+  }, panel)
+  scrollEmote = buat("ScrollingFrame", {
+    Position = UDim2.new(0, 12, 0, 2), Size = UDim2.new(1, -24, 1, -6),
+    BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
+    ScrollBarImageColor3 = Warna.Oranye, ScrollingDirection = Enum.ScrollingDirection.Y,
+    CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+  }, kontenEmote)
+  buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollEmote)
+  buat("TextLabel", {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28),
+    FontFace = fnt("bold"), TextSize = 11, TextColor3 = Warna.Oranye,
+    Text = "EMOTE / ANIMATION · 250 ID UNIK", TextXAlignment = Enum.TextXAlignment.Left,
+    TextWrapped = true, LayoutOrder = 1}, scrollEmote)
+  buat("TextLabel", {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 34),
+    FontFace = fnt("reg"), TextSize = 9, TextColor3 = Warna.AbuTeks,
+    Text = "Sumber: daftar Studio. Emote berhenti otomatis saat karakter bergerak. Beberapa animasi khusus R15.",
+    TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2}, scrollEmote)
+  emoteSearch = buat("TextBox", {BackgroundColor3 = Warna.AbuItem, Size = UDim2.new(1, 0, 0, 30),
+    BorderSizePixel = 0, FontFace = fnt("med"), PlaceholderText = "Cari emote...",
+    PlaceholderColor3 = Warna.AbuTeks, Text = "", TextColor3 = Warna.TeksGelap,
+    TextSize = 10, ClearTextOnFocus = false, LayoutOrder = 3}, scrollEmote)
+  buat("UICorner", {CornerRadius = UDim.new(0, 7)}, emoteSearch)
+  buat("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}, emoteSearch)
+  local emoteCtl = buat("Frame", {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), LayoutOrder = 4}, scrollEmote)
+  emotePrev = buat("TextButton", {Size = UDim2.new(0.25, -3, 1, 0), BackgroundColor3 = Warna.AbuItem,
+    BorderSizePixel = 0, FontFace = fnt("bold"), Text = "‹", TextColor3 = Warna.TeksGelap, TextSize = 16}, emoteCtl)
+  buat("UICorner", {CornerRadius = UDim.new(0, 7)}, emotePrev)
+  emotePageLabel = buat("TextLabel", {Position = UDim2.new(0.25, 2, 0, 0), Size = UDim2.new(0.5, -4, 1, 0),
+    BackgroundTransparency = 1, FontFace = fnt("med"), Text = "", TextColor3 = Warna.AbuTeks, TextSize = 9}, emoteCtl)
+  emoteNext = buat("TextButton", {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0),
+    Size = UDim2.new(0.25, -3, 1, 0), BackgroundColor3 = Warna.AbuItem, BorderSizePixel = 0,
+    FontFace = fnt("bold"), Text = "›", TextColor3 = Warna.TeksGelap, TextSize = 16}, emoteCtl)
+  buat("UICorner", {CornerRadius = UDim.new(0, 7)}, emoteNext)
+  local emoteStop = buat("TextButton", {Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = Warna.Merah,
+    BorderSizePixel = 0, FontFace = fnt("bold"), Text = "STOP EMOTE", TextColor3 = Warna.Putih, TextSize = 10,
+    LayoutOrder = 5}, scrollEmote)
+  buat("UICorner", {CornerRadius = UDim.new(0, 7)}, emoteStop)
+  emoteStatus = buat("TextLabel", {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28),
+    FontFace = fnt("med"), Text = "Pilih emote untuk mulai", TextColor3 = Warna.Ungu,
+    TextSize = 9, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 6}, scrollEmote)
+  emoteList = buat("ScrollingFrame", {Size = UDim2.new(1, 0, 0, 370), BackgroundColor3 = Warna.AbuItem,
+    BackgroundTransparency = 0.25, BorderSizePixel = 0, CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y,
+    ScrollBarThickness = 3, ScrollBarImageColor3 = Warna.Oranye, LayoutOrder = 7}, scrollEmote)
+  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, emoteList)
+  buat("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, emoteList)
+  buat("UIPadding", {PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5), PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5)}, emoteList)
+  table.insert(kontenTabs, kontenEmote)
 
   local sOrder = 0
   local function nextOrder() sOrder += 1 return sOrder end
@@ -2144,6 +2197,328 @@ local function buildUI()
 end -- akhir buildUI()
 
 buildUI()
+-- [16b] EMOTE ENGINE --------------------------------------
+local EMOTE_CATALOG = {
+  ["Endless Aura Floating [123349905320515]"] = 123349905320515,
+  ["Floating [73980801925168]"] = 73980801925168,
+  ["Ghost Floating [112082806790047]"] = 112082806790047,
+  ["Floating in Love 🥰 [102342919277367]"] = 102342919277367,
+  ["Chill Aura fly pose floating [130754299055067]"] = 130754299055067,
+  ["Stargaze Floating [73448191514755]"] = 73448191514755,
+  ["Crossed Arms Floating [85099729595838]"] = 85099729595838,
+  ["Nonchalant Floating [94949338002070]"] = 94949338002070,
+  ["levitate [131063357988754]"] = 131063357988754,
+  ["Aura Farming Fly [92002822159415]"] = 92002822159415,
+  ["Spinning Wheel Emote (Flying) [136259982223323]"] = 136259982223323,
+  ["/e Fly (go through the roof) HIDE Glitch [114274170446919]"] = 114274170446919,
+  ["Gojo Floating [AURA] [86146199065446]"] = 86146199065446,
+  ["Glitch Through Ceiling Walls (Fly) [121584152743916]"] = 121584152743916,
+  ["Flying Super Hero Aura [114084749241878]"] = 114084749241878,
+  ["Floating [125244611073126]"] = 125244611073126,
+  ["[AURA] Sukuna Pose [71919639259762]"] = 71919639259762,
+  ["Ultra Instinct Goku Levitating Fly Floating Pose [137090697980434]"] = 137090697980434,
+  ["Aura Flying [102460880099377]"] = 102460880099377,
+  ["Possessed Scary Flying [79921416694896]"] = 79921416694896,
+  ["Sukuna Aura Farming Floating Flying Pose [74338285113642]"] = 74338285113642,
+  ["Flying Aura [70746364982863]"] = 70746364982863,
+  ["Frieza Perfect Cell Goku Black Beerus Flying [81098370794911]"] = 81098370794911,
+  ["Headless Floating [134298495386608]"] = 134298495386608,
+  ["😈 Sukuna Aura Floating 😈 [117593778648205]"] = 117593778648205,
+  ["Flying (Wall Ceiling Clip Glitch) [129586171330304]"] = 129586171330304,
+  ["Hovering Aura (Flying) [114351022399986]"] = 114351022399986,
+  ["Superman Aura Farming Flying [114796889464233]"] = 114796889464233,
+  ["flying aura [114262080574752]"] = 114262080574752,
+  ["Hovering (Ceiling Clip) Phase [136787235103161]"] = 136787235103161,
+  ["Ascending (FLYING) [110697095709018]"] = 110697095709018,
+  ["Flying w/ Hands Behind Back ☁️🪽 [93511384652946]"] = 93511384652946,
+  ["Confident Flying Aura Farming [74407172419306]"] = 74407172419306,
+  ["Endless Aura Floating Emote [126484765950869]"] = 126484765950869,
+  ["Flying [84326729344870]"] = 84326729344870,
+  ["Hat Aura (Show off your hat) [120360536738982]"] = 120360536738982,
+  ["Goku SSJ Aura Charge [124972491166874]"] = 124972491166874,
+  ["✨ Effortless Aura Idle [107986590265742]"] = 107986590265742,
+  ["jojo aura [80467517174041]"] = 80467517174041,
+  ["effortless aura [93519896381357]"] = 93519896381357,
+  ["Thragg Invincible Omni Man Viltrumite Super Aura [78401303052629]"] = 78401303052629,
+  ["Thragg Grand Regent Viltrumite Aura Farming [139804248174243]"] = 139804248174243,
+  ["Omni Man Aura (Invincible) [96617864990421]"] = 96617864990421,
+  ["Based Wide Stance Aura [134124062985935]"] = 134124062985935,
+  ["inchworm [119096405600200]"] = 119096405600200,
+  ["Shuba Duck Dance [134772430802915]"] = 134772430802915,
+  ["Low Cortisol hip sway [79636012137057]"] = 79636012137057,
+  ["Kawaii Dance [74683451613006]"] = 74683451613006,
+  ["Shuba Duck Dance (Player) [139786724466087]"] = 139786724466087,
+  ["Nervy Dance 🔥 [133587280116168]"] = 133587280116168,
+  ["Bird Dance [98505666877404]"] = 98505666877404,
+  ["Hopping Dance [95654072779255]"] = 95654072779255,
+  ["Sturdy Dance - Ice Spice [CHEAP] [99558490932154]"] = 99558490932154,
+  ["Hype Dance [CHEAP] [100978083478049]"] = 100978083478049,
+  ["Samba [CHEAP] [78439976773762]"] = 78439976773762,
+  ["BLACKPINK Pink Venom - Get Em Get Em Get Em [104168431700812]"] = 104168431700812,
+  ["Baby Queen - Strut [CHEAP] [139230420977449]"] = 139230420977449,
+  ["Dizzy [ROBLOX] [111321309817041]"] = 111321309817041,
+  ["ACELERADA [CHEAP] [129306558269271]"] = 129306558269271,
+  ["Nicki Minaj Anaconda [CHEAP] [80933093307662]"] = 80933093307662,
+  ["BLACKPINK Pink Venom - On The Ground [CHEAP] [136268342832215]"] = 136268342832215,
+  ["Swish [CHEAP] [121305811314858]"] = 121305811314858,
+  ["Hwaiting [CHEAP] [140203888149901]"] = 140203888149901,
+  ["Rock Out [CHEAP] [118521801551961]"] = 118521801551961,
+  ["Nervy Dance [90018336892195]"] = 90018336892195,
+  ["Tomato Dance [86004301790568]"] = 86004301790568,
+  ["Kangaroo Dance [122411325101602]"] = 122411325101602,
+  ["Snowman Dance - Left [108786283876877]"] = 108786283876877,
+  ["Italiana Dance [82741967653565]"] = 82741967653565,
+  ["Snowman Dance - Right [82871346311702]"] = 82871346311702,
+  ["TrackMaker Dance [135924994802775]"] = 135924994802775,
+  ["Not My Problem Dance [105892056288905]"] = 105892056288905,
+  ["Harley Dance [111138470711385]"] = 111138470711385,
+  ["Ela Peida Dance [109151678265605]"] = 109151678265605,
+  ["2 On Dance [85045498736621]"] = 85045498736621,
+  ["Seonghyeon Dance [103685705441114]"] = 103685705441114,
+  ["The Last Dance - Left [82847309572483]"] = 82847309572483,
+  ["The Last Dance - Right [92611647622151]"] = 92611647622151,
+  ["Candy Dance - Right [125498242488554]"] = 125498242488554,
+  ["Candy Dance - Left [139947678339353]"] = 139947678339353,
+  ["New Jeans Dance [101399491674332]"] = 101399491674332,
+  ["Some Dance - Left [93959277473646]"] = 93959277473646,
+  ["Break Your Legs - Front [83016756519118]"] = 83016756519118,
+  ["Some Dance - Right [73710975552296]"] = 73710975552296,
+  ["FF Gared Emote [133709041743709]"] = 133709041743709,
+  ["Fogo Dance [77445061015075]"] = 77445061015075,
+  ["Let Me Drive Dance [94643866200839]"] = 94643866200839,
+  ["Break Your Legs - Back [138379736732311]"] = 138379736732311,
+  ["Take Ya Dance [104694204789151]"] = 104694204789151,
+  ["Qloo Dance [123786642834768]"] = 123786642834768,
+  ["Ma Cherie Dance - Right [93847108026466]"] = 93847108026466,
+  ["Layer Stack Dance [130105958637024]"] = 130105958637024,
+  ["Ma Cherie Dance - Left [97128446090744]"] = 97128446090744,
+  ["Disco Dance - Left [119177898307311]"] = 119177898307311,
+  ["HTIMYLM Dance - Ariana Grande [125090752197971]"] = 125090752197971,
+  ["Rolex Dance [96406665763265]"] = 96406665763265,
+  ["Hop Hop Hop Dance [118890198470381]"] = 118890198470381,
+  ["Agudo Magico Dance [126835297865841]"] = 126835297865841,
+  ["Baby Boo Dance - 71Cent [124652481118998]"] = 124652481118998,
+  ["Asmara Dance [88480620996476]"] = 88480620996476,
+  ["Disco Dance - Right [140277194362900]"] = 140277194362900,
+  ["Pakodi Dance [125483657452877]"] = 125483657452877,
+  ["See You Again Dance [112332181043426]"] = 112332181043426,
+  ["Mienteme Dance [89681573001803]"] = 89681573001803,
+  ["Moshi Moshi Dance [112482559666000]"] = 112482559666000,
+  ["Hatchback Dance - Right [112159845392097]"] = 112159845392097,
+  ["Pargoy Dance [123630857567287]"] = 123630857567287,
+  ["Hatchback Dance - Left [130416758864192]"] = 130416758864192,
+  ["Chimichanga Dance [71538387692494]"] = 71538387692494,
+  ["Ant Dance [101471143405269]"] = 101471143405269,
+  ["Just Know Dance [86468558992280]"] = 86468558992280,
+  ["Brazil Dance - Maloqueiro [106611878885763]"] = 106611878885763,
+  ["Ketlin Dance [138980457623979]"] = 138980457623979,
+  ["Linguinha Brazil Dance [138207599875376]"] = 138207599875376,
+  ["Gooba Groove [93154780736696]"] = 93154780736696,
+  ["Resbob Dance [111902557064367]"] = 111902557064367,
+  ["TADC Ending Dance [74824462517681]"] = 74824462517681,
+  ["Menerima Luka Dance [90200181883523]"] = 90200181883523,
+  ["SG Dance - Right [74313499702434]"] = 74313499702434,
+  ["SG Dance - Left [119098321297448]"] = 119098321297448,
+  ["Rain On Me Dance [73837211764950]"] = 73837211764950,
+  ["Chicken Wings Dance [97782023954697]"] = 97782023954697,
+  ["Gabres Dance [128829913499427]"] = 128829913499427,
+  ["Hawak Mo Ang Beat [116332043568737]"] = 116332043568737,
+  ["A Piece Dance [100117551281948]"] = 100117551281948,
+  ["Torture Dance JoJo [137118298609652]"] = 137118298609652,
+  ["Sorai Saki Dance [113350834336477]"] = 113350834336477,
+  ["Vacation Dance [88170412640144]"] = 88170412640144,
+  ["Lu Yuxiao Dance [75688834983451]"] = 75688834983451,
+  ["Speed Twist Jump [116372110515003]"] = 116372110515003,
+  ["Michael Jackson Lean Emote [116688648773648]"] = 116688648773648,
+  ["Michael Jackson [97694385333896]"] = 97694385333896,
+  ["Giraffe Dance 🦒 - Funny Emote [97662547600473]"] = 97662547600473,
+  ["Low Cortisol Dance [136133310052166]"] = 136133310052166,
+  ["😂 CHICKEN WALK! 🐔 FUNNY EMOTE DANCE [104682934529935]"] = 104682934529935,
+  ["Big Hand Wave [77304386644418]"] = 77304386644418,
+  ["Cute Floating [72736613974336]"] = 72736613974336,
+  ["Witch Flying Broomstick [132644742102046]"] = 132644742102046,
+  ["Kawaii Wave Pose [76167683097846]"] = 76167683097846,
+  ["Anime Punches (SUPER FAST) [103676484213316]"] = 103676484213316,
+  ["Bubbly Girl Pose [104207040470787]"] = 104207040470787,
+  ["Hero Floating [93032051646965]"] = 93032051646965,
+  ["hey dude man im a dudeman [70745904334107]"] = 70745904334107,
+  ["Clown Dance [121966230676144]"] = 121966230676144,
+  ["Shy Girl Pose [123866477215851]"] = 123866477215851,
+  ["Cat Sit [80200921684674]"] = 80200921684674,
+  ["Jumpscare Corner [117585853953623]"] = 117585853953623,
+  ["Cute Pose ♡ [107887114453761]"] = 107887114453761,
+  ["Cute Jump [91486819956007]"] = 91486819956007,
+  ["Oldschool Sit [71269064182227]"] = 71269064182227,
+  ["Big Hand L [117914592030402]"] = 117914592030402,
+  ["Rubiks Cube [132049641323919]"] = 132049641323919,
+  ["Orbit [74035683932581]"] = 74035683932581,
+  ["Fashionable [CHEAP] [110962002421976]"] = 110962002421976,
+  ["Flex Walk [CHEAP] [105923899126559]"] = 105923899126559,
+  ["Zombie [CHEAP] [113902474780368]"] = 113902474780368,
+  ["Quiet Waves [CHEAP] [89026307780638]"] = 89026307780638,
+  ["BURBERRY LOLA ATTITUDE - REFLEX [CHEAP] [81787833045573]"] = 81787833045573,
+  ["Around Town [CHEAP] [82466385695226]"] = 82466385695226,
+  ["Sidekicks - George [127626015651428]"] = 127626015651428,
+  ["Lovely Angel Posing [CHEAP] [73456252319865]"] = 73456252319865,
+  ["Cute Neko Profile Pose [91787862869738]"] = 91787862869738,
+  ["Kawaii Superstar Posing [81794559028087]"] = 81794559028087,
+  ["Proposal 🌹💕 [117999193589015]"] = 117999193589015,
+  ["🕷️ Spiderman [79186401201807]"] = 79186401201807,
+  ["Hands Behind Back Emote [77854226653443]"] = 77854226653443,
+  ["Military Hands Behind Back [108545072521100]"] = 108545072521100,
+  ["Police Kneel Pose [73691892326951]"] = 73691892326951,
+  ["Police Belt Rest [113625731567068]"] = 113625731567068,
+  ["Ground Shake [102928928520155]"] = 102928928520155,
+  ["Piggy back Ride [112921907756967]"] = 112921907756967,
+  ["Sitting [124147048813016]"] = 124147048813016,
+  ["🤗💕 Bear Hug Your Friends Cuddle Emote [114424550073686]"] = 114424550073686,
+  ["Cat Loaf 😺 [83150662407287]"] = 83150662407287,
+  ["🦇 Vampire Hanging 🧛🏻 [129911153611384]"] = 129911153611384,
+  ["🤠 Cowboy Tipping Hat #2 [81056232223392]"] = 81056232223392,
+  ["Clapping 👏 [130326621319091]"] = 130326621319091,
+  ["🖤 Emo Sad Sit 🥺😞 [104331181726950]"] = 104331181726950,
+  ["T Pose [103932234042186]"] = 103932234042186,
+  ["Laying Face Down [97438569361582]"] = 97438569361582,
+  ["︖ ⁇ ¿ Scared Trembling Emo Sitting Goth Horror [106114806045075]"] = 106114806045075,
+  ["Pointing / Accuse [105816171793960]"] = 105816171793960,
+  ["Head Pat 💕 (scratching / petting) [83410017362435]"] = 83410017362435,
+  ["Rizz Pose [130714186884955]"] = 130714186884955,
+  ["Weeping / Cry / Sad Emote [126802158397424]"] = 126802158397424,
+  ["😸 Cute Loafing Cat 😺 (Emote) [91711844469474]"] = 91711844469474,
+  ["sleeping beauty 😴💤🌙 [82806393722466]"] = 82806393722466,
+  ["❀ Cute Sit 🦢 [137103864254447]"] = 137103864254447,
+  ["😴 Sweet Dreams! Bedtime Nap Sleep 😴 [98355794532475]"] = 98355794532475,
+  ["Sit [79701869975657]"] = 79701869975657,
+  ["Full Split [76941590928191]"] = 76941590928191,
+  ["Christian Prayer 🙏 [91641703559107]"] = 91641703559107,
+  ["Sobbing (Crying) ☹️🥺 [113334062098010]"] = 113334062098010,
+  ["Feeling Cute [76920301437482]"] = 76920301437482,
+  ["Cat Meow Meow Cute Emote 😺 [112448061515338]"] = 112448061515338,
+  ["❀ Plead Kawaii Beg Emote Idle ❀ [76577967575154]"] = 76577967575154,
+  ["Sitting [85239815395541]"] = 85239815395541,
+  ["♡ needy playful beg kitty cute idle emote ♡ [75632146840448]"] = 75632146840448,
+  ["Sad Emote 😞 [135334443305658]"] = 135334443305658,
+  ["Prone [82700054879622]"] = 82700054879622,
+  ["Fish out of Water [127274684117695]"] = 127274684117695,
+  ["Tired [139993791932759]"] = 139993791932759,
+  ["✍️ Writing a Masterpiece 📝 [124162177497696]"] = 124162177497696,
+  ["Shiver Cold [79339345336629]"] = 79339345336629,
+  ["Pretty Please [137900007093444]"] = 137900007093444,
+  ["Chill Sit Pose [116758102266457]"] = 116758102266457,
+  ["💀 MM2 [121095473773156]"] = 121095473773156,
+  ["💀 MM2 Fake Death [126207663101530]"] = 126207663101530,
+  ["☠️ mm2 fake death troll dead emote pose hide BEST [125987664311845]"] = 125987664311845,
+  ["Invisible mm2 Hide Hidden Box Small tiny emote sit [134423154089264]"] = 134423154089264,
+  ["DEAD 💀 MM2 Murder Mystery Troll (emote) [138858333608777]"] = 138858333608777,
+  ["Murder Mystery 2 💀 [122949755758443]"] = 122949755758443,
+  ["[CHEAP] 💀 (MM2 DEATH) Murder Mystery 2 Fake Dead [118940104697197]"] = 118940104697197,
+  ["💀 MM2 DEATH [71763329525163]"] = 71763329525163,
+  ["MM2  ⸜(｡˃ ᵕ ˂ )⸝ [125459723342783]"] = 125459723342783,
+  ["💀 MM2 Fake Death 😂 [110640052346276]"] = 110640052346276,
+  ["💀 MM2 DEAD [120371290912651]"] = 120371290912651,
+  ["💀MM2 Fake Dead ✅ [128288874853178]"] = 128288874853178,
+  ["MM2 💀 [135365099043893]"] = 135365099043893,
+  ["💀 MM2 💀🗡️ [105362260627680]"] = 105362260627680,
+  ["💀 MM2 Fake Death [75933938145532]"] = 75933938145532,
+  ["MM2 😭 [86378122232855]"] = 86378122232855,
+  ["⌛ MM2 [101554522330691]"] = 101554522330691,
+  ["MM2 Dead [71324916639653]"] = 71324916639653,
+  ["💀 Dead MM2 Emote [84094975347003]"] = 84094975347003,
+  ["💀 MM2 DEAD (Best) [80868977007810]"] = 80868977007810,
+  ["MM2 Dead [117436562887606]"] = 117436562887606,
+  ["MM2 [127997107607522]"] = 127997107607522,
+  ["mm2 💀 [102439485548245]"] = 102439485548245,
+  ["💀MM2 Fake Dead - 4 [136330615553365]"] = 136330615553365,
+  ["💀 MM2 Fake Death #67 [125970210502421]"] = 125970210502421,
+  ["☠️ MM2 ☠️ [135824071155782]"] = 135824071155782,
+  ["💀 MM2 FAKE DEAD [94814374253309]"] = 94814374253309,
+  ["(MM2) 💀 Death Pose Pretend Dead Emote Pose [121603563100761]"] = 121603563100761,
+  ["💀MM2 Fake Dead - 2 [109031983228675]"] = 109031983228675,
+  ["☠️ MM2 Dead Troll Hide Invisible Emote Pose Sit [136198156877758]"] = 136198156877758,
+  ["Murder Mystery 2 💀👹🥹🤡 [93270162553880]"] = 93270162553880,
+  ["MM2 Dead [119545100054988]"] = 119545100054988,
+  ["MM2 😵 [74913043975638]"] = 74913043975638,
+  ["💀 MM2 💀 [126805160033760]"] = 126805160033760,
+  ["🤣 MM2 😆 [108006911909987]"] = 108006911909987,
+  ["💀 MM2 🗡️ [132126614956175]"] = 132126614956175,
+  ["MM2 Zen Emote [116121899541586]"] = 116121899541586,
+  ["[💀] MM2 Fake death troll emote Murder Mystery 2 [122615916034892]"] = 122615916034892,
+  ["MM2 😏 [77097884977284]"] = 77097884977284,
+  ["💀 MM2 Ragdoll [113202022966144]"] = 113202022966144,
+  ["Invisible Hacks - Hide and Seek mm2 small pose [113552094627103]"] = 113552094627103,
+  ["💀 MM2 Fake Death Pose [131503131206490]"] = 131503131206490,
+  ["💀 Troll Dead Emote for MM2 [109507192359674]"] = 109507192359674,
+  ["Hide Invisible Small Pose [96199594599515]"] = 96199594599515,
+}
+local EMOTE_ORDER, EMOTE_PAGE, EMOTE_PAGE_SIZE = {}, 1, 25
+for name in pairs(EMOTE_CATALOG) do EMOTE_ORDER[#EMOTE_ORDER + 1] = name end
+table.sort(EMOTE_ORDER, function(a,b) return string.lower(a) < string.lower(b) end)
+local EMOTE_TRACK, EMOTE_ANIMATION, EMOTE_STARTING_UNTIL = nil, nil, 0
+local EMOTE_LOOP = false
+local function emoteStatusSet(s) if emoteStatus and emoteStatus.Parent then emoteStatus.Text = s end end
+local function stopAbsoluteEmote(reason)
+  local tr, an = EMOTE_TRACK, EMOTE_ANIMATION
+  EMOTE_TRACK, EMOTE_ANIMATION, EMOTE_STARTING_UNTIL = nil, nil, 0
+  if tr then pcall(function() tr:Stop(0.12) end); pcall(function() tr:Destroy() end) end
+  if an then pcall(function() an:Destroy() end) end
+  if reason then emoteStatusSet("Emote dihentikan: " .. tostring(reason)) end
+end
+local function emoteBergerak(h)
+  if not h then return true end
+  local st = h:GetState()
+  if h.MoveDirection.Magnitude > 0.05 or st == Enum.HumanoidStateType.Jumping
+    or st == Enum.HumanoidStateType.Freefall or st == Enum.HumanoidStateType.FallingDown
+    or st == Enum.HumanoidStateType.Climbing or st == Enum.HumanoidStateType.Swimming then return true end
+  local root = h.Parent and h.Parent:FindFirstChild("HumanoidRootPart")
+  if root then local v = root.AssemblyLinearVelocity; return (v.X*v.X + v.Z*v.Z) > 2.25 end
+  return false
+end
+local function playAbsoluteEmote(name)
+  local id = EMOTE_CATALOG[name]; local c = getChar(); local h = c and c:FindFirstChildOfClass("Humanoid")
+  if not id or not h or h.Health <= 0 then emoteStatusSet("Emote/karakter tidak siap"); return false end
+  if emoteBergerak(h) then emoteStatusSet("Berhenti bergerak dulu"); return false end
+  stopAbsoluteEmote("ganti emote")
+  local an = Instance.new("Animation"); an.Name = "ABSOLUTE_EMOTE_" .. tostring(id); an.AnimationId = "rbxassetid://" .. tostring(id)
+  local animator = h:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+  if not animator.Parent then animator.Parent = h end
+  local ok, tr = pcall(function() return animator:LoadAnimation(an) end)
+  if not ok or not tr then an:Destroy(); emoteStatusSet("Gagal dimuat: asset/izin/rig"); return false end
+  EMOTE_TRACK, EMOTE_ANIMATION, EMOTE_STARTING_UNTIL = tr, an, os.clock() + 1.5
+  local okPlay = pcall(function() tr.Priority = Enum.AnimationPriority.Action4; tr.Looped = EMOTE_LOOP; tr:Play(0.12, 1, 1) end)
+  if not okPlay then stopAbsoluteEmote("gagal diputar"); return false end
+  emoteStatusSet("Memutar: " .. name)
+  return true
+end
+local function refreshAbsoluteEmotes(reset)
+  if not emoteList or not emoteList.Parent then return end
+  if reset then EMOTE_PAGE = 1 end
+  local q = string.lower(tostring(emoteSearch and emoteSearch.Text or "")); local names = {}
+  for _, n in ipairs(EMOTE_ORDER) do if q == "" or string.find(string.lower(n), q, 1, true) then names[#names+1] = n end end
+  local pages = math.max(1, math.ceil(#names / EMOTE_PAGE_SIZE)); EMOTE_PAGE = math.clamp(EMOTE_PAGE, 1, pages)
+  for _, ch in ipairs(emoteList:GetChildren()) do if ch:IsA("TextButton") or ch:IsA("TextLabel") then ch:Destroy() end end
+  local first, last = (EMOTE_PAGE-1)*EMOTE_PAGE_SIZE+1, math.min(EMOTE_PAGE*EMOTE_PAGE_SIZE, #names)
+  for i=first,last do
+    local n = names[i]; local b = buat("TextButton", {Size=UDim2.new(1,-4,0,25), BackgroundColor3=Warna.Putih,
+      BackgroundTransparency=0.12, BorderSizePixel=0, FontFace=fnt("med"), Text="▶ "..n, TextColor3=Warna.TeksGelap,
+      TextSize=9, TextXAlignment=Enum.TextXAlignment.Left, TextTruncate=Enum.TextTruncate.AtEnd, LayoutOrder=i-first+1}, emoteList)
+    buat("UICorner", {CornerRadius=UDim.new(0,6)}, b); b.MouseButton1Click:Connect(function() playAbsoluteEmote(n) end)
+  end
+  emotePageLabel.Text = string.format("%d emote · halaman %d/%d", #names, EMOTE_PAGE, pages)
+end
+refreshAbsoluteEmotes(true)
+emoteSearch:GetPropertyChangedSignal("Text"):Connect(function() refreshAbsoluteEmotes(true) end)
+emotePrev.MouseButton1Click:Connect(function() EMOTE_PAGE=math.max(1,EMOTE_PAGE-1); refreshAbsoluteEmotes(false) end)
+emoteNext.MouseButton1Click:Connect(function() EMOTE_PAGE=EMOTE_PAGE+1; refreshAbsoluteEmotes(false) end)
+for _, child in ipairs(scrollEmote:GetChildren()) do if child:IsA("TextButton") and child.Text == "STOP EMOTE" then child.MouseButton1Click:Connect(function() stopAbsoluteEmote("manual") end) end end
+catat(RunService.Heartbeat:Connect(function()
+  local tr = EMOTE_TRACK; if not tr then return end
+  local h = getHum(); if not h or h.Health <= 0 then stopAbsoluteEmote("karakter hilang"); return end
+  if emoteBergerak(h) then stopAbsoluteEmote("karakter bergerak"); return end
+  local ok, playing = pcall(function() return tr.IsPlaying end)
+  if (not ok or not playing) and os.clock() >= EMOTE_STARTING_UNTIL then stopAbsoluteEmote("selesai") end
+end))
+catat(LocalPlayer.CharacterAdded:Connect(function() stopAbsoluteEmote("respawn") end))
+
 diagSet("GUI utama OK — bikin efek & notif...")
 
 -- [17] FOOTER + LED (ringan, tanpa marquee loop) --------
@@ -3100,6 +3475,7 @@ local function initLogic()
 
   unloadScript = function(tenang)
     if State.Removed then return end
+    pcall(function() stopAbsoluteEmote("unload") end)
     State.Removed = true
     pcall(setFeature, "Speed", false, true)
     pcall(setFeature, "Shift", false, true)
