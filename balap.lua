@@ -1,8 +1,9 @@
 --========================================================
---  ABSOLUTE V1.1 — LOCAL ONLY
---  Tab: MOVE/VISUAL • TITIK • SYSTEM
---  Keybind: G=GUI  Q=Speed  C=Shift  LShift=Tengah
+--  ABSOLUTE V1.2 — LOCAL ONLY (GABUNGAN EMOTE ENGINE V2)
+--  Tab: MOVE/VISUAL • EMOTE • TITIK • SYSTEM
+--  Keybind: G=GUI  Q=Speed  C=Shift  LShift=Tengah  H=Ulang emote
 --           F=Moon  R=Hide  T=Cahaya  X=Resize  K×2=Rejoin
+--  Chat: /e K.N = favorit · /e list · /e stop · /e loop · /e last
 --========================================================
 print("[Absolute V1.1] load mulai...")
 
@@ -57,7 +58,7 @@ do
   end
 end
 
-local VERSI = "V1.1"
+local VERSI = "V1.2"
 local __ABSOLUTE_LOAD_OK__ = xpcall(function()
 
 -- [1] PENGAMAN DASAR ------------------------------------
@@ -1340,7 +1341,7 @@ local function buildUI()
   buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollEmote)
   buat("TextLabel", {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28),
     FontFace = fnt("bold"), TextSize = 11, TextColor3 = Warna.Oranye,
-    Text = "EMOTE / ANIMATION · 250 ID UNIK", TextXAlignment = Enum.TextXAlignment.Left,
+    Text = "EMOTE / ANIMATION · 166 ID · 12 KATEGORI", TextXAlignment = Enum.TextXAlignment.Left,
     TextWrapped = true, LayoutOrder = 1}, scrollEmote)
   buat("TextLabel", {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 34),
     FontFace = fnt("reg"), TextSize = 9, TextColor3 = Warna.AbuTeks,
@@ -2201,523 +2202,431 @@ local function buildUI()
 end -- akhir buildUI()
 
 buildUI()
--- [16b] EMOTE ENGINE --------------------------------------
+-- [16b] EMOTE ENGINE V2 — 166 emote · 12 kategori · favorit urut ====
+--  • Masuk tab EMOTE di GUI (G): kategori ‹ › · pencarian · ★ favorit.
+--  • Slot panggil /e K.N — K = nomor kategori (1-12), N = urutan bintang.
+--  • CHAT: /e 1.2 · /e 3 · /e stop · /e loop · /e last · /e list · /e fav 1.1
+--  • H = putar ulang emote terakhir · auto-stop saat gerak · loop default ON.
+--  • Favorit + urutan slot tersimpan ke ABSOLUTE_EMOTE_FAVORIT.json.
 local EMOTE_CATALOG = {
-  ["Endless Aura Floating [123349905320515]"] = 123349905320515,
-  ["inchworm [119096405600200]"] = 119096405600200,
-  ["Big Hand Wave [77304386644418]"] = 77304386644418,
-  ["💀 MM2 [121095473773156]"] = 121095473773156,
-  ["Gojo [80395074778697]"] = 80395074778697,
-  ["Tall Scary Creature [130916388086314]"] = 130916388086314,
-  ["💀💀💀 FAST PUSH UP ⚡ FUNNY MEME EMOTE [114619841039119]"] = 114619841039119,
-  ["Obby Obstacle Course [103668335562073]"] = 103668335562073,
-  ["Floating [73980801925168]"] = 73980801925168,
-  ["Shuba Duck Dance [134772430802915]"] = 134772430802915,
-  ["Cute Floating [72736613974336]"] = 72736613974336,
-  ["💀 MM2 Fake Death [126207663101530]"] = 126207663101530,
-  ["🔴🔵 Hollow Purple GOJO [80057708238615]"] = 80057708238615,
-  ["Backrooms Entity [92264226650066]"] = 92264226650066,
-  ["Push ups [FAST] 💪 [116314387236873]"] = 116314387236873,
-  ["Murder Mystery [99543260680147]"] = 99543260680147,
-  ["Ghost Floating [112082806790047]"] = 112082806790047,
-  ["Low Cortisol hip sway [79636012137057]"] = 79636012137057,
-  ["Witch Flying Broomstick [132644742102046]"] = 132644742102046,
-  ["☠️ mm2 fake death troll dead emote pose hide BEST [125987664311845]"] = 125987664311845,
-  ["Luffy Gear 5 [113918440442421]"] = 113918440442421,
-  ["Backrooms Hound [82617322238358]"] = 82617322238358,
-  ["Saitama Push Ups (Rapid Fast) [111104543148296]"] = 111104543148296,
-  ["✅ Obby Head - Emote (ORIGINAL) [100420982541738]"] = 100420982541738,
-  ["Floating in Love 🥰 [102342919277367]"] = 102342919277367,
-  ["Kawaii Dance [74683451613006]"] = 74683451613006,
-  ["Kawaii Wave Pose [76167683097846]"] = 76167683097846,
-  ["Invisible mm2 Hide Hidden Box Small tiny emote sit [134423154089264]"] = 134423154089264,
-  ["Sukuna [77210074719272]"] = 77210074719272,
-  ["Tall Scary Monster 😈 [90070641491562]"] = 90070641491562,
-  ["Chicken Walk MEME FUNNY EMOTE [115038458430746]"] = 115038458430746,
-  ["dead [138298145030258]"] = 138298145030258,
-  ["Chill Aura fly pose floating [130754299055067]"] = 130754299055067,
-  ["Shuba Duck Dance (Player) [139786724466087]"] = 139786724466087,
-  ["Anime Punches (SUPER FAST) [103676484213316]"] = 103676484213316,
-  ["DEAD 💀 MM2 Murder Mystery Troll (emote) [138858333608777]"] = 138858333608777,
-  ["Luffy 👒⚓🏴‍☠️ [71012646763080]"] = 71012646763080,
-  ["👹 Giant Monster Creature 👺 [71662334202500]"] = 71662334202500,
-  ["Flappy Pigeon Bird 🐦 [87921945577997]"] = 87921945577997,
-  ["Ceiling Clip Through Wall Glitch (flying) hovering [92886213061671]"] = 92886213061671,
-  ["Stargaze Floating [73448191514755]"] = 73448191514755,
-  ["Nervy Dance 🔥 [133587280116168]"] = 133587280116168,
-  ["Bubbly Girl Pose [104207040470787]"] = 104207040470787,
-  ["Murder Mystery 2 💀 [122949755758443]"] = 122949755758443,
-  ["Summoning Jutsu - Naruto [78704743224739]"] = 78704743224739,
-  ["Tall Horror Giant Entity [114307995118183]"] = 114307995118183,
-  ["Funny Flapping Fly Emote [132409004981007]"] = 132409004981007,
-  ["Ceiling Clip Glitch [139219003735383]"] = 139219003735383,
-  ["Crossed Arms Floating [85099729595838]"] = 85099729595838,
-  ["Bird Dance [98505666877404]"] = 98505666877404,
-  ["Hero Floating [93032051646965]"] = 93032051646965,
-  ["[CHEAP] 💀 (MM2 DEATH) Murder Mystery 2 Fake Dead [118940104697197]"] = 118940104697197,
-  ["Super Saiyan [76348324173525]"] = 76348324173525,
-  ["FNAF Withered Animatronic Five Nights at Freddy's [114290128071448]"] = 114290128071448,
-  ["Mini Bird 🤣 (FUNNY) 🔥 [135233296153364]"] = 135233296153364,
-  ["Wall Glitch [118808605710344]"] = 118808605710344,
-  ["Nonchalant Floating [94949338002070]"] = 94949338002070,
-  ["Hopping Dance [95654072779255]"] = 95654072779255,
-  ["hey dude man im a dudeman [70745904334107]"] = 70745904334107,
-  ["💀 MM2 DEATH [71763329525163]"] = 71763329525163,
-  ["Sasuke [84874025845358]"] = 84874025845358,
-  ["Tall Scary Animatronic FNAF Emote [89375700321402]"] = 89375700321402,
-  ["Funny Little Bird 😂😄 [116999154171090]"] = 116999154171090,
-  ["Speed Hacker (WORKS) [79251215296821]"] = 79251215296821,
-  ["levitate [131063357988754]"] = 131063357988754,
-  ["Sturdy Dance - Ice Spice [CHEAP] [99558490932154]"] = 99558490932154,
-  ["Clown Dance [121966230676144]"] = 121966230676144,
-  ["MM2  ⸜(｡˃ ᵕ ˂ )⸝ [125459723342783]"] = 125459723342783,
-  ["Naruto Ninja Run [129729999448573]"] = 129729999448573,
-  ["Tall Scary Animatronic FNAF emote [118885176014472]"] = 118885176014472,
-  ["🤣 GOOFY FLAP FLY ANIME 🤣 [84502846414050]"] = 84502846414050,
-  ["✅ Wall Phase Speed Glitch (Works) [122905267341449]"] = 122905267341449,
-  ["Aura Farming Fly [92002822159415]"] = 92002822159415,
-  ["Hype Dance [CHEAP] [100978083478049]"] = 100978083478049,
-  ["Shy Girl Pose [123866477215851]"] = 123866477215851,
-  ["💀 MM2 Fake Death 😂 [110640052346276]"] = 110640052346276,
-  ["Gojo - Jujutsu Kaisen [129981757148828]"] = 129981757148828,
-  ["Tall Possessed Creature (Twitching) [78008419203320]"] = 78008419203320,
-  ["Goofy Mini 😂😆🤣 [95002611452083]"] = 95002611452083,
-  ["GLITCHED [140236344]"] = 140236344,
-  ["Spinning Wheel Emote (Flying) [136259982223323]"] = 136259982223323,
-  ["Samba [CHEAP] [78439976773762]"] = 78439976773762,
-  ["Cat Sit [80200921684674]"] = 80200921684674,
-  ["💀 MM2 DEAD [120371290912651]"] = 120371290912651,
-  ["👁️ Gojo [74121448843462]"] = 74121448843462,
-  ["Rabid Dog [132882304678300]"] = 132882304678300,
-  ["😂 Willem Dafoe Meme Silly Pose 🤣 [88602607604840]"] = 88602607604840,
-  ["/e Fly (go through the roof) HIDE Glitch [114274170446919]"] = 114274170446919,
-  ["BLACKPINK Pink Venom - Get Em Get Em Get Em [104168431700812]"] = 104168431700812,
-  ["Jumpscare Corner [117585853953623]"] = 117585853953623,
-  ["💀MM2 Fake Dead ✅ [128288874853178]"] = 128288874853178,
-  ["Sukuna - Jujutsu Kaisen [83462997285326]"] = 83462997285326,
-  ["😈 Haunted Horror Possession 😈 [84296766614060]"] = 84296766614060,
-  ["Splits - Willem Dafoe (Meme Pose) [117120760852693]"] = 117120760852693,
-  ["Gojo Floating [AURA] [86146199065446]"] = 86146199065446,
-  ["Baby Queen - Strut [CHEAP] [139230420977449]"] = 139230420977449,
-  ["Cute Pose ♡ [107887114453761]"] = 107887114453761,
-  ["MM2 💀 [135365099043893]"] = 135365099043893,
-  ["Ken Kaneki (Tokyo Ghoul) [74275261027176]"] = 74275261027176,
-  ["Creepy Possessed Shaking [123568212469532]"] = 123568212469532,
-  ["💩 MEME POOP FUNNY EMOTE 😂 [91683765872372]"] = 91683765872372,
-  ["Glitch Through Ceiling Walls (Fly) [121584152743916]"] = 121584152743916,
-  ["Dizzy [ROBLOX] [111321309817041]"] = 111321309817041,
-  ["Cute Jump [91486819956007]"] = 91486819956007,
-  ["💀 MM2 💀🗡️ [105362260627680]"] = 105362260627680,
-  ["Spiderman Emote [121152128127376]"] = 121152128127376,
-  ["Haunted Creepy Twitching Horror Emo Goth [134102453634458]"] = 134102453634458,
-  ["💩 POOP AURA 😂 [71517559462490]"] = 71517559462490,
-  ["Flying Super Hero Aura [114084749241878]"] = 114084749241878,
-  ["ACELERADA [CHEAP] [129306558269271]"] = 129306558269271,
-  ["Oldschool Sit [71269064182227]"] = 71269064182227,
-  ["💀 MM2 Fake Death [75933938145532]"] = 75933938145532,
-  ["Superman [95522916286665]"] = 95522916286665,
-  ["Feral Zombie 🧟👹 [99603942402772]"] = 99603942402772,
-  ["Fake Disconnect Lag Jump Emote [140444142217222]"] = 140444142217222,
-  ["Floating [125244611073126]"] = 125244611073126,
-  ["Nicki Minaj Anaconda [CHEAP] [80933093307662]"] = 80933093307662,
-  ["Big Hand L [117914592030402]"] = 117914592030402,
-  ["MM2 😭 [86378122232855]"] = 86378122232855,
-  ["Invincible Flying Mark Viltrumite Thragg Omni Man [135173907834391]"] = 135173907834391,
-  ["Tall Animatronic FNAF Bonnie Chica Foxy Freddy [107318071169849]"] = 107318071169849,
-  ["Fake Lag/Disconnect [TROLL] [74990570385536]"] = 74990570385536,
-  ["[AURA] Sukuna Pose [71919639259762]"] = 71919639259762,
-  ["BLACKPINK Pink Venom - On The Ground [CHEAP] [136268342832215]"] = 136268342832215,
-  ["Rubiks Cube [132049641323919]"] = 132049641323919,
-  ["⌛ MM2 [101554522330691]"] = 101554522330691,
-  ["JoJo pointing Dio Jojo's Bizarre Adventure Anime [139882731623428]"] = 139882731623428,
-  ["TALL GIANT [74011611319942]"] = 74011611319942,
-  ["1x1x1x1 Hacker [120228567730461]"] = 120228567730461,
-  ["Ultra Instinct Goku Levitating Fly Floating Pose [137090697980434]"] = 137090697980434,
-  ["Swish [CHEAP] [121305811314858]"] = 121305811314858,
-  ["Orbit [74035683932581]"] = 74035683932581,
-  ["MM2 Dead [71324916639653]"] = 71324916639653,
-  ["Creepy Scary Insane Twitching Emo Goth Sit [94052977185702]"] = 94052977185702,
-  ["seizure [107271989229451]"] = 107271989229451,
-  ["Aura Flying [102460880099377]"] = 102460880099377,
-  ["Hwaiting [CHEAP] [140203888149901]"] = 140203888149901,
-  ["Fashionable [CHEAP] [110962002421976]"] = 110962002421976,
-  ["💀 Dead MM2 Emote [84094975347003]"] = 84094975347003,
-  ["Big Bad Wolf Emote 🐺 [118825098920236]"] = 118825098920236,
-  ["Possessed Scary Flying [79921416694896]"] = 79921416694896,
-  ["Rock Out [CHEAP] [118521801551961]"] = 118521801551961,
-  ["Flex Walk [CHEAP] [105923899126559]"] = 105923899126559,
-  ["💀 MM2 DEAD (Best) [80868977007810]"] = 80868977007810,
-  ["🐺 BIG BAD WOLF WALK 🐺 [BEST] [120863556841458]"] = 120863556841458,
-  ["Sukuna Aura Farming Floating Flying Pose [74338285113642]"] = 74338285113642,
-  ["Nervy Dance [90018336892195]"] = 90018336892195,
-  ["Zombie [CHEAP] [113902474780368]"] = 113902474780368,
-  ["MM2 Dead [117436562887606]"] = 117436562887606,
-  ["Flying Aura [70746364982863]"] = 70746364982863,
-  ["Tomato Dance [86004301790568]"] = 86004301790568,
-  ["Quiet Waves [CHEAP] [89026307780638]"] = 89026307780638,
-  ["MM2 [127997107607522]"] = 127997107607522,
-  ["Frieza Perfect Cell Goku Black Beerus Flying [81098370794911]"] = 81098370794911,
-  ["Kangaroo Dance [122411325101602]"] = 122411325101602,
-  ["BURBERRY LOLA ATTITUDE - REFLEX [CHEAP] [81787833045573]"] = 81787833045573,
-  ["mm2 💀 [102439485548245]"] = 102439485548245,
-  ["Headless Floating [134298495386608]"] = 134298495386608,
-  ["Snowman Dance - Left [108786283876877]"] = 108786283876877,
-  ["Around Town [CHEAP] [82466385695226]"] = 82466385695226,
-  ["💀MM2 Fake Dead - 4 [136330615553365]"] = 136330615553365,
-  ["😈 Sukuna Aura Floating 😈 [117593778648205]"] = 117593778648205,
-  ["Italiana Dance [82741967653565]"] = 82741967653565,
-  ["Sidekicks - George [127626015651428]"] = 127626015651428,
-  ["💀 MM2 Fake Death #67 [125970210502421]"] = 125970210502421,
-  ["Flying (Wall Ceiling Clip Glitch) [129586171330304]"] = 129586171330304,
-  ["Snowman Dance - Right [82871346311702]"] = 82871346311702,
-  ["Lovely Angel Posing [CHEAP] [73456252319865]"] = 73456252319865,
-  ["☠️ MM2 ☠️ [135824071155782]"] = 135824071155782,
-  ["Hovering Aura (Flying) [114351022399986]"] = 114351022399986,
-  ["TrackMaker Dance [135924994802775]"] = 135924994802775,
-  ["Cute Neko Profile Pose [91787862869738]"] = 91787862869738,
-  ["💀 MM2 FAKE DEAD [94814374253309]"] = 94814374253309,
-  ["Superman Aura Farming Flying [114796889464233]"] = 114796889464233,
-  ["Not My Problem Dance [105892056288905]"] = 105892056288905,
-  ["Kawaii Superstar Posing [81794559028087]"] = 81794559028087,
-  ["(MM2) 💀 Death Pose Pretend Dead Emote Pose [121603563100761]"] = 121603563100761,
-  ["flying aura [114262080574752]"] = 114262080574752,
-  ["Harley Dance [111138470711385]"] = 111138470711385,
-  ["Proposal 🌹💕 [117999193589015]"] = 117999193589015,
-  ["💀MM2 Fake Dead - 2 [109031983228675]"] = 109031983228675,
-  ["Hovering (Ceiling Clip) Phase [136787235103161]"] = 136787235103161,
-  ["Ela Peida Dance [109151678265605]"] = 109151678265605,
-  ["🕷️ Spiderman [79186401201807]"] = 79186401201807,
-  ["☠️ MM2 Dead Troll Hide Invisible Emote Pose Sit [136198156877758]"] = 136198156877758,
-  ["Ascending (FLYING) [110697095709018]"] = 110697095709018,
-  ["2 On Dance [85045498736621]"] = 85045498736621,
-  ["Hands Behind Back Emote [77854226653443]"] = 77854226653443,
-  ["Murder Mystery 2 💀👹🥹🤡 [93270162553880]"] = 93270162553880,
-  ["Flying w/ Hands Behind Back ☁️🪽 [93511384652946]"] = 93511384652946,
-  ["Seonghyeon Dance [103685705441114]"] = 103685705441114,
-  ["Military Hands Behind Back [108545072521100]"] = 108545072521100,
-  ["MM2 Dead [119545100054988]"] = 119545100054988,
-  ["Confident Flying Aura Farming [74407172419306]"] = 74407172419306,
-  ["The Last Dance - Left [82847309572483]"] = 82847309572483,
-  ["Police Kneel Pose [73691892326951]"] = 73691892326951,
-  ["MM2 😵 [74913043975638]"] = 74913043975638,
-  ["Endless Aura Floating Emote [126484765950869]"] = 126484765950869,
-  ["The Last Dance - Right [92611647622151]"] = 92611647622151,
-  ["Police Belt Rest [113625731567068]"] = 113625731567068,
-  ["💀 MM2 💀 [126805160033760]"] = 126805160033760,
-  ["Flying [84326729344870]"] = 84326729344870,
-  ["Candy Dance - Right [125498242488554]"] = 125498242488554,
-  ["Ground Shake [102928928520155]"] = 102928928520155,
-  ["🤣 MM2 😆 [108006911909987]"] = 108006911909987,
-  ["Hat Aura (Show off your hat) [120360536738982]"] = 120360536738982,
-  ["Candy Dance - Left [139947678339353]"] = 139947678339353,
-  ["Piggy back Ride [112921907756967]"] = 112921907756967,
-  ["💀 MM2 🗡️ [132126614956175]"] = 132126614956175,
-  ["Goku SSJ Aura Charge [124972491166874]"] = 124972491166874,
-  ["New Jeans Dance [101399491674332]"] = 101399491674332,
-  ["Sitting [124147048813016]"] = 124147048813016,
-  ["MM2 Zen Emote [116121899541586]"] = 116121899541586,
-  ["✨ Effortless Aura Idle [107986590265742]"] = 107986590265742,
-  ["Some Dance - Left [93959277473646]"] = 93959277473646,
-  ["🤗💕 Bear Hug Your Friends Cuddle Emote [114424550073686]"] = 114424550073686,
-  ["[💀] MM2 Fake death troll emote Murder Mystery 2 [122615916034892]"] = 122615916034892,
-  ["jojo aura [80467517174041]"] = 80467517174041,
-  ["Break Your Legs - Front [83016756519118]"] = 83016756519118,
-  ["Cat Loaf 😺 [83150662407287]"] = 83150662407287,
-  ["MM2 😏 [77097884977284]"] = 77097884977284,
-  ["effortless aura [93519896381357]"] = 93519896381357,
-  ["Some Dance - Right [73710975552296]"] = 73710975552296,
-  ["🦇 Vampire Hanging 🧛🏻 [129911153611384]"] = 129911153611384,
-  ["💀 MM2 Ragdoll [113202022966144]"] = 113202022966144,
-  ["Thragg Invincible Omni Man Viltrumite Super Aura [78401303052629]"] = 78401303052629,
-  ["FF Gared Emote [133709041743709]"] = 133709041743709,
-  ["🤠 Cowboy Tipping Hat #2 [81056232223392]"] = 81056232223392,
-  ["Invisible Hacks - Hide and Seek mm2 small pose [113552094627103]"] = 113552094627103,
-  ["Thragg Grand Regent Viltrumite Aura Farming [139804248174243]"] = 139804248174243,
-  ["Fogo Dance [77445061015075]"] = 77445061015075,
-  ["Clapping 👏 [130326621319091]"] = 130326621319091,
-  ["💀 MM2 Fake Death Pose [131503131206490]"] = 131503131206490,
-  ["Omni Man Aura (Invincible) [96617864990421]"] = 96617864990421,
-  ["Let Me Drive Dance [94643866200839]"] = 94643866200839,
-  ["🖤 Emo Sad Sit 🥺😞 [104331181726950]"] = 104331181726950,
-  ["💀 Troll Dead Emote for MM2 [109507192359674]"] = 109507192359674,
+  [". [104540261528097]"] = 104540261528097,
+  ["/e fly Admin Troll [76657362701392]"] = 76657362701392,
+  ["[BEST] Big Guy - Ice Spice [DYNAMIC FACE] [118380993272935]"] = 118380993272935,
+  ["[BEST] Dropkick [82682919594269]"] = 82682919594269,
+  ["[NEW] She Bugging (Whatchu Gonna Do) [109202991923389]"] = 109202991923389,
+  ["[⌛Limited] Electro Swing [120541378315342]"] = 120541378315342,
+  ["[⌛Limited] Gangnam Style [88953933142848]"] = 88953933142848,
+  ["[⌛Limited] Sturdy Dance [82070509946461]"] = 82070509946461,
+  ["[⌛Limited] Wish Nle [78738066022233]"] = 78738066022233,
+  ["[🤣] CHICKEN WALK MEME FUNNY EMOTE [115038458430746]"] = 115038458430746,
+  ["Adorable Doll Pose [92678643553980]"] = 92678643553980,
+  ["AI Jiren Dancing/It's like I'm not even here [140676483893909]"] = 140676483893909,
+  ["Anime Jumping [88369277176822]"] = 88369277176822,
+  ["Anime Jumping Edit [76240118616345]"] = 76240118616345,
+  ["Asian Squat [131053870055600]"] = 131053870055600,
+  ["Asriel Dreemurr - Idle Hyper (BUNDLE) [119591557985438]"] = 119591557985438,
+  ["Aura [78651392031170]"] = 78651392031170,
+  ["Aura Anime Lean Back Pose [126951018771033]"] = 126951018771033,
+  ["Aura Farm Wall Pose [125895305017227]"] = 125895305017227,
+  ["Aura Farming Wall Lean (1.0) Hands in pockets [116203444254891]"] = 116203444254891,
+  ["Aura Float [133277145590234]"] = 133277145590234,
+  ["Back To Back Duo Pose [Right] [74985625414639]"] = 74985625414639,
+  ["BALENCI BALENCI BALENCI [95117425889132]"] = 95117425889132,
   ["Based Wide Stance Aura [134124062985935]"] = 134124062985935,
-  ["Break Your Legs - Back [138379736732311]"] = 138379736732311,
-  ["T Pose [103932234042186]"] = 103932234042186,
-  ["Hide Invisible Small Pose [96199594599515]"] = 96199594599515,
-  ["Take Ya Dance [104694204789151]"] = 104694204789151,
+  ["Black Beatles - Rae Sremmurd [132498857587307]"] = 132498857587307,
+  ["Bored Emo [132342479060556]"] = 132342479060556,
+  ["Car Lean / Sit Pose [119841426447216]"] = 119841426447216,
+  ["Car Pose Tokyo Lean V2 [88921491684255]"] = 88921491684255,
+  ["Car Pose: Casual Lean (1.0) [91401947299511]"] = 91401947299511,
+  ["Caramell Dansen Groove Dance [118062750839349]"] = 118062750839349,
+  ["Chicken Wings Dance [97782023954697]"] = 97782023954697,
+  ["Chilled Lay down Idle Pose [131189873868947]"] = 131189873868947,
+  ["Chinese Dog [76315390333592]"] = 76315390333592,
+  ["Cjute Peachy Groove [110273857486872]"] = 110273857486872,
+  ["Clown Dance [121966230676144]"] = 121966230676144,
+  ["Cooking Eggs / Pancakes [125623262069870]"] = 125623262069870,
+  ["Country Blow Groove [119048086225634]"] = 119048086225634,
+  ["Crossed Arms Pose [126385421115895]"] = 126385421115895,
+  ["Cute [83136857925412]"] = 83136857925412,
+  ["Cute Baddie [118872968335642]"] = 118872968335642,
+  ["cute dancy dance [129115715729473]"] = 129115715729473,
+  ["Cute Feet Kicking [124287251935400]"] = 124287251935400,
+  ["Cute joy Sit [88098849069353]"] = 88098849069353,
+  ["Cute Kawaii Posing >-< [129100070542534]"] = 129100070542534,
+  ["Cute Kitty Profile Pose [90841867328769]"] = 90841867328769,
+  ["Cutesy Model Profile Pose [97590439025193]"] = 97590439025193,
+  ["Cutesy StarGazing Profile Pose [140358565677729]"] = 140358565677729,
+  ["Da Hood Stomp [93001614319199]"] = 93001614319199,
+  ["Dai Dai - Shakira, Burna Boy [BEST] [118023340568096]"] = 118023340568096,
+  ["Dance All Night [102998462448180]"] = 102998462448180,
+  ["DARE - Gorillaz [96359600530360]"] = 96359600530360,
+  ["Denji Dance [139062443836718]"] = 139062443836718,
+  ["Diva Float Aura [110801460703244]"] = 110801460703244,
+  ["Drop Kick [84572399075345]"] = 84572399075345,
+  ["effortless aura [93519896381357]"] = 93519896381357,
+  ["Endless Aura Farming [81947360034005]"] = 81947360034005,
+  ["Endless Aura Floating [123349905320515]"] = 123349905320515,
+  ["Endless Aura Pose [104869893214178]"] = 104869893214178,
+  ["EVIL J0RDAN - Carti [138328150588453]"] = 138328150588453,
+  ["Fake Cry Funny [139299668562774]"] = 139299668562774,
+  ["Fake Lag Disconnected [123586414695743]"] = 123586414695743,
+  ["feelin myself sway [77780134372141]"] = 77780134372141,
+  ["Fierce Iconic Supermodel Stretch Idle Pose [128436335892775]"] = 128436335892775,
+  ["Flexy [76749625435217]"] = 76749625435217,
+  ["Floating [73980801925168]"] = 73980801925168,
+  ["Front Flipper 🤸꩜ [113214180861820]"] = 113214180861820,
+  ["Fusion Pose Right [137101950693645]"] = 137101950693645,
+  ["Ghost Floating [112082806790047]"] = 112082806790047,
+  ["Goofy Dory Dance Emote [123428013394365]"] = 123428013394365,
+  ["Goofy Mini 😂😆🤣 [95002611452083]"] = 95002611452083,
+  ["Hand Hold Duo Pose [Right] [103957026132869]"] = 103957026132869,
+  ["Hand on Hip Pose [71307846281220]"] = 71307846281220,
+  ["Handstand Splits [86555010698054]"] = 86555010698054,
+  ["Hang Loose Celebration (Neymar Celebration) [111505665806312]"] = 111505665806312,
+  ["Happy Jump Profile Pose [98706493899364]"] = 98706493899364,
+  ["Hip Sway [90093573597029]"] = 90093573597029,
+  ["Hopping Dance [95654072779255]"] = 95654072779255,
+  ["I Got That Feeling [124255211130291]"] = 124255211130291,
+  ["I SAID NO! [119741934834886]"] = 119741934834886,
+  ["Ice Spice - Get Sturdy Emote [95148674474338]"] = 95148674474338,
+  ["inchworm [119096405600200]"] = 119096405600200,
+  ["It's Me - ILLIT [DYNAMIC FACE] [125375550821003]"] = 125375550821003,
+  ["Jump - BLACKPINK [BEST] [OG] [117722192552703]"] = 117722192552703,
+  ["Jump Glitcher [138341323933735]"] = 138341323933735,
+  ["Jumpstyle Dance [81289709125085]"] = 81289709125085,
+  ["Kangaroo Dance [104126989157460]"] = 104126989157460,
+  ["kawaii thumbnail pose [73053697314762]"] = 73053697314762,
+  ["Kawaii Wave Pose [76167683097846]"] = 76167683097846,
+  ["Knee Sit [135115982865895]"] = 135115982865895,
+  ["Lancer - Idle pose (BUNDLE) [111561584497530]"] = 111561584497530,
+  ["Lanino Idle (BUNDLE) [108163142333050]"] = 108163142333050,
+  ["Laser Scan [122457526405174]"] = 122457526405174,
+  ["Laugh of Power (Heyyeyaaeyaaaeyaeyaa) [92051324918390]"] = 92051324918390,
   ["Laying Face Down [97438569361582]"] = 97438569361582,
-  ["MM2 😂 Dead Emote [89979083577040]"] = 89979083577040,
-  ["Qloo Dance [123786642834768]"] = 123786642834768,
-  ["︖ ⁇ ¿ Scared Trembling Emo Sitting Goth Horror [106114806045075]"] = 106114806045075,
-  ["MM2 MURDER MYSTERY DEAD ⭐️ [106199040324885]"] = 106199040324885,
-  ["Ma Cherie Dance - Right [93847108026466]"] = 93847108026466,
-  ["Pointing / Accuse [105816171793960]"] = 105816171793960,
-  ["/e dead [134439228325691]"] = 134439228325691,
+  ["LE SSERAFIM - Celebration [113593543920532]"] = 113593543920532,
+  ["Left Right Dance [78139080581827]"] = 78139080581827,
+  ["Mad Mew Mew - Idle (BUNDLE) [122505440603139]"] = 122505440603139,
+  ["Mind Reader - Mimi Webb, Meghan Trainor [121125605696573]"] = 121125605696573,
+  ["Moon Walk [124799211495644]"] = 124799211495644,
+  ["Nervy Dance 🔥 [133587280116168]"] = 133587280116168,
+  ["Nightrave [131557175422251]"] = 131557175422251,
+  ["No Money - Galantis [107783679831311]"] = 107783679831311,
+  ["One Arm Pushups [101045100649927]"] = 101045100649927,
+  ["Pelé’s Air Punch - Pelé [97163141893512]"] = 97163141893512,
+  ["Push Ups [70639327819779]"] = 70639327819779,
+  ["Push ups [FAST] 💪 [116314387236873]"] = 116314387236873,
+  ["Queen - Idle (BUNDLE) [139588750744032]"] = 139588750744032,
+  ["Rebellious (Paint The Town Red) - Doja Cat [79230927190550]"] = 79230927190550,
+  ["RISKY - PureSnow [137128681430516]"] = 137128681430516,
+  ["Rouxls Kaard Hip Shop (BUNDLE) [98710783119738]"] = 98710783119738,
+  ["Russian Kick Dance [133036484235462]"] = 133036484235462,
+  ["Sad / Depressed [75424054488490]"] = 75424054488490,
+  ["Sad Sit (╥﹏╥) [98705014014964]"] = 98705014014964,
+  ["Scuba Nick Wilde [132061918342402]"] = 132061918342402,
+  ["Sea Lion Dance [109186442038049]"] = 109186442038049,
+  ["Shake [117001067816633]"] = 117001067816633,
+  ["Shy Girl Pose [123866477215851]"] = 123866477215851,
+  ["Sidekicks - George [127626015651428]"] = 127626015651428,
+  ["Sitting Nonchalant [85866249158904]"] = 85866249158904,
+  ["Ska-stra-terrestrial [105510919646688]"] = 105510919646688,
+  ["Slash the Ground [79775346797632]"] = 79775346797632,
+  ["Soar Above - (FLY) Quavo, Lenny Kravitz [131047776603398]"] = 131047776603398,
+  ["Speed Glitcher [78451422935843]"] = 78451422935843,
+  ["Speed Hacker (WORKS) [79251215296821]"] = 79251215296821,
+  ["Spin Around with a Friend Matching [80879471830819]"] = 80879471830819,
+  ["Strudy Smeeze [94259198919436]"] = 94259198919436,
+  ["Sukuna [77210074719272]"] = 77210074719272,
+  ["Sweet Sit Pose (Ledge sitting) [75141049180386]"] = 75141049180386,
+  ["São Paulo Intro - The Weeknd [OG] [117364680341082]"] = 117364680341082,
+  ["that girl (pharah walk) [76998363500233]"] = 76998363500233,
+  ["The Bus Stop - South Prk [140394544774124]"] = 140394544774124,
+  ["Therian Walk In Circle [125106309992359]"] = 125106309992359,
+  ["Throw That Mfa [115913329891598]"] = 115913329891598,
+  ["Tokyo Aura Car Lean [115719802373108]"] = 115719802373108,
+  ["Tokyo Car Lean Pose [124749594508955]"] = 124749594508955,
+  ["Trackmaker [85514254116256]"] = 85514254116256,
+  ["Ultra Instinct Goku Levitating Fly Floating Pose [137090697980434]"] = 137090697980434,
+  ["V Pose - Tommy [108363182190553]"] = 108363182190553,
+  ["Vacation Dance [88170412640144]"] = 88170412640144,
+  ["Vecna's Power Draw - Stranger Things [136653428598552]"] = 136653428598552,
+  ["Wall Aura Farm Pose [136069698592286]"] = 136069698592286,
+  ["Wall Lean Aura Farm [76523374039485]"] = 76523374039485,
+  ["WISH NLE [113907552084372]"] = 113907552084372,
+  ["Yung Blud Happier Jump [104070066030082]"] = 104070066030082,
+  ["Zahide Downtown Dance [108024595311796]"] = 108024595311796,
+  ["Zapper - Jump Idle (BUNDLE) [98419809870368]"] = 98419809870368,
+  ["ʚ ︵ adorable princess sitting pose [76681550906006]"] = 76681550906006,
+  ["•⩊• Caramelldansen (Caramell) Kawaii Dance Trend [138236864047346]"] = 138236864047346,
+  ["♡ Cutesy pose [109268477786862]"] = 109268477786862,
+  ["♡': Cute Celebration Profile Pose [72316480111505]"] = 72316480111505,
+  ["♡': Cutest Kitten Profile Pose [136423509448859]"] = 136423509448859,
+  ["♡': Darling Girl Profile Pose [135413693145639]"] = 135413693145639,
+  ["♡': IT Girl Profile Pose [96639700870222]"] = 96639700870222,
+  ["⚓ Luffy 2nd Gear 🌴🏴☠️ Gomu Gomu no Mi [73942924848209]"] = 73942924848209,
+  ["✅ Dab [124562197841731]"] = 124562197841731,
+  ["✅ Push Up [80326183054599]"] = 80326183054599,
+  ["❤️ Hugging Emote [116868248398819]"] = 116868248398819,
+  ["👃 Smelly Wave [139362596300481]"] = 139362596300481,
+  ["💕 Hug [Player 2] [95247520541805]"] = 95247520541805,
+  ["🔥 Crossed Arms Aura [104412148235163]"] = 104412148235163,
+  ["🔥 FAST PUSH UP ⚡ FUNNY MEME EMOTE [114619841039119]"] = 114619841039119,
+  ["🕷️Jumping Spider Emote [124143859085851]"] = 124143859085851,
+  ["😂 GOOFY CHICKEN WALK! 🐔 BIRD WALK [76433377751610]"] = 76433377751610,
+  ["🤠 Cowboy Tipping Hat #2 [81056232223392]"] = 81056232223392,
+  ["🤣 GOOFY FLAP FLY ANIME - FUNNY MEME [73170891114271]"] = 73170891114271,
+  ["🥺 Clingy Leg Hug [111905350924281]"] = 111905350924281,
 }
 local EMOTE_CATEGORY = {
-  ["Endless Aura Floating [123349905320515]"] = "AURA & MENGAMBANG/TERBANG",
-  ["inchworm [119096405600200]"] = "TARIAN",
-  ["Big Hand Wave [77304386644418]"] = "POSE & EKSPRESI",
-  ["💀 MM2 [121095473773156]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Gojo [80395074778697]"] = "KARAKTER & ANIME",
-  ["Tall Scary Creature [130916388086314]"] = "MONSTER & HOROR",
-  ["💀💀💀 FAST PUSH UP ⚡ FUNNY MEME EMOTE [114619841039119]"] = "LUCU & MEME",
-  ["Obby Obstacle Course [103668335562073]"] = "LAINNYA",
-  ["Floating [73980801925168]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Shuba Duck Dance [134772430802915]"] = "TARIAN",
-  ["Cute Floating [72736613974336]"] = "POSE & EKSPRESI",
-  ["💀 MM2 Fake Death [126207663101530]"] = "MM2 (MURDER MYSTERY 2)",
-  ["🔴🔵 Hollow Purple GOJO [80057708238615]"] = "KARAKTER & ANIME",
-  ["Backrooms Entity [92264226650066]"] = "MONSTER & HOROR",
-  ["Push ups [FAST] 💪 [116314387236873]"] = "LUCU & MEME",
-  ["Murder Mystery [99543260680147]"] = "LAINNYA",
-  ["Ghost Floating [112082806790047]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Low Cortisol hip sway [79636012137057]"] = "TARIAN",
-  ["Witch Flying Broomstick [132644742102046]"] = "POSE & EKSPRESI",
-  ["☠️ mm2 fake death troll dead emote pose hide BEST [125987664311845]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Luffy Gear 5 [113918440442421]"] = "KARAKTER & ANIME",
-  ["Backrooms Hound [82617322238358]"] = "MONSTER & HOROR",
-  ["Saitama Push Ups (Rapid Fast) [111104543148296]"] = "LUCU & MEME",
-  ["✅ Obby Head - Emote (ORIGINAL) [100420982541738]"] = "LAINNYA",
-  ["Floating in Love 🥰 [102342919277367]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Kawaii Dance [74683451613006]"] = "TARIAN",
-  ["Kawaii Wave Pose [76167683097846]"] = "POSE & EKSPRESI",
-  ["Invisible mm2 Hide Hidden Box Small tiny emote sit [134423154089264]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Sukuna [77210074719272]"] = "KARAKTER & ANIME",
-  ["Tall Scary Monster 😈 [90070641491562]"] = "MONSTER & HOROR",
-  ["Chicken Walk MEME FUNNY EMOTE [115038458430746]"] = "LUCU & MEME",
-  ["dead [138298145030258]"] = "LAINNYA",
-  ["Chill Aura fly pose floating [130754299055067]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Shuba Duck Dance (Player) [139786724466087]"] = "TARIAN",
-  ["Anime Punches (SUPER FAST) [103676484213316]"] = "POSE & EKSPRESI",
-  ["DEAD 💀 MM2 Murder Mystery Troll (emote) [138858333608777]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Luffy 👒⚓🏴‍☠️ [71012646763080]"] = "KARAKTER & ANIME",
-  ["👹 Giant Monster Creature 👺 [71662334202500]"] = "MONSTER & HOROR",
-  ["Flappy Pigeon Bird 🐦 [87921945577997]"] = "LUCU & MEME",
-  ["Ceiling Clip Through Wall Glitch (flying) hovering [92886213061671]"] = "LAINNYA",
-  ["Stargaze Floating [73448191514755]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Nervy Dance 🔥 [133587280116168]"] = "TARIAN",
-  ["Bubbly Girl Pose [104207040470787]"] = "POSE & EKSPRESI",
-  ["Murder Mystery 2 💀 [122949755758443]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Summoning Jutsu - Naruto [78704743224739]"] = "KARAKTER & ANIME",
-  ["Tall Horror Giant Entity [114307995118183]"] = "MONSTER & HOROR",
-  ["Funny Flapping Fly Emote [132409004981007]"] = "LUCU & MEME",
-  ["Ceiling Clip Glitch [139219003735383]"] = "LAINNYA",
-  ["Crossed Arms Floating [85099729595838]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Bird Dance [98505666877404]"] = "TARIAN",
-  ["Hero Floating [93032051646965]"] = "POSE & EKSPRESI",
-  ["[CHEAP] 💀 (MM2 DEATH) Murder Mystery 2 Fake Dead [118940104697197]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Super Saiyan [76348324173525]"] = "KARAKTER & ANIME",
-  ["FNAF Withered Animatronic Five Nights at Freddy's [114290128071448]"] = "MONSTER & HOROR",
-  ["Mini Bird 🤣 (FUNNY) 🔥 [135233296153364]"] = "LUCU & MEME",
-  ["Wall Glitch [118808605710344]"] = "LAINNYA",
-  ["Nonchalant Floating [94949338002070]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Hopping Dance [95654072779255]"] = "TARIAN",
-  ["hey dude man im a dudeman [70745904334107]"] = "POSE & EKSPRESI",
-  ["💀 MM2 DEATH [71763329525163]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Sasuke [84874025845358]"] = "KARAKTER & ANIME",
-  ["Tall Scary Animatronic FNAF Emote [89375700321402]"] = "MONSTER & HOROR",
-  ["Funny Little Bird 😂😄 [116999154171090]"] = "LUCU & MEME",
-  ["Speed Hacker (WORKS) [79251215296821]"] = "LAINNYA",
-  ["levitate [131063357988754]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Sturdy Dance - Ice Spice [CHEAP] [99558490932154]"] = "TARIAN",
-  ["Clown Dance [121966230676144]"] = "POSE & EKSPRESI",
-  ["MM2  ⸜(｡˃ ᵕ ˂ )⸝ [125459723342783]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Naruto Ninja Run [129729999448573]"] = "KARAKTER & ANIME",
-  ["Tall Scary Animatronic FNAF emote [118885176014472]"] = "MONSTER & HOROR",
-  ["🤣 GOOFY FLAP FLY ANIME 🤣 [84502846414050]"] = "LUCU & MEME",
-  ["✅ Wall Phase Speed Glitch (Works) [122905267341449]"] = "LAINNYA",
-  ["Aura Farming Fly [92002822159415]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Hype Dance [CHEAP] [100978083478049]"] = "TARIAN",
-  ["Shy Girl Pose [123866477215851]"] = "POSE & EKSPRESI",
-  ["💀 MM2 Fake Death 😂 [110640052346276]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Gojo - Jujutsu Kaisen [129981757148828]"] = "KARAKTER & ANIME",
-  ["Tall Possessed Creature (Twitching) [78008419203320]"] = "MONSTER & HOROR",
-  ["Goofy Mini 😂😆🤣 [95002611452083]"] = "LUCU & MEME",
-  ["GLITCHED [140236344]"] = "LAINNYA",
-  ["Spinning Wheel Emote (Flying) [136259982223323]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Samba [CHEAP] [78439976773762]"] = "TARIAN",
-  ["Cat Sit [80200921684674]"] = "POSE & EKSPRESI",
-  ["💀 MM2 DEAD [120371290912651]"] = "MM2 (MURDER MYSTERY 2)",
-  ["👁️ Gojo [74121448843462]"] = "KARAKTER & ANIME",
-  ["Rabid Dog [132882304678300]"] = "MONSTER & HOROR",
-  ["😂 Willem Dafoe Meme Silly Pose 🤣 [88602607604840]"] = "LUCU & MEME",
-  ["/e Fly (go through the roof) HIDE Glitch [114274170446919]"] = "AURA & MENGAMBANG/TERBANG",
-  ["BLACKPINK Pink Venom - Get Em Get Em Get Em [104168431700812]"] = "TARIAN",
-  ["Jumpscare Corner [117585853953623]"] = "POSE & EKSPRESI",
-  ["💀MM2 Fake Dead ✅ [128288874853178]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Sukuna - Jujutsu Kaisen [83462997285326]"] = "KARAKTER & ANIME",
-  ["😈 Haunted Horror Possession 😈 [84296766614060]"] = "MONSTER & HOROR",
-  ["Splits - Willem Dafoe (Meme Pose) [117120760852693]"] = "LUCU & MEME",
-  ["Gojo Floating [AURA] [86146199065446]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Baby Queen - Strut [CHEAP] [139230420977449]"] = "TARIAN",
-  ["Cute Pose ♡ [107887114453761]"] = "POSE & EKSPRESI",
-  ["MM2 💀 [135365099043893]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Ken Kaneki (Tokyo Ghoul) [74275261027176]"] = "KARAKTER & ANIME",
-  ["Creepy Possessed Shaking [123568212469532]"] = "MONSTER & HOROR",
-  ["💩 MEME POOP FUNNY EMOTE 😂 [91683765872372]"] = "LUCU & MEME",
-  ["Glitch Through Ceiling Walls (Fly) [121584152743916]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Dizzy [ROBLOX] [111321309817041]"] = "TARIAN",
-  ["Cute Jump [91486819956007]"] = "POSE & EKSPRESI",
-  ["💀 MM2 💀🗡️ [105362260627680]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Spiderman Emote [121152128127376]"] = "KARAKTER & ANIME",
-  ["Haunted Creepy Twitching Horror Emo Goth [134102453634458]"] = "MONSTER & HOROR",
-  ["💩 POOP AURA 😂 [71517559462490]"] = "LUCU & MEME",
-  ["Flying Super Hero Aura [114084749241878]"] = "AURA & MENGAMBANG/TERBANG",
-  ["ACELERADA [CHEAP] [129306558269271]"] = "TARIAN",
-  ["Oldschool Sit [71269064182227]"] = "POSE & EKSPRESI",
-  ["💀 MM2 Fake Death [75933938145532]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Superman [95522916286665]"] = "KARAKTER & ANIME",
-  ["Feral Zombie 🧟👹 [99603942402772]"] = "MONSTER & HOROR",
-  ["Fake Disconnect Lag Jump Emote [140444142217222]"] = "LUCU & MEME",
-  ["Floating [125244611073126]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Nicki Minaj Anaconda [CHEAP] [80933093307662]"] = "TARIAN",
-  ["Big Hand L [117914592030402]"] = "POSE & EKSPRESI",
-  ["MM2 😭 [86378122232855]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Invincible Flying Mark Viltrumite Thragg Omni Man [135173907834391]"] = "KARAKTER & ANIME",
-  ["Tall Animatronic FNAF Bonnie Chica Foxy Freddy [107318071169849]"] = "MONSTER & HOROR",
-  ["Fake Lag/Disconnect [TROLL] [74990570385536]"] = "LUCU & MEME",
-  ["[AURA] Sukuna Pose [71919639259762]"] = "AURA & MENGAMBANG/TERBANG",
-  ["BLACKPINK Pink Venom - On The Ground [CHEAP] [136268342832215]"] = "TARIAN",
-  ["Rubiks Cube [132049641323919]"] = "POSE & EKSPRESI",
-  ["⌛ MM2 [101554522330691]"] = "MM2 (MURDER MYSTERY 2)",
-  ["JoJo pointing Dio Jojo's Bizarre Adventure Anime [139882731623428]"] = "KARAKTER & ANIME",
-  ["TALL GIANT [74011611319942]"] = "MONSTER & HOROR",
-  ["1x1x1x1 Hacker [120228567730461]"] = "LUCU & MEME",
-  ["Ultra Instinct Goku Levitating Fly Floating Pose [137090697980434]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Swish [CHEAP] [121305811314858]"] = "TARIAN",
-  ["Orbit [74035683932581]"] = "POSE & EKSPRESI",
-  ["MM2 Dead [71324916639653]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Creepy Scary Insane Twitching Emo Goth Sit [94052977185702]"] = "MONSTER & HOROR",
-  ["seizure [107271989229451]"] = "LUCU & MEME",
-  ["Aura Flying [102460880099377]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Hwaiting [CHEAP] [140203888149901]"] = "TARIAN",
-  ["Fashionable [CHEAP] [110962002421976]"] = "POSE & EKSPRESI",
-  ["💀 Dead MM2 Emote [84094975347003]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Big Bad Wolf Emote 🐺 [118825098920236]"] = "MONSTER & HOROR",
-  ["Possessed Scary Flying [79921416694896]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Rock Out [CHEAP] [118521801551961]"] = "TARIAN",
-  ["Flex Walk [CHEAP] [105923899126559]"] = "POSE & EKSPRESI",
-  ["💀 MM2 DEAD (Best) [80868977007810]"] = "MM2 (MURDER MYSTERY 2)",
-  ["🐺 BIG BAD WOLF WALK 🐺 [BEST] [120863556841458]"] = "MONSTER & HOROR",
-  ["Sukuna Aura Farming Floating Flying Pose [74338285113642]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Nervy Dance [90018336892195]"] = "TARIAN",
-  ["Zombie [CHEAP] [113902474780368]"] = "POSE & EKSPRESI",
-  ["MM2 Dead [117436562887606]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Flying Aura [70746364982863]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Tomato Dance [86004301790568]"] = "TARIAN",
-  ["Quiet Waves [CHEAP] [89026307780638]"] = "POSE & EKSPRESI",
-  ["MM2 [127997107607522]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Frieza Perfect Cell Goku Black Beerus Flying [81098370794911]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Kangaroo Dance [122411325101602]"] = "TARIAN",
-  ["BURBERRY LOLA ATTITUDE - REFLEX [CHEAP] [81787833045573]"] = "POSE & EKSPRESI",
-  ["mm2 💀 [102439485548245]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Headless Floating [134298495386608]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Snowman Dance - Left [108786283876877]"] = "TARIAN",
-  ["Around Town [CHEAP] [82466385695226]"] = "POSE & EKSPRESI",
-  ["💀MM2 Fake Dead - 4 [136330615553365]"] = "MM2 (MURDER MYSTERY 2)",
-  ["😈 Sukuna Aura Floating 😈 [117593778648205]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Italiana Dance [82741967653565]"] = "TARIAN",
-  ["Sidekicks - George [127626015651428]"] = "POSE & EKSPRESI",
-  ["💀 MM2 Fake Death #67 [125970210502421]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Flying (Wall Ceiling Clip Glitch) [129586171330304]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Snowman Dance - Right [82871346311702]"] = "TARIAN",
-  ["Lovely Angel Posing [CHEAP] [73456252319865]"] = "POSE & EKSPRESI",
-  ["☠️ MM2 ☠️ [135824071155782]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Hovering Aura (Flying) [114351022399986]"] = "AURA & MENGAMBANG/TERBANG",
-  ["TrackMaker Dance [135924994802775]"] = "TARIAN",
-  ["Cute Neko Profile Pose [91787862869738]"] = "POSE & EKSPRESI",
-  ["💀 MM2 FAKE DEAD [94814374253309]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Superman Aura Farming Flying [114796889464233]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Not My Problem Dance [105892056288905]"] = "TARIAN",
-  ["Kawaii Superstar Posing [81794559028087]"] = "POSE & EKSPRESI",
-  ["(MM2) 💀 Death Pose Pretend Dead Emote Pose [121603563100761]"] = "MM2 (MURDER MYSTERY 2)",
-  ["flying aura [114262080574752]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Harley Dance [111138470711385]"] = "TARIAN",
-  ["Proposal 🌹💕 [117999193589015]"] = "POSE & EKSPRESI",
-  ["💀MM2 Fake Dead - 2 [109031983228675]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Hovering (Ceiling Clip) Phase [136787235103161]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Ela Peida Dance [109151678265605]"] = "TARIAN",
-  ["🕷️ Spiderman [79186401201807]"] = "POSE & EKSPRESI",
-  ["☠️ MM2 Dead Troll Hide Invisible Emote Pose Sit [136198156877758]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Ascending (FLYING) [110697095709018]"] = "AURA & MENGAMBANG/TERBANG",
-  ["2 On Dance [85045498736621]"] = "TARIAN",
-  ["Hands Behind Back Emote [77854226653443]"] = "POSE & EKSPRESI",
-  ["Murder Mystery 2 💀👹🥹🤡 [93270162553880]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Flying w/ Hands Behind Back ☁️🪽 [93511384652946]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Seonghyeon Dance [103685705441114]"] = "TARIAN",
-  ["Military Hands Behind Back [108545072521100]"] = "POSE & EKSPRESI",
-  ["MM2 Dead [119545100054988]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Confident Flying Aura Farming [74407172419306]"] = "AURA & MENGAMBANG/TERBANG",
-  ["The Last Dance - Left [82847309572483]"] = "TARIAN",
-  ["Police Kneel Pose [73691892326951]"] = "POSE & EKSPRESI",
-  ["MM2 😵 [74913043975638]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Endless Aura Floating Emote [126484765950869]"] = "AURA & MENGAMBANG/TERBANG",
-  ["The Last Dance - Right [92611647622151]"] = "TARIAN",
-  ["Police Belt Rest [113625731567068]"] = "POSE & EKSPRESI",
-  ["💀 MM2 💀 [126805160033760]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Flying [84326729344870]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Candy Dance - Right [125498242488554]"] = "TARIAN",
-  ["Ground Shake [102928928520155]"] = "POSE & EKSPRESI",
-  ["🤣 MM2 😆 [108006911909987]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Hat Aura (Show off your hat) [120360536738982]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Candy Dance - Left [139947678339353]"] = "TARIAN",
-  ["Piggy back Ride [112921907756967]"] = "POSE & EKSPRESI",
-  ["💀 MM2 🗡️ [132126614956175]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Goku SSJ Aura Charge [124972491166874]"] = "AURA & MENGAMBANG/TERBANG",
-  ["New Jeans Dance [101399491674332]"] = "TARIAN",
-  ["Sitting [124147048813016]"] = "POSE & EKSPRESI",
-  ["MM2 Zen Emote [116121899541586]"] = "MM2 (MURDER MYSTERY 2)",
-  ["✨ Effortless Aura Idle [107986590265742]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Some Dance - Left [93959277473646]"] = "TARIAN",
-  ["🤗💕 Bear Hug Your Friends Cuddle Emote [114424550073686]"] = "POSE & EKSPRESI",
-  ["[💀] MM2 Fake death troll emote Murder Mystery 2 [122615916034892]"] = "MM2 (MURDER MYSTERY 2)",
-  ["jojo aura [80467517174041]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Break Your Legs - Front [83016756519118]"] = "TARIAN",
-  ["Cat Loaf 😺 [83150662407287]"] = "POSE & EKSPRESI",
-  ["MM2 😏 [77097884977284]"] = "MM2 (MURDER MYSTERY 2)",
-  ["effortless aura [93519896381357]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Some Dance - Right [73710975552296]"] = "TARIAN",
-  ["🦇 Vampire Hanging 🧛🏻 [129911153611384]"] = "POSE & EKSPRESI",
-  ["💀 MM2 Ragdoll [113202022966144]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Thragg Invincible Omni Man Viltrumite Super Aura [78401303052629]"] = "AURA & MENGAMBANG/TERBANG",
-  ["FF Gared Emote [133709041743709]"] = "TARIAN",
-  ["🤠 Cowboy Tipping Hat #2 [81056232223392]"] = "POSE & EKSPRESI",
-  ["Invisible Hacks - Hide and Seek mm2 small pose [113552094627103]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Thragg Grand Regent Viltrumite Aura Farming [139804248174243]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Fogo Dance [77445061015075]"] = "TARIAN",
-  ["Clapping 👏 [130326621319091]"] = "POSE & EKSPRESI",
-  ["💀 MM2 Fake Death Pose [131503131206490]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Omni Man Aura (Invincible) [96617864990421]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Let Me Drive Dance [94643866200839]"] = "TARIAN",
-  ["🖤 Emo Sad Sit 🥺😞 [104331181726950]"] = "POSE & EKSPRESI",
-  ["💀 Troll Dead Emote for MM2 [109507192359674]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Based Wide Stance Aura [134124062985935]"] = "AURA & MENGAMBANG/TERBANG",
-  ["Break Your Legs - Back [138379736732311]"] = "TARIAN",
-  ["T Pose [103932234042186]"] = "POSE & EKSPRESI",
-  ["Hide Invisible Small Pose [96199594599515]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Take Ya Dance [104694204789151]"] = "TARIAN",
-  ["Laying Face Down [97438569361582]"] = "POSE & EKSPRESI",
-  ["MM2 😂 Dead Emote [89979083577040]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Qloo Dance [123786642834768]"] = "TARIAN",
-  ["︖ ⁇ ¿ Scared Trembling Emo Sitting Goth Horror [106114806045075]"] = "POSE & EKSPRESI",
-  ["MM2 MURDER MYSTERY DEAD ⭐️ [106199040324885]"] = "MM2 (MURDER MYSTERY 2)",
-  ["Ma Cherie Dance - Right [93847108026466]"] = "TARIAN",
-  ["Pointing / Accuse [105816171793960]"] = "POSE & EKSPRESI",
-  ["/e dead [134439228325691]"] = "MM2 (MURDER MYSTERY 2)",
+  [". [104540261528097]"] = "EMOTION & LAINNYA",
+  ["/e fly Admin Troll [76657362701392]"] = "MM2 / TROLL / HIDE / GLITCH",
+  ["[BEST] Big Guy - Ice Spice [DYNAMIC FACE] [118380993272935]"] = "EMOTION & LAINNYA",
+  ["[BEST] Dropkick [82682919594269]"] = "SPORT, ACTION & WORK",
+  ["[NEW] She Bugging (Whatchu Gonna Do) [109202991923389]"] = "EMOTION & LAINNYA",
+  ["[⌛Limited] Electro Swing [120541378315342]"] = "EMOTION & LAINNYA",
+  ["[⌛Limited] Gangnam Style [88953933142848]"] = "EMOTION & LAINNYA",
+  ["[⌛Limited] Sturdy Dance [82070509946461]"] = "DANCE & GROOVE",
+  ["[⌛Limited] Wish Nle [78738066022233]"] = "EMOTION & LAINNYA",
+  ["[🤣] CHICKEN WALK MEME FUNNY EMOTE [115038458430746]"] = "ANIMAL & FURRY",
+  ["Adorable Doll Pose [92678643553980]"] = "POSE & AURA",
+  ["AI Jiren Dancing/It's like I'm not even here [140676483893909]"] = "EMOTION & LAINNYA",
+  ["Anime Jumping [88369277176822]"] = "SPORT, ACTION & WORK",
+  ["Anime Jumping Edit [76240118616345]"] = "SPORT, ACTION & WORK",
+  ["Asian Squat [131053870055600]"] = "SIT, LAY & KNEEL",
+  ["Asriel Dreemurr - Idle Hyper (BUNDLE) [119591557985438]"] = "POSE & AURA",
+  ["Aura [78651392031170]"] = "POSE & AURA",
+  ["Aura Anime Lean Back Pose [126951018771033]"] = "POSE & AURA",
+  ["Aura Farm Wall Pose [125895305017227]"] = "POSE & AURA",
+  ["Aura Farming Wall Lean (1.0) Hands in pockets [116203444254891]"] = "HUG, DUO & SOCIAL",
+  ["Aura Float [133277145590234]"] = "FLY & FLOAT",
+  ["Back To Back Duo Pose [Right] [74985625414639]"] = "HUG, DUO & SOCIAL",
+  ["BALENCI BALENCI BALENCI [95117425889132]"] = "EMOTION & LAINNYA",
+  ["Based Wide Stance Aura [134124062985935]"] = "POSE & AURA",
+  ["Black Beatles - Rae Sremmurd [132498857587307]"] = "EMOTION & LAINNYA",
+  ["Bored Emo [132342479060556]"] = "EMOTION & LAINNYA",
+  ["Car Lean / Sit Pose [119841426447216]"] = "SIT, LAY & KNEEL",
+  ["Car Pose Tokyo Lean V2 [88921491684255]"] = "SPORT, ACTION & WORK",
+  ["Car Pose: Casual Lean (1.0) [91401947299511]"] = "SPORT, ACTION & WORK",
+  ["Caramell Dansen Groove Dance [118062750839349]"] = "SPORT, ACTION & WORK",
+  ["Chicken Wings Dance [97782023954697]"] = "ANIMAL & FURRY",
+  ["Chilled Lay down Idle Pose [131189873868947]"] = "SIT, LAY & KNEEL",
+  ["Chinese Dog [76315390333592]"] = "ANIMAL & FURRY",
+  ["Cjute Peachy Groove [110273857486872]"] = "DANCE & GROOVE",
+  ["Clown Dance [121966230676144]"] = "DANCE & GROOVE",
+  ["Cooking Eggs / Pancakes [125623262069870]"] = "SPORT, ACTION & WORK",
+  ["Country Blow Groove [119048086225634]"] = "DANCE & GROOVE",
+  ["Crossed Arms Pose [126385421115895]"] = "POSE & AURA",
+  ["Cute [83136857925412]"] = "POSE & AURA",
+  ["Cute Baddie [118872968335642]"] = "POSE & AURA",
+  ["cute dancy dance [129115715729473]"] = "DANCE & GROOVE",
+  ["Cute Feet Kicking [124287251935400]"] = "SPORT, ACTION & WORK",
+  ["Cute joy Sit [88098849069353]"] = "SIT, LAY & KNEEL",
+  ["Cute Kawaii Posing >-< [129100070542534]"] = "POSE & AURA",
+  ["Cute Kitty Profile Pose [90841867328769]"] = "ANIMAL & FURRY",
+  ["Cutesy Model Profile Pose [97590439025193]"] = "POSE & AURA",
+  ["Cutesy StarGazing Profile Pose [140358565677729]"] = "POSE & AURA",
+  ["Da Hood Stomp [93001614319199]"] = "EMOTION & LAINNYA",
+  ["Dai Dai - Shakira, Burna Boy [BEST] [118023340568096]"] = "EMOTION & LAINNYA",
+  ["Dance All Night [102998462448180]"] = "DANCE & GROOVE",
+  ["DARE - Gorillaz [96359600530360]"] = "ANIMAL & FURRY",
+  ["Denji Dance [139062443836718]"] = "DANCE & GROOVE",
+  ["Diva Float Aura [110801460703244]"] = "FLY & FLOAT",
+  ["Drop Kick [84572399075345]"] = "SPORT, ACTION & WORK",
+  ["effortless aura [93519896381357]"] = "POSE & AURA",
+  ["Endless Aura Farming [81947360034005]"] = "POSE & AURA",
+  ["Endless Aura Floating [123349905320515]"] = "FLY & FLOAT",
+  ["Endless Aura Pose [104869893214178]"] = "POSE & AURA",
+  ["EVIL J0RDAN - Carti [138328150588453]"] = "SPORT, ACTION & WORK",
+  ["Fake Cry Funny [139299668562774]"] = "EMOTION & LAINNYA",
+  ["Fake Lag Disconnected [123586414695743]"] = "MM2 / TROLL / HIDE / GLITCH",
+  ["feelin myself sway [77780134372141]"] = "DANCE & GROOVE",
+  ["Fierce Iconic Supermodel Stretch Idle Pose [128436335892775]"] = "POSE & AURA",
+  ["Flexy [76749625435217]"] = "POSE & AURA",
+  ["Floating [73980801925168]"] = "FLY & FLOAT",
+  ["Front Flipper 🤸꩜ [113214180861820]"] = "SPORT, ACTION & WORK",
+  ["Fusion Pose Right [137101950693645]"] = "POSE & AURA",
+  ["Ghost Floating [112082806790047]"] = "FLY & FLOAT",
+  ["Goofy Dory Dance Emote [123428013394365]"] = "MM2 / TROLL / HIDE / GLITCH",
+  ["Goofy Mini 😂😆🤣 [95002611452083]"] = "MM2 / TROLL / HIDE / GLITCH",
+  ["Hand Hold Duo Pose [Right] [103957026132869]"] = "HUG, DUO & SOCIAL",
+  ["Hand on Hip Pose [71307846281220]"] = "HUG, DUO & SOCIAL",
+  ["Handstand Splits [86555010698054]"] = "HUG, DUO & SOCIAL",
+  ["Hang Loose Celebration (Neymar Celebration) [111505665806312]"] = "ANIMAL & FURRY",
+  ["Happy Jump Profile Pose [98706493899364]"] = "SPORT, ACTION & WORK",
+  ["Hip Sway [90093573597029]"] = "DANCE & GROOVE",
+  ["Hopping Dance [95654072779255]"] = "DANCE & GROOVE",
+  ["I Got That Feeling [124255211130291]"] = "EMOTION & LAINNYA",
+  ["I SAID NO! [119741934834886]"] = "EMOTION & LAINNYA",
+  ["Ice Spice - Get Sturdy Emote [95148674474338]"] = "DANCE & GROOVE",
+  ["inchworm [119096405600200]"] = "EMOTION & LAINNYA",
+  ["It's Me - ILLIT [DYNAMIC FACE] [125375550821003]"] = "K-POP & POP MUSIC",
+  ["Jump - BLACKPINK [BEST] [OG] [117722192552703]"] = "K-POP & POP MUSIC",
+  ["Jump Glitcher [138341323933735]"] = "MM2 / TROLL / HIDE / GLITCH",
+  ["Jumpstyle Dance [81289709125085]"] = "SPORT, ACTION & WORK",
+  ["Kangaroo Dance [104126989157460]"] = "DANCE & GROOVE",
+  ["kawaii thumbnail pose [73053697314762]"] = "POSE & AURA",
+  ["Kawaii Wave Pose [76167683097846]"] = "HUG, DUO & SOCIAL",
+  ["Knee Sit [135115982865895]"] = "SIT, LAY & KNEEL",
+  ["Lancer - Idle pose (BUNDLE) [111561584497530]"] = "POSE & AURA",
+  ["Lanino Idle (BUNDLE) [108163142333050]"] = "POSE & AURA",
+  ["Laser Scan [122457526405174]"] = "EMOTION & LAINNYA",
+  ["Laugh of Power (Heyyeyaaeyaaaeyaeyaa) [92051324918390]"] = "EMOTION & LAINNYA",
+  ["Laying Face Down [97438569361582]"] = "SIT, LAY & KNEEL",
+  ["LE SSERAFIM - Celebration [113593543920532]"] = "K-POP & POP MUSIC",
+  ["Left Right Dance [78139080581827]"] = "DANCE & GROOVE",
+  ["Mad Mew Mew - Idle (BUNDLE) [122505440603139]"] = "POSE & AURA",
+  ["Mind Reader - Mimi Webb, Meghan Trainor [121125605696573]"] = "EMOTION & LAINNYA",
+  ["Moon Walk [124799211495644]"] = "EMOTION & LAINNYA",
+  ["Nervy Dance 🔥 [133587280116168]"] = "DANCE & GROOVE",
+  ["Nightrave [131557175422251]"] = "EMOTION & LAINNYA",
+  ["No Money - Galantis [107783679831311]"] = "EMOTION & LAINNYA",
+  ["One Arm Pushups [101045100649927]"] = "SPORT, ACTION & WORK",
+  ["Pelé’s Air Punch - Pelé [97163141893512]"] = "SPORT, ACTION & WORK",
+  ["Push Ups [70639327819779]"] = "SPORT, ACTION & WORK",
+  ["Push ups [FAST] 💪 [116314387236873]"] = "SPORT, ACTION & WORK",
+  ["Queen - Idle (BUNDLE) [139588750744032]"] = "POSE & AURA",
+  ["Rebellious (Paint The Town Red) - Doja Cat [79230927190550]"] = "ANIMAL & FURRY",
+  ["RISKY - PureSnow [137128681430516]"] = "EMOTION & LAINNYA",
+  ["Rouxls Kaard Hip Shop (BUNDLE) [98710783119738]"] = "EMOTION & LAINNYA",
+  ["Russian Kick Dance [133036484235462]"] = "SPORT, ACTION & WORK",
+  ["Sad / Depressed [75424054488490]"] = "EMOTION & LAINNYA",
+  ["Sad Sit (╥﹏╥) [98705014014964]"] = "SIT, LAY & KNEEL",
+  ["Scuba Nick Wilde [132061918342402]"] = "EMOTION & LAINNYA",
+  ["Sea Lion Dance [109186442038049]"] = "ANIMAL & FURRY",
+  ["Shake [117001067816633]"] = "EMOTION & LAINNYA",
+  ["Shy Girl Pose [123866477215851]"] = "POSE & AURA",
+  ["Sidekicks - George [127626015651428]"] = "SPORT, ACTION & WORK",
+  ["Sitting Nonchalant [85866249158904]"] = "SIT, LAY & KNEEL",
+  ["Ska-stra-terrestrial [105510919646688]"] = "EMOTION & LAINNYA",
+  ["Slash the Ground [79775346797632]"] = "EMOTION & LAINNYA",
+  ["Soar Above - (FLY) Quavo, Lenny Kravitz [131047776603398]"] = "FLY & FLOAT",
+  ["Speed Glitcher [78451422935843]"] = "MM2 / TROLL / HIDE / GLITCH",
+  ["Speed Hacker (WORKS) [79251215296821]"] = "EMOTION & LAINNYA",
+  ["Spin Around with a Friend Matching [80879471830819]"] = "HUG, DUO & SOCIAL",
+  ["Strudy Smeeze [94259198919436]"] = "EMOTION & LAINNYA",
+  ["Sukuna [77210074719272]"] = "ANIME & GAME",
+  ["Sweet Sit Pose (Ledge sitting) [75141049180386]"] = "SIT, LAY & KNEEL",
+  ["São Paulo Intro - The Weeknd [OG] [117364680341082]"] = "K-POP & POP MUSIC",
+  ["that girl (pharah walk) [76998363500233]"] = "EMOTION & LAINNYA",
+  ["The Bus Stop - South Prk [140394544774124]"] = "EMOTION & LAINNYA",
+  ["Therian Walk In Circle [125106309992359]"] = "ANIMAL & FURRY",
+  ["Throw That Mfa [115913329891598]"] = "EMOTION & LAINNYA",
+  ["Tokyo Aura Car Lean [115719802373108]"] = "SPORT, ACTION & WORK",
+  ["Tokyo Car Lean Pose [124749594508955]"] = "SPORT, ACTION & WORK",
+  ["Trackmaker [85514254116256]"] = "EMOTION & LAINNYA",
+  ["Ultra Instinct Goku Levitating Fly Floating Pose [137090697980434]"] = "ANIME & GAME",
+  ["V Pose - Tommy [108363182190553]"] = "POSE & AURA",
+  ["Vacation Dance [88170412640144]"] = "ANIMAL & FURRY",
+  ["Vecna's Power Draw - Stranger Things [136653428598552]"] = "EMOTION & LAINNYA",
+  ["Wall Aura Farm Pose [136069698592286]"] = "POSE & AURA",
+  ["Wall Lean Aura Farm [76523374039485]"] = "POSE & AURA",
+  ["WISH NLE [113907552084372]"] = "EMOTION & LAINNYA",
+  ["Yung Blud Happier Jump [104070066030082]"] = "SPORT, ACTION & WORK",
+  ["Zahide Downtown Dance [108024595311796]"] = "MM2 / TROLL / HIDE / GLITCH",
+  ["Zapper - Jump Idle (BUNDLE) [98419809870368]"] = "SPORT, ACTION & WORK",
+  ["ʚ ︵ adorable princess sitting pose [76681550906006]"] = "SIT, LAY & KNEEL",
+  ["•⩊• Caramelldansen (Caramell) Kawaii Dance Trend [138236864047346]"] = "SPORT, ACTION & WORK",
+  ["♡ Cutesy pose [109268477786862]"] = "POSE & AURA",
+  ["♡': Cute Celebration Profile Pose [72316480111505]"] = "ANIMAL & FURRY",
+  ["♡': Cutest Kitten Profile Pose [136423509448859]"] = "ANIMAL & FURRY",
+  ["♡': Darling Girl Profile Pose [135413693145639]"] = "POSE & AURA",
+  ["♡': IT Girl Profile Pose [96639700870222]"] = "POSE & AURA",
+  ["⚓ Luffy 2nd Gear 🌴🏴☠️ Gomu Gomu no Mi [73942924848209]"] = "ANIME & GAME",
+  ["✅ Dab [124562197841731]"] = "EMOTION & LAINNYA",
+  ["✅ Push Up [80326183054599]"] = "SPORT, ACTION & WORK",
+  ["❤️ Hugging Emote [116868248398819]"] = "HUG, DUO & SOCIAL",
+  ["👃 Smelly Wave [139362596300481]"] = "HUG, DUO & SOCIAL",
+  ["💕 Hug [Player 2] [95247520541805]"] = "HUG, DUO & SOCIAL",
+  ["🔥 Crossed Arms Aura [104412148235163]"] = "POSE & AURA",
+  ["🔥 FAST PUSH UP ⚡ FUNNY MEME EMOTE [114619841039119]"] = "SPORT, ACTION & WORK",
+  ["🕷️Jumping Spider Emote [124143859085851]"] = "ANIMAL & FURRY",
+  ["😂 GOOFY CHICKEN WALK! 🐔 BIRD WALK [76433377751610]"] = "MM2 / TROLL / HIDE / GLITCH",
+  ["🤠 Cowboy Tipping Hat #2 [81056232223392]"] = "EMOTION & LAINNYA",
+  ["🤣 GOOFY FLAP FLY ANIME - FUNNY MEME [73170891114271]"] = "MM2 / TROLL / HIDE / GLITCH",
+  ["🥺 Clingy Leg Hug [111905350924281]"] = "HUG, DUO & SOCIAL",
 }
-local EMOTE_ORDER, EMOTE_CATEGORY_ORDER, EMOTE_CATEGORY_PAGE = {}, {}, 1
-local EMOTE_PAGE_SIZE = 25
-local EMOTE_FAVORITES = (GENVS.ABSOLUTE_EMOTE_FAVORITES or {})
-GENVS.ABSOLUTE_EMOTE_FAVORITES = EMOTE_FAVORITES
-local EMOTE_LOOP = true
+local EMOTE_KAT_DAFTAR = {
+  "DANCE & GROOVE",
+  "K-POP & POP MUSIC",
+  "ANIME & GAME",
+  "POSE & AURA",
+  "FLY & FLOAT",
+  "SIT, LAY & KNEEL",
+  "MM2 / TROLL / HIDE / GLITCH",
+  "HUG, DUO & SOCIAL",
+  "HORROR & MONSTER",
+  "ANIMAL & FURRY",
+  "SPORT, ACTION & WORK",
+  "EMOTION & LAINNYA",
+}
+local EMOTE_ORDER = {}
 for name in pairs(EMOTE_CATALOG) do EMOTE_ORDER[#EMOTE_ORDER + 1] = name end
 table.sort(EMOTE_ORDER, function(a,b) return string.lower(a) < string.lower(b) end)
-local categorySet = { ["★ FAVORIT"] = true }
-for _, name in ipairs(EMOTE_ORDER) do categorySet[EMOTE_CATEGORY[name] or "LAINNYA"] = true end
-for category in pairs(categorySet) do EMOTE_CATEGORY_ORDER[#EMOTE_CATEGORY_ORDER + 1] = category end
-table.sort(EMOTE_CATEGORY_ORDER, function(a,b) if a == "★ FAVORIT" then return false elseif b == "★ FAVORIT" then return true end return string.lower(a) < string.lower(b) end)
+local EMOTE_CATEGORY_ORDER, EMOTE_CATEGORY_PAGE = {}, 1
+do
+  local catSet = { ["★ FAVORIT"] = true }
+  for _, name in ipairs(EMOTE_ORDER) do catSet[EMOTE_CATEGORY[name] or "LAINNYA"] = true end
+  for category in pairs(catSet) do EMOTE_CATEGORY_ORDER[#EMOTE_CATEGORY_ORDER + 1] = category end
+  table.sort(EMOTE_CATEGORY_ORDER, function(a,b) if a == "★ FAVORIT" then return false elseif b == "★ FAVORIT" then return true end return string.lower(a) < string.lower(b) end)
+end
+
+-- FAVORIT: set + daftar urut (urutan bintang = urutan slot /e K.N)
+local EMOTE_FAVORITES, EMOTE_FAV_LIST, EMOTE_FAV_FILE = {}, {}, "ABSOLUTE_EMOTE_FAVORIT.json"
+do
+  local sudah = {}
+  local ok = pcall(function()
+    if type(readfile) == "function" and type(isfile) == "function" and isfile(EMOTE_FAV_FILE) then
+      local data = HttpService:JSONDecode(readfile(EMOTE_FAV_FILE))
+      if type(data) == "table" then
+        for _, nm in ipairs(data) do
+          if EMOTE_CATALOG[nm] and not sudah[nm] then
+            sudah[nm] = true
+            EMOTE_FAVORITES[nm] = true
+            EMOTE_FAV_LIST[#EMOTE_FAV_LIST + 1] = nm
+          end
+        end
+      end
+    end
+  end)
+  -- favorit versi lama (GENVS) — kuncinya kadang berawalan "/e "
+  local lama = (type(GENVS.ABSOLUTE_EMOTE_FAVORITES) == "table") and GENVS.ABSOLUTE_EMOTE_FAVORITES or {}
+  for nm in pairs(lama) do
+    local bersih = string.match(nm, "^/e%s+(.+)$") or nm
+    if EMOTE_CATALOG[bersih] and not sudah[bersih] then
+      sudah[bersih] = true
+      EMOTE_FAVORITES[bersih] = true
+      EMOTE_FAV_LIST[#EMOTE_FAV_LIST + 1] = bersih
+    end
+  end
+end
+GENVS.ABSOLUTE_EMOTE_FAVORITES = EMOTE_FAVORITES
+local function emoteSaveFav()
+  GENVS.ABSOLUTE_EMOTE_FAVORITES = EMOTE_FAVORITES
+  if type(writefile) == "function" then
+    pcall(function() writefile(EMOTE_FAV_FILE, HttpService:JSONEncode(EMOTE_FAV_LIST)) end)
+  end
+end
+local EMOTE_KAT_INDEX = {}
+for i, kat in ipairs(EMOTE_KAT_DAFTAR) do EMOTE_KAT_INDEX[kat] = i end
+local function rebuildEmoteSlot()
+  local per = {}
+  for _, nm in ipairs(EMOTE_FAV_LIST) do
+    local k = EMOTE_KAT_INDEX[EMOTE_CATEGORY[nm]]
+    if k then
+      per[k] = per[k] or {}
+      per[k][#per[k] + 1] = nm
+    end
+  end
+  local slot = {}
+  for k, lst in pairs(per) do
+    for i, nm in ipairs(lst) do slot[nm] = k .. "." .. i end
+  end
+  return slot
+end
+local EMOTE_SLOT = rebuildEmoteSlot()
+
 local EMOTE_TRACK, EMOTE_ANIMATION, EMOTE_STARTING_UNTIL = nil, nil, 0
+local EMOTE_LOOP = true
+local lastEmoteAbsolute = nil
 local function emoteStatusSet(s) if emoteStatus and emoteStatus.Parent then emoteStatus.Text = s end end
 local function stopAbsoluteEmote(reason)
   local tr, an = EMOTE_TRACK, EMOTE_ANIMATION
@@ -2749,7 +2658,9 @@ local function playAbsoluteEmote(name)
   EMOTE_TRACK, EMOTE_ANIMATION, EMOTE_STARTING_UNTIL = tr, an, os.clock() + 1.5
   local okPlay = pcall(function() tr.Priority = Enum.AnimationPriority.Action4; tr.Looped = EMOTE_LOOP; tr:Play(0.12, 1, 1) end)
   if not okPlay then stopAbsoluteEmote("gagal diputar"); return false end
-  emoteStatusSet("Memutar: " .. name .. (EMOTE_LOOP and " · loop" or ""))
+  lastEmoteAbsolute = name
+  local kode = EMOTE_SLOT[name]
+  emoteStatusSet("Memutar: " .. (kode and ("[" .. kode .. "] ") or "") .. name .. (EMOTE_LOOP and " · loop" or ""))
   return true
 end
 local function setEmoteLoop(v)
@@ -2761,25 +2672,41 @@ local function setEmoteLoop(v)
   if EMOTE_TRACK then pcall(function() EMOTE_TRACK.Looped = EMOTE_LOOP end) end
 end
 local function toggleFavorite(name)
-  EMOTE_FAVORITES[name] = not EMOTE_FAVORITES[name] or nil
+  if EMOTE_FAVORITES[name] then
+    EMOTE_FAVORITES[name] = nil
+    for i, v in ipairs(EMOTE_FAV_LIST) do
+      if v == name then table.remove(EMOTE_FAV_LIST, i) break end
+    end
+  else
+    EMOTE_FAVORITES[name] = true
+    EMOTE_FAV_LIST[#EMOTE_FAV_LIST + 1] = name
+  end
+  EMOTE_SLOT = rebuildEmoteSlot()
+  emoteSaveFav()
   refreshAbsoluteEmotes(false)
-  emoteStatusSet(EMOTE_FAVORITES[name] and "Ditambahkan ke Favorit: "..name or "Dihapus dari Favorit: "..name)
+  emoteStatusSet(EMOTE_FAVORITES[name] and ("★ [" .. (EMOTE_SLOT[name] or "?") .. "] " .. name) or ("Dihapus dari Favorit: " .. name))
 end
 function refreshAbsoluteEmotes(reset)
   if not emoteList or not emoteList.Parent then return end
   if reset then EMOTE_CATEGORY_PAGE = 1 end
   local category = EMOTE_CATEGORY_ORDER[EMOTE_CATEGORY_PAGE] or "★ FAVORIT"
   local q = string.lower(tostring(emoteSearch and emoteSearch.Text or "")); local names = {}
-  for _, n in ipairs(EMOTE_ORDER) do
-    local inCat = category == "★ FAVORIT" and EMOTE_FAVORITES[n] or (EMOTE_CATEGORY[n] == category)
-    if inCat and (q == "" or string.find(string.lower(n), q, 1, true)) then names[#names+1] = n end
+  if category == "★ FAVORIT" then
+    -- urut tampil = urutan bintang (= urutan slot /e)
+    for _, n in ipairs(EMOTE_FAV_LIST) do
+      if EMOTE_FAVORITES[n] and EMOTE_CATALOG[n] and (q == "" or string.find(string.lower(n), q, 1, true)) then names[#names+1] = n end
+    end
+  else
+    for _, n in ipairs(EMOTE_ORDER) do
+      if EMOTE_CATEGORY[n] == category and (q == "" or string.find(string.lower(n), q, 1, true)) then names[#names+1] = n end
+    end
   end
-  table.sort(names, function(a,b) return string.lower(a) < string.lower(b) end)
   for _, ch in ipairs(emoteList:GetChildren()) do if ch:IsA("Frame") or ch:IsA("TextButton") or ch:IsA("TextLabel") then ch:Destroy() end end
   for i,n in ipairs(names) do
+    local kode = EMOTE_SLOT[n]
     local row = buat("Frame", {Size=UDim2.new(1,-4,0,28), BackgroundTransparency=1, LayoutOrder=i}, emoteList)
     local play = buat("TextButton", {Size=UDim2.new(1,-32,1,0), BackgroundColor3=Warna.Putih, BackgroundTransparency=0.12,
-      BorderSizePixel=0, FontFace=fnt("med"), Text="▶ "..n, TextColor3=Warna.TeksGelap, TextSize=9,
+      BorderSizePixel=0, FontFace=fnt("med"), Text="▶ "..(kode and ("["..kode.."]  ") or "")..n, TextColor3=Warna.TeksGelap, TextSize=9,
       TextXAlignment=Enum.TextXAlignment.Left, TextTruncate=Enum.TextTruncate.AtEnd}, row)
     buat("UICorner", {CornerRadius=UDim.new(0,6)}, play); buat("UIPadding", {PaddingLeft=UDim.new(0,7)}, play)
     play.MouseButton1Click:Connect(function() playAbsoluteEmote(n) end)
@@ -2807,6 +2734,119 @@ catat(RunService.Heartbeat:Connect(function()
   if (not ok or not playing) and os.clock() >= EMOTE_STARTING_UNTIL then stopAbsoluteEmote("selesai") end
 end))
 catat(LocalPlayer.CharacterAdded:Connect(function() stopAbsoluteEmote("respawn") end))
+
+-- CHAT COMMAND — /e K.N · /e K · /e stop · /e loop · /e last · /e list · /e fav K.N
+local function emoteChatSay(s)
+  emoteStatusSet(s)
+  pcall(function()
+    local tcs = game:GetService("TextChatService")
+    local tc = tcs:FindFirstChild("TextChannels")
+    local general = tc and tc:FindFirstChild("RBXGeneral")
+    if general then general:DisplaySystemMessage("<font color=\"#a78bfa\">[EMOTE]</font> " .. s) end
+  end)
+end
+local function emoteFavSlotList(k)
+  local kat = EMOTE_KAT_DAFTAR[k]
+  if not kat then return nil, nil end
+  local lst = {}
+  for _, nm in ipairs(EMOTE_FAV_LIST) do
+    if EMOTE_CATEGORY[nm] == kat then lst[#lst + 1] = nm end
+  end
+  return lst, kat
+end
+local function emotePlaySlot(k, n)
+  local lst, kat = emoteFavSlotList(k)
+  if not kat then
+    emoteChatSay("Kategori " .. k .. " tidak ada (nomor 1-" .. #EMOTE_KAT_DAFTAR .. ")")
+    return
+  end
+  if lst[n] then
+    emoteChatSay("/e " .. k .. "." .. n .. " = " .. lst[n])
+    playAbsoluteEmote(lst[n])
+    return
+  end
+  if #lst == 0 then
+    -- kategori belum punya favorit sama sekali -> pakai urutan alfabetis kategori
+    for _, nm in ipairs(EMOTE_ORDER) do
+      if EMOTE_CATEGORY[nm] == kat then
+        local idx = 0
+        for _, m in ipairs(EMOTE_ORDER) do
+          if EMOTE_CATEGORY[m] == kat then
+            idx = idx + 1
+            if idx == n then
+              emoteChatSay("/e " .. k .. "." .. n .. " = " .. m .. "  (bukan favorit)")
+              playAbsoluteEmote(m)
+              return
+            end
+          end
+        end
+      end
+    end
+    emoteChatSay("Slot " .. k .. "." .. n .. " di luar daftar (kategori kosong)")
+    return
+  end
+  emoteChatSay("Slot " .. k .. "." .. n .. " kosong — \"" .. kat .. "\" punya " .. #lst .. " favorit")
+end
+local function handleEmoteChat(msg)
+  local body = string.match(string.lower(msg), "^/e%s+(.+)%s*$")
+  if not body then return end
+  local k, n = string.match(body, "^(%d+)%.(%d+)$")
+  if k and n then emotePlaySlot(tonumber(k), tonumber(n)) return end
+  local k1 = string.match(body, "^(%d+)$")
+  if k1 then emotePlaySlot(tonumber(k1), 1) return end
+  if body == "stop" then stopAbsoluteEmote("chat /e stop") return end
+  if body == "loop" then setEmoteLoop(not EMOTE_LOOP) emoteChatSay("Auto loop: " .. (EMOTE_LOOP and "ON" or "OFF")) return end
+  if body == "last" or body == "ulang" then
+    if lastEmoteAbsolute then playAbsoluteEmote(lastEmoteAbsolute)
+    else emoteChatSay("Belum ada emote terakhir") end
+    return
+  end
+  if body == "list" then
+    local tot = 0
+    for i = 1, #EMOTE_KAT_DAFTAR do
+      local lst = emoteFavSlotList(i)
+      for j, nm in ipairs(lst) do
+        tot = tot + 1
+        print("[EMOTE] /e " .. i .. "." .. j .. " = " .. nm)
+      end
+    end
+    emoteChatSay(tot == 0 and "Belum ada favorit — klik ☆ dulu" or (tot .. " favorit — daftar lengkap di console (F9)"))
+    return
+  end
+  local fk, fn = string.match(body, "^fav%s+(%d+)%.(%d+)$")
+  if fk and fn then
+    local lst = emoteFavSlotList(tonumber(fk))
+    local nm = lst and lst[tonumber(fn)]
+    if not nm then
+      emoteChatSay("Slot favorit " .. fk .. "." .. fn .. " tidak ada")
+      return
+    end
+    toggleFavorite(nm)
+    return
+  end
+  -- fallback: /e <nama> — cari emote bernama itu (mendukung nama lama "/e dead" dst)
+  local target = string.lower(body)
+  for _, nm in ipairs(EMOTE_ORDER) do
+    local ln = string.lower(nm)
+    if ln == target or ln == "/e " .. target or ln == "/e" .. target then
+      emoteChatSay("/e " .. body .. " = " .. nm)
+      playAbsoluteEmote(nm)
+      return
+    end
+  end
+  emoteChatSay("Perintah tidak dikenal: /e " .. body .. " — contoh: /e 1.2, /e stop, /e loop, /e last, /e list")
+end
+catat(LocalPlayer.Chatted:Connect(handleEmoteChat))
+
+-- KEYBIND H = putar ulang emote terakhir
+catat(UserInputService.InputBegan:Connect(function(input, gameProcessed)
+  if gameProcessed then return end
+  if UserInputService:GetFocusedTextBox() then return end
+  if input.KeyCode == Enum.KeyCode.H then
+    if lastEmoteAbsolute then playAbsoluteEmote(lastEmoteAbsolute)
+    else emoteStatusSet("H: belum ada emote terakhir — putar satu dulu") end
+  end
+end))
 
 diagSet("GUI utama OK — bikin efek & notif...")
 
