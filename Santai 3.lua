@@ -1,12 +1,4 @@
 --========================================================
---  ABSOLUTE V1.2.1 — LOCAL ONLY (GABUNGAN EMOTE ENGINE V2)
---  Tab: MOVE/VISUAL • EMOTE • TITIK • SYSTEM
---  Keybind: G=GUI  Q=Speed  C=Shift  LShift=Tengah  H=Ulang emote
---           F=Moon  R=Hide  T=Cahaya  X=Resize  K×2=Rejoin
---  Chat: /e K.N = favorit · /e list · /e stop · /e loop · /e last
---========================================================
-print("[Absolute V1.1] load mulai...")
-
 -- [0] DIAGNOSTIK -----------------------------------------
 local diagSet, diagHapus
 do
@@ -27,7 +19,7 @@ do
     __dLbl.TextSize = 14
     __dLbl.TextWrapped = true
     __dLbl.ClipsDescendants = true
-    __dLbl.Text = "Absolute: memulai..."
+    __dLbl.Text = "CAHAYA: memulai..."
     __dLbl.Parent = __dGui
     local cr = Instance.new("UICorner")
     cr.CornerRadius = UDim.new(0, 8)
@@ -45,7 +37,7 @@ do
     end
   end)
   diagSet = function(teks, warna)
-    print("[Absolute-DIAG] " .. tostring(teks))
+    print("[CAHAYA-DIAG] " .. tostring(teks))
     pcall(function()
       if __dGui and __dGui.Parent and __dLbl then
         __dLbl.Text = tostring(teks)
@@ -58,7 +50,7 @@ do
   end
 end
 
-local VERSI = "V1.2.1"
+local VERSI = "V1.3"
 local __ABSOLUTE_LOAD_OK__ = xpcall(function()
 
 -- [1] PENGAMAN DASAR ------------------------------------
@@ -105,11 +97,13 @@ local GENVS = (type(getgenv) == "function") and getgenv() or _G
 -- [2] KONFIGURASI ---------------------------------------
 local CFG = {
   TOGGLE_KEY      = Enum.KeyCode.G,
-  LED_TEXT        = "⚡ A B S O L U T E ⚡",
+  LED_TEXT        = "✦ C A H A Y A ✦",
   SOUND_ON        = true,
   FX_LEVEL        = 1,
-  SPEED_OFF   = 17.125, SPEED_ON_1  = 17.25, SPEED_ON_2  = 40,
+  SPEED_MULTIPLIER = 1.0089, -- bonus script +0,89% dari speed aktual
   MOON_TURN_MAX = 12, MOON_SMOOTH = 10,
+  TITIK_MAX_LEN   = 2,     -- kompatibilitas data titik lama; tidak dipakai untuk drag
+  TITIK_JARAK     = 3,     -- jarak antar titik dalam garis (stud)
   SLT_WAKTU   = 0.25, SLT_DOT     = 7, SLT_DOT_Y   = 0.60,
   SWIM_BONUS         = 1.025,
   UI_LEBAR     = 360, UI_TINGGI    = 720,
@@ -118,31 +112,33 @@ local CFG = {
   SND_SNAP   = "rbxasset://sounds/snap.mp3",
 }
 
+-- Tema premium & elegan: onyx pekat + emas champagne + ivory hangat.
+-- Kunci Warna tidak diubah (dipakai di seluruh script), hanya nilainya.
 local Warna = {
-  Ungu      = Color3.fromRGB(124, 58, 237),
-  Ungu2     = Color3.fromRGB(167, 139, 250),
-  UnguMuda  = Color3.fromRGB(237, 233, 254),
-  Biru      = Color3.fromRGB(37, 99, 235),
-  Biru2     = Color3.fromRGB(59, 130, 246),
-  BiruMuda  = Color3.fromRGB(219, 234, 254),
-  Hitam     = Color3.fromRGB(12, 10, 20),
-  Hitam2    = Color3.fromRGB(22, 18, 38),
+  Ungu      = Color3.fromRGB(212, 175, 55),   -- emas utama
+  Ungu2     = Color3.fromRGB(236, 205, 122),  -- emas terang
+  UnguMuda  = Color3.fromRGB(247, 238, 213),  -- ivory keemasan
+  Biru      = Color3.fromRGB(168, 148, 96),   -- emas tua (aksen sekunder)
+  Biru2     = Color3.fromRGB(196, 178, 130),  -- champagne
+  BiruMuda  = Color3.fromRGB(243, 238, 226),
+  Hitam     = Color3.fromRGB(10, 10, 14),     -- onyx pekat
+  Hitam2    = Color3.fromRGB(17, 17, 23),     -- onyx panel
   Putih     = Color3.fromRGB(255, 255, 255),
-  PutihLap  = Color3.fromRGB(250, 250, 255),
-  AbuMuda   = Color3.fromRGB(243, 242, 250),
-  AbuItem   = Color3.fromRGB(246, 245, 252),
-  TeksGelap = Color3.fromRGB(28, 24, 46),
-  AbuTeks   = Color3.fromRGB(130, 125, 155),
-  AbuGelap  = Color3.fromRGB(160, 155, 185),
+  PutihLap  = Color3.fromRGB(248, 246, 241),  -- ivory hangat
+  AbuMuda   = Color3.fromRGB(243, 241, 236),
+  AbuItem   = Color3.fromRGB(244, 242, 236),
+  TeksGelap = Color3.fromRGB(26, 24, 20),
+  AbuTeks   = Color3.fromRGB(132, 126, 112),
+  AbuGelap  = Color3.fromRGB(158, 152, 138),
   Merah     = Color3.fromRGB(239, 68, 68),
   MerahMuda = Color3.fromRGB(254, 202, 202),
-  Hijau     = Color3.fromRGB(34, 197, 94),
-  Hijau2    = Color3.fromRGB(16, 185, 129),
+  Hijau     = Color3.fromRGB(16, 185, 129),   -- emerald
+  Hijau2    = Color3.fromRGB(5, 150, 105),
   HijauMuda = Color3.fromRGB(187, 247, 208),
-  Kuning    = Color3.fromRGB(250, 204, 21),
-  Oranye    = Color3.fromRGB(249, 115, 22),
-  Gray      = Color3.fromRGB(72, 72, 94),
-  Card2     = Color3.fromRGB(40, 40, 62),
+  Kuning    = Color3.fromRGB(212, 175, 55),   -- aksen emas
+  Oranye    = Color3.fromRGB(194, 120, 53),   -- tembaga
+  Gray      = Color3.fromRGB(72, 70, 76),
+  Card2     = Color3.fromRGB(28, 28, 35),
 }
 
 -- [3] FONT KOMPATIBEL -----------------------------------
@@ -239,7 +235,7 @@ local Original = {}
 local Setters, Switches = {}, {}
 local effGradients, effTweens = {}, {}
 local setFeature, togglePanel, rejoin, unloadScript
-local applySpeed, RefreshSpeed, SpeedLabel
+local applySpeed
 local lightConn
 local toast
 local tabBtns, kontenTabs, setTab
@@ -325,7 +321,12 @@ local function titikSimpan()
   local data = {}
   for _, p in ipairs(TITIK.poin) do
     local normal = p.normal or Vector3.new(0, 1, 0)
-    data[#data + 1] = {id = p.id, name = p.name, x = p.pos.X, y = p.pos.Y, z = p.pos.Z, nx = normal.X, ny = normal.Y, nz = normal.Z}
+    local baris = {id = p.id, name = p.name, x = p.pos.X, y = p.pos.Y, z = p.pos.Z, nx = normal.X, ny = normal.Y, nz = normal.Z}
+    if p.garis and p.garis.arah and p.garis.isi and p.garis.isi > 0 then
+      baris.ax, baris.ay, baris.az = p.garis.arah.X, p.garis.arah.Y, p.garis.arah.Z
+      baris.glen = p.garis.isi
+    end
+    data[#data + 1] = baris
   end
   GENVS.ABSOLUTE_TITIK_DATA = data
   if type(writefile) == "function" then
@@ -346,13 +347,22 @@ local function titikMuat()
       local x, y, z = tonumber(v.x), tonumber(v.y), tonumber(v.z)
       local nx, ny, nz = tonumber(v.nx) or 0, tonumber(v.ny) or 1, tonumber(v.nz) or 0
       if x and y and z then
-        TITIK.poin[#TITIK.poin + 1] = {
+        local poin = {
           id = tostring(v.id or ("legacy-" .. (#TITIK.poin + 1) .. "-" .. math.random(1000, 9999))),
           name = tostring(v.name or ("Titik " .. (#TITIK.poin + 1))),
           defaultName = namaDefaultTitik(v.name or ("Titik " .. (#TITIK.poin + 1))),
           pos = Vector3.new(x, y, z),
           normal = Vector3.new(nx, ny, nz),
         }
+        local ax, ay, az = tonumber(v.ax), tonumber(v.ay), tonumber(v.az)
+        local glen = tonumber(v.glen) or 0
+        if ax and ay and az and glen > 0 then
+          local arah = Vector3.new(ax, ay, az)
+          if arah.Magnitude > 0.01 then
+            poin.garis = { arah = arah.Unit, isi = math.clamp(math.floor(glen + 0.5), 1, CFG.TITIK_MAX_LEN) }
+          end
+        end
+        TITIK.poin[#TITIK.poin + 1] = poin
       end
     end
   end
@@ -373,15 +383,28 @@ local function titikBuatDot(p, nomor)
   -- permukaan (pusat bola tepat di permukaan) -> yang terlihat cuma
   -- setengah lingkaran, tanpa tiang. CanCollide ON -> bisa diinjak,
   -- tidak tembus. Arah dome mengikuti permukaan tempat dia menempel.
-  local dot = Instance.new("Part")
-  dot.Name = "Titik_" .. tostring(nomor)
-  dot:SetAttribute("id", tostring(p.id or nomor))
-  dot.Shape = Enum.PartType.Ball; dot.Anchored = true
-  dot.CanCollide = true; dot.CanTouch = false; dot.CanQuery = true; dot.CastShadow = false
-  dot.Material = Enum.Material.Neon; dot.Color = Warna.Ungu2; dot.Size = Vector3.new(0.44, 0.44, 0.44)
-  dot.CFrame = CFrame.new(p.pos + normal * 0.02) -- 0.02: cegah z-fighting di permukaan
-  dot.Parent = folder
-  return dot
+  -- titik bisa "dipanjangkan" jadi garis: base dot + dot tambahan berjejer
+  -- sebanyak p.garis.isi (maksimum 3 titik total)
+  local arah, isi = nil, 0
+  if p.garis and p.garis.arah and p.garis.isi then
+    arah = p.garis.arah
+    isi = math.clamp(math.floor(p.garis.isi + 0.5), 1, CFG.TITIK_MAX_LEN)
+  end
+  for i = 0, isi do
+    local dot = Instance.new("Part")
+    dot.Name = "Titik_" .. tostring(nomor) .. (i > 0 and ("_" .. i) or "")
+    dot:SetAttribute("id", tostring(p.id or nomor))
+    dot.Shape = Enum.PartType.Ball; dot.Anchored = true
+    dot.CanCollide = true; dot.CanTouch = false; dot.CanQuery = true; dot.CastShadow = false
+    dot.Material = Enum.Material.Neon
+    dot.Color = (i == 0) and Warna.Ungu2 or Warna.Ungu
+    dot.Size = Vector3.new(0.44, 0.44, 0.44)
+    local ofset = normal * 0.02 -- 0.02: cegah z-fighting di permukaan
+    if i > 0 then ofset = ofset + arah * (i * CFG.TITIK_JARAK) end
+    dot.CFrame = CFrame.new(p.pos + ofset)
+    dot.Parent = folder
+  end
+  return folder
 end
 
 local function titikUrutkanTerdekat()
@@ -851,13 +874,12 @@ pcall(function()
   end
 end)
 
--- [6c] GESER & HAPUS TITIK LANGSUNG DI DUNIA --------------
+-- [6c] GESER TITIK LANGSUNG DI DUNIA -------------------------------------
 -- Semua interaksi butuh MODE CTRL+KLIK ON (TITIK.aktif):
---  - CTRL + klik kiri pada permukaan    -> pasang titik baru
---  - CTRL + tahan pada titik lalu geser -> titik ikut mouse (jadi transparan);
---    klik dilepas: kena permukaan = nempel di situ, TIDAK kena permukaan =
---    balik ke posisi semula (anti melayang)
---  - klik kiri 2x pada titik            -> hapus titik
+--  - CTRL + klik kiri pada permukaan     -> pasang titik baru
+--  - CTRL + tahan pada titik lalu geser  -> GESER titik; lepas untuk menempel
+--    kena permukaan = nempel, tidak kena = balik ke posisi semula
+--  - klik kiri 2x pada titik             -> hapus titik (titik terkait ikut terhapus)
 local titikDrag = nil
 local titikLastDot, titikLastKlik = nil, 0
 
@@ -885,7 +907,7 @@ local function titikDariHit(hit)
   local obj = hit.Instance
   local id = obj:GetAttribute("id")
   if id == nil then return nil end
-  if (obj.Name or ""):match("^Titik_%d+$") == nil then return nil end
+  if (obj.Name or ""):match("^Titik_%d+") == nil then return nil end
   id = tostring(id)
   for _, p in ipairs(TITIK.poin) do
     if tostring(p.id) == id then return p end
@@ -893,19 +915,46 @@ local function titikDariHit(hit)
   return nil
 end
 
+local function titikPreviewHapus()
+  if TITIK.folder then
+    for _, obj in ipairs(TITIK.folder:GetChildren()) do
+      if obj.Name == "Titik_prev" then obj:Destroy() end
+    end
+  end
+end
+
+-- dot pratinjau garis saat menarik (transparan, tembus, tidak bisa diinjak)
+local function titikPreviewBuat(poin, arah, isi)
+  titikPreviewHapus()
+  local folder = titikFolder()
+  local normal = (poin.normal and poin.normal.Magnitude > 0.01) and poin.normal.Unit or Vector3.new(0, 1, 0)
+  for i = 1, isi do
+    local dot = Instance.new("Part")
+    dot.Name = "Titik_prev"
+    dot:SetAttribute("id", tostring(poin.id or ""))
+    dot.Shape = Enum.PartType.Ball; dot.Anchored = true
+    dot.CanCollide = false; dot.CanTouch = false; dot.CanQuery = false; dot.CastShadow = false
+    dot.Material = Enum.Material.Neon
+    dot.Transparency = 0.35
+    dot.Color = Warna.Ungu2
+    dot.Size = Vector3.new(0.44, 0.44, 0.44)
+    dot.CFrame = CFrame.new(poin.pos + normal * 0.02 + arah * (i * CFG.TITIK_JARAK))
+    dot.Parent = folder
+  end
+end
+
 local function titikDragMulai(point, part)
   titikDrag = {
     point = point,
     part = part,
     posAwal = point.pos,
-    normalAwal = point.normal or Vector3.new(0, 1, 0),
+    normalAwal = (point.normal and point.normal.Magnitude > 0.01) and point.normal.Unit or Vector3.new(0, 1, 0),
     hitTerakhir = nil,
   }
-  -- selama digeser: transparan + tembus, biar gak menghalangi ray & pandangan
   part.Transparency = 0.5
   part.CanCollide = false
   part.CanQuery = false
-  titikStatusUI("Geser titik: " .. tostring(point.name) .. " — lepas klik untuk menempel")
+  titikStatusUI("Memindahkan: " .. tostring(point.name))
 end
 
 local function titikDragGerak()
@@ -913,11 +962,11 @@ local function titikDragGerak()
   local ray = titikMouseRay()
   if not ray then return end
   local hit = titikRaycast(ray.Origin, ray.Direction * 2000)
-  if hit then
-    titikDrag.hitTerakhir = hit
-    local normal = hit.Normal.Unit
-    titikDrag.part.CFrame = CFrame.new(hit.Position + normal * 0.02)
-  end
+  if not hit then return end
+  local drag = titikDrag
+  drag.hitTerakhir = hit
+  local normal = hit.Normal.Unit
+  drag.part.CFrame = CFrame.new(hit.Position + normal * 0.02)
 end
 
 local function titikDragSelesai()
@@ -927,19 +976,15 @@ local function titikDragSelesai()
   local point = drag.point
   local hit = drag.hitTerakhir
   if hit then
-    local normal = hit.Normal.Unit
     point.pos = hit.Position
-    point.normal = normal
+    point.normal = hit.Normal.Unit
     titikSimpan()
     titikRefreshDot()
     titikRenderUI()
     titikStatusUI("Titik dipindah: " .. tostring(point.name))
-    pcall(function() if type(toast) == "function" then toast("✓ Titik digeser: " .. tostring(point.name), Warna.Hijau) end end)
+    pcall(function() if type(toast) == "function" then toast("✓ Titik dipindah: " .. tostring(point.name), Warna.Hijau) end end)
   else
-    -- tidak pernah kena permukaan selama digeser -> posisi data tidak berubah
     titikRefreshDot()
-    titikStatusUI("Tidak ada permukaan — titik balik ke posisi semula")
-    pcall(function() if type(toast) == "function" then toast("Tidak ada permukaan — titik tidak jadi dipindah", Warna.Kuning) end end)
   end
 end
 
@@ -954,25 +999,28 @@ local function titikWireInput()
     local point = hit and titikDariHit(hit) or nil
     local ctrl = UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
       or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
-    if ctrl then
-      if point then
-        -- CTRL + klik pada titik = MULAI GESER titik itu
+    if point then
+      -- Ctrl + klik kiri tahan = memindahkan titik.
+      if ctrl then
+        titikLastDot, titikLastKlik = nil, 0
         titikDragMulai(point, hit.Instance)
       else
-        -- CTRL + klik pada permukaan = pasang titik baru
-        titikKlikDunia()
+        -- Klik kiri dua kali cepat = menghapus titik.
+        local now = os.clock()
+        if titikLastDot == point and (now - titikLastKlik) <= 0.35 then
+          local index = titikCariIndex(point)
+          if index then titikHapus(index) end
+          titikLastDot, titikLastKlik = nil, 0
+        else
+          titikLastDot, titikLastKlik = point, now
+        end
       end
       return
     end
-    -- klik polos (tanpa CTRL): dobel klik pada titik = HAPUS
-    local now = os.clock()
-    if point and titikLastDot == point and (now - titikLastKlik) <= 0.35 then
-      local index = titikCariIndex(point)
-      if index then titikHapus(index) end
-      titikLastDot, titikLastKlik = nil, 0
-      return
+    if ctrl then
+      -- Ctrl + klik pada permukaan = pasang titik baru.
+      titikKlikDunia()
     end
-    titikLastDot, titikLastKlik = point, now
   end))
   catat(UserInputService.InputChanged:Connect(function(input)
     if titikDrag and input.UserInputType == Enum.UserInputType.MouseMovement then
@@ -1196,6 +1244,7 @@ local panel = buat("Frame", {
   Position = UDim2.new(0, 5, 0, 5),
   BackgroundColor3 = Warna.PutihLap,
   BorderSizePixel = 0,
+  Active = true,
 }, outer)
 buat("UICorner", {CornerRadius = UDim.new(0, 11)}, panel)
 buat("UIStroke", {Color = Warna.UnguMuda, Thickness = 1, Transparency = 0.35}, panel)
@@ -1217,6 +1266,42 @@ local header = buat("Frame", {
   Active = true,
 }, panel)
 buat("UICorner", {CornerRadius = UDim.new(0, 11)}, header)
+
+-- Move frame: klik kiri tahan pada header. Resize: tahan sudut dengan panah diagonal.
+local resizeState = nil
+local function pasangResizeHandle(nama, anchor, pos, sx, sy)
+  local h = buat("TextButton", {
+    Name = "Resize_" .. nama, AnchorPoint = anchor, Position = pos,
+    Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 1,
+    BorderSizePixel = 0, Text = (sx * sy > 0) and "⤢" or "⤡",
+    TextColor3 = Warna.Ungu2, TextSize = 18, ZIndex = 20, AutoButtonColor = false,
+  }, root)
+  h.MouseButton1Down:Connect(function()
+    local pos0 = root.Position
+    local size0 = root.AbsoluteSize
+    resizeState = {start = UserInputService:GetMouseLocation(), size = size0, pos = pos0, sx = sx, sy = sy}
+  end)
+  h.MouseButton1Up:Connect(function() resizeState = nil end)
+  return h
+end
+pasangResizeHandle("KananBawah", Vector2.new(1, 1), UDim2.new(1, 0, 1, 0), 1, 1)
+pasangResizeHandle("KiriBawah", Vector2.new(0, 1), UDim2.new(0, 0, 1, 0), -1, 1)
+pasangResizeHandle("KananAtas", Vector2.new(1, 0), UDim2.new(1, 0, 0, 0), 1, -1)
+pasangResizeHandle("KiriAtas", Vector2.new(0, 0), UDim2.new(0, 0, 0, 0), -1, -1)
+catat(UserInputService.InputChanged:Connect(function(input)
+  if not resizeState or input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+  local d = UserInputService:GetMouseLocation() - resizeState.start
+  local w = math.clamp(resizeState.size.X + d.X * resizeState.sx, 280, 620)
+  local h = math.clamp(resizeState.size.Y + d.Y * resizeState.sy, 400, 900)
+  local dx = (w - resizeState.size.X) * (resizeState.sx < 0 and -0.5 or 0.5)
+  local dy = (h - resizeState.size.Y) * (resizeState.sy < 0 and -0.5 or 0.5)
+  root.Size = UDim2.fromOffset(w, h)
+  root.Position = UDim2.new(resizeState.pos.X.Scale, resizeState.pos.X.Offset + dx,
+    resizeState.pos.Y.Scale, resizeState.pos.Y.Offset + dy)
+end))
+catat(UserInputService.InputEnded:Connect(function(input)
+  if input.UserInputType == Enum.UserInputType.MouseButton1 then resizeState = nil end
+end))
 buat("Frame", {
   Size = UDim2.new(1, 0, 0, 11),
   Position = UDim2.new(0, 0, 0, 35),
@@ -1229,7 +1314,7 @@ local title = buat("TextLabel", {
   Position = UDim2.new(0, 12, 0, 0),
   Size = UDim2.new(1, -104, 1, 0),
   FontFace = fnt("judul"),
-  Text = "⚡ Absolute " .. VERSI .. " ⚡",
+  Text = "✦ CAHAYA " .. VERSI .. " ✦",
   TextColor3 = Warna.Putih,
   TextSize = 22,
   TextXAlignment = Enum.TextXAlignment.Left,
@@ -1341,7 +1426,7 @@ local function buildUI()
   buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollEmote)
   buat("TextLabel", {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28),
     FontFace = fnt("bold"), TextSize = 11, TextColor3 = Warna.Oranye,
-    Text = "EMOTE / ANIMATION · 166 ID · 12 KATEGORI", TextXAlignment = Enum.TextXAlignment.Left,
+    Text = "EMOTE CUSTOM · 22 SLOT (/e 9..30)", TextXAlignment = Enum.TextXAlignment.Left,
     TextWrapped = true, LayoutOrder = 1}, scrollEmote)
   buat("TextLabel", {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 34),
     FontFace = fnt("reg"), TextSize = 9, TextColor3 = Warna.AbuTeks,
@@ -1778,9 +1863,6 @@ local function buildUI()
   end
 
   -- init State
-  State.SpeedOn = false
-  State.SpeedValue = CFG.SPEED_ON_1
-  State.ShiftOn = false
   State.IsSwimming = false
   State.HideOn  = false
   State.LWOn    = false
@@ -1798,18 +1880,6 @@ local function buildUI()
 
   -- Baris TAB 1
   buatHeader(scrollMove, "Player")
-  local _, speedLbl = buatToggleRow(scrollMove, "Speed (Q): OFF (" .. fmtNum(CFG.SPEED_OFF) .. ")", "Q", "Speed")
-  SpeedLabel = speedLbl
-  RefreshSpeed = buatStepperRow(scrollMove, "Speed",
-    function() return State.SpeedValue end,
-    function(v)
-      State.SpeedValue = math.clamp(v, CFG.SPEED_ON_1, CFG.SPEED_ON_2)
-      if State.SpeedOn then applySpeed() end
-      if SpeedLabel and SpeedLabel.Parent then
-        SpeedLabel.Text = "Speed (Q): " .. (State.SpeedOn and fmtNum(State.SpeedValue) or ("OFF (" .. fmtNum(CFG.SPEED_OFF) .. ")"))
-      end
-    end)
-  buatToggleRow(scrollMove, "Shiftlock Mobile", "C", "Shift")
   buatToggleRow(scrollMove, "Shiftlock Tengah", "Shift", "Tengah")
   buatToggleRow(scrollMove, "Moonwalk", "F", "Moon")
   buatHeader(scrollMove, "Visual")
@@ -1819,7 +1889,7 @@ local function buildUI()
   -- 1 slider gabungan Tangga + Tali: nilai = % tangga, tali otomatis x 50/3
   -- (0,5%->8,33%, 1%->16,67%, 2%->33,33%, 3%->50%, 5%->83,33%).
   -- Papan & Batu tanpa slider, pakai nilai tetap (State.PapanThick / State.BatuThick).
-  buatSliderRow(scrollMove, "Tangga & Tali", 0.5, 5, 1, function(pct)
+  buatSliderRow(scrollMove, "Tangga & Tali", 0.5, 5, 3, function(pct)
     setFeature("TanggaThick", pct)
     setFeature("TaliThick", pct * 50 / 3)
   end)
@@ -2124,7 +2194,7 @@ local function buildUI()
     TextXAlignment = Enum.TextXAlignment.Left,
     TextYAlignment = Enum.TextYAlignment.Top,
     TextWrapped = true,
-    Text = "⚡ Absolute " .. VERSI .. "\n"
+    Text = "✦ CAHAYA " .. VERSI .. "\n"
       .. "👤 User: " .. tostring(LocalPlayer.Name) .. " (" .. tostring(LocalPlayer.DisplayName) .. ")\n"
       .. "💻 Device: " .. (UserInputService.TouchEnabled and not UserInputService.MouseEnabled
       and "HP" or "PC"),
@@ -2202,427 +2272,39 @@ local function buildUI()
 end -- akhir buildUI()
 
 buildUI()
--- [16b] EMOTE ENGINE V2 — 166 emote · 12 kategori · favorit urut ====
---  • Masuk tab EMOTE di GUI (G): kategori ‹ › · pencarian · ★ favorit.
---  • Slot panggil /e K.N — K = nomor kategori (1-12), N = urutan bintang.
---  • CHAT: /e 1.2 · /e 3 · /e stop · /e loop · /e last · /e list · /e fav 1.1
+-- [16b] EMOTE CUSTOM — slot /e 9..30 =================
+--  • GUI tab EMOTE: daftar bernomor 1-22 · pencarian · AUTO LOOP · STOP.
+--  • CHAT: /e 9 sampai /e 30 menjalankan emote custom; /e 1 sampai /e 8 tetap bawaan
 --  • H = putar ulang emote terakhir · auto-stop saat gerak · loop default ON.
---  • Favorit + urutan slot tersimpan ke ABSOLUTE_EMOTE_FAVORIT.json.
-local EMOTE_CATALOG = {
-  [". [104540261528097]"] = 104540261528097,
-  ["/e fly Admin Troll [76657362701392]"] = 76657362701392,
-  ["[BEST] Big Guy - Ice Spice [DYNAMIC FACE] [118380993272935]"] = 118380993272935,
-  ["[BEST] Dropkick [82682919594269]"] = 82682919594269,
-  ["[NEW] She Bugging (Whatchu Gonna Do) [109202991923389]"] = 109202991923389,
-  ["[⌛Limited] Electro Swing [120541378315342]"] = 120541378315342,
-  ["[⌛Limited] Gangnam Style [88953933142848]"] = 88953933142848,
-  ["[⌛Limited] Sturdy Dance [82070509946461]"] = 82070509946461,
-  ["[⌛Limited] Wish Nle [78738066022233]"] = 78738066022233,
-  ["[🤣] CHICKEN WALK MEME FUNNY EMOTE [115038458430746]"] = 115038458430746,
-  ["Adorable Doll Pose [92678643553980]"] = 92678643553980,
-  ["AI Jiren Dancing/It's like I'm not even here [140676483893909]"] = 140676483893909,
-  ["Anime Jumping [88369277176822]"] = 88369277176822,
-  ["Anime Jumping Edit [76240118616345]"] = 76240118616345,
-  ["Asian Squat [131053870055600]"] = 131053870055600,
-  ["Asriel Dreemurr - Idle Hyper (BUNDLE) [119591557985438]"] = 119591557985438,
-  ["Aura [78651392031170]"] = 78651392031170,
-  ["Aura Anime Lean Back Pose [126951018771033]"] = 126951018771033,
-  ["Aura Farm Wall Pose [125895305017227]"] = 125895305017227,
-  ["Aura Farming Wall Lean (1.0) Hands in pockets [116203444254891]"] = 116203444254891,
-  ["Aura Float [133277145590234]"] = 133277145590234,
-  ["Back To Back Duo Pose [Right] [74985625414639]"] = 74985625414639,
-  ["BALENCI BALENCI BALENCI [95117425889132]"] = 95117425889132,
-  ["Based Wide Stance Aura [134124062985935]"] = 134124062985935,
-  ["Black Beatles - Rae Sremmurd [132498857587307]"] = 132498857587307,
-  ["Bored Emo [132342479060556]"] = 132342479060556,
-  ["Car Lean / Sit Pose [119841426447216]"] = 119841426447216,
-  ["Car Pose Tokyo Lean V2 [88921491684255]"] = 88921491684255,
-  ["Car Pose: Casual Lean (1.0) [91401947299511]"] = 91401947299511,
-  ["Caramell Dansen Groove Dance [118062750839349]"] = 118062750839349,
-  ["Chicken Wings Dance [97782023954697]"] = 97782023954697,
-  ["Chilled Lay down Idle Pose [131189873868947]"] = 131189873868947,
-  ["Chinese Dog [76315390333592]"] = 76315390333592,
-  ["Cjute Peachy Groove [110273857486872]"] = 110273857486872,
-  ["Clown Dance [121966230676144]"] = 121966230676144,
-  ["Cooking Eggs / Pancakes [125623262069870]"] = 125623262069870,
-  ["Country Blow Groove [119048086225634]"] = 119048086225634,
-  ["Crossed Arms Pose [126385421115895]"] = 126385421115895,
-  ["Cute [83136857925412]"] = 83136857925412,
-  ["Cute Baddie [118872968335642]"] = 118872968335642,
-  ["cute dancy dance [129115715729473]"] = 129115715729473,
-  ["Cute Feet Kicking [124287251935400]"] = 124287251935400,
-  ["Cute joy Sit [88098849069353]"] = 88098849069353,
-  ["Cute Kawaii Posing >-< [129100070542534]"] = 129100070542534,
-  ["Cute Kitty Profile Pose [90841867328769]"] = 90841867328769,
-  ["Cutesy Model Profile Pose [97590439025193]"] = 97590439025193,
-  ["Cutesy StarGazing Profile Pose [140358565677729]"] = 140358565677729,
-  ["Da Hood Stomp [93001614319199]"] = 93001614319199,
-  ["Dai Dai - Shakira, Burna Boy [BEST] [118023340568096]"] = 118023340568096,
-  ["Dance All Night [102998462448180]"] = 102998462448180,
-  ["DARE - Gorillaz [96359600530360]"] = 96359600530360,
-  ["Denji Dance [139062443836718]"] = 139062443836718,
-  ["Diva Float Aura [110801460703244]"] = 110801460703244,
-  ["Drop Kick [84572399075345]"] = 84572399075345,
-  ["effortless aura [93519896381357]"] = 93519896381357,
-  ["Endless Aura Farming [81947360034005]"] = 81947360034005,
-  ["Endless Aura Floating [123349905320515]"] = 123349905320515,
-  ["Endless Aura Pose [104869893214178]"] = 104869893214178,
-  ["EVIL J0RDAN - Carti [138328150588453]"] = 138328150588453,
-  ["Fake Cry Funny [139299668562774]"] = 139299668562774,
-  ["Fake Lag Disconnected [123586414695743]"] = 123586414695743,
-  ["feelin myself sway [77780134372141]"] = 77780134372141,
-  ["Fierce Iconic Supermodel Stretch Idle Pose [128436335892775]"] = 128436335892775,
-  ["Flexy [76749625435217]"] = 76749625435217,
-  ["Floating [73980801925168]"] = 73980801925168,
-  ["Front Flipper 🤸꩜ [113214180861820]"] = 113214180861820,
-  ["Fusion Pose Right [137101950693645]"] = 137101950693645,
-  ["Ghost Floating [112082806790047]"] = 112082806790047,
-  ["Goofy Dory Dance Emote [123428013394365]"] = 123428013394365,
-  ["Goofy Mini 😂😆🤣 [95002611452083]"] = 95002611452083,
-  ["Hand Hold Duo Pose [Right] [103957026132869]"] = 103957026132869,
-  ["Hand on Hip Pose [71307846281220]"] = 71307846281220,
-  ["Handstand Splits [86555010698054]"] = 86555010698054,
-  ["Hang Loose Celebration (Neymar Celebration) [111505665806312]"] = 111505665806312,
-  ["Happy Jump Profile Pose [98706493899364]"] = 98706493899364,
-  ["Hip Sway [90093573597029]"] = 90093573597029,
-  ["Hopping Dance [95654072779255]"] = 95654072779255,
-  ["I Got That Feeling [124255211130291]"] = 124255211130291,
-  ["I SAID NO! [119741934834886]"] = 119741934834886,
-  ["Ice Spice - Get Sturdy Emote [95148674474338]"] = 95148674474338,
-  ["inchworm [119096405600200]"] = 119096405600200,
-  ["It's Me - ILLIT [DYNAMIC FACE] [125375550821003]"] = 125375550821003,
-  ["Jump - BLACKPINK [BEST] [OG] [117722192552703]"] = 117722192552703,
-  ["Jump Glitcher [138341323933735]"] = 138341323933735,
-  ["Jumpstyle Dance [81289709125085]"] = 81289709125085,
-  ["Kangaroo Dance [104126989157460]"] = 104126989157460,
-  ["kawaii thumbnail pose [73053697314762]"] = 73053697314762,
-  ["Kawaii Wave Pose [76167683097846]"] = 76167683097846,
-  ["Knee Sit [135115982865895]"] = 135115982865895,
-  ["Lancer - Idle pose (BUNDLE) [111561584497530]"] = 111561584497530,
-  ["Lanino Idle (BUNDLE) [108163142333050]"] = 108163142333050,
-  ["Laser Scan [122457526405174]"] = 122457526405174,
-  ["Laugh of Power (Heyyeyaaeyaaaeyaeyaa) [92051324918390]"] = 92051324918390,
-  ["Laying Face Down [97438569361582]"] = 97438569361582,
-  ["LE SSERAFIM - Celebration [113593543920532]"] = 113593543920532,
-  ["Left Right Dance [78139080581827]"] = 78139080581827,
-  ["Mad Mew Mew - Idle (BUNDLE) [122505440603139]"] = 122505440603139,
-  ["Mind Reader - Mimi Webb, Meghan Trainor [121125605696573]"] = 121125605696573,
-  ["Moon Walk [124799211495644]"] = 124799211495644,
-  ["Nervy Dance 🔥 [133587280116168]"] = 133587280116168,
-  ["Nightrave [131557175422251]"] = 131557175422251,
-  ["No Money - Galantis [107783679831311]"] = 107783679831311,
-  ["One Arm Pushups [101045100649927]"] = 101045100649927,
-  ["Pelé’s Air Punch - Pelé [97163141893512]"] = 97163141893512,
-  ["Push Ups [70639327819779]"] = 70639327819779,
-  ["Push ups [FAST] 💪 [116314387236873]"] = 116314387236873,
-  ["Queen - Idle (BUNDLE) [139588750744032]"] = 139588750744032,
-  ["Rebellious (Paint The Town Red) - Doja Cat [79230927190550]"] = 79230927190550,
-  ["RISKY - PureSnow [137128681430516]"] = 137128681430516,
-  ["Rouxls Kaard Hip Shop (BUNDLE) [98710783119738]"] = 98710783119738,
-  ["Russian Kick Dance [133036484235462]"] = 133036484235462,
-  ["Sad / Depressed [75424054488490]"] = 75424054488490,
-  ["Sad Sit (╥﹏╥) [98705014014964]"] = 98705014014964,
-  ["Scuba Nick Wilde [132061918342402]"] = 132061918342402,
-  ["Sea Lion Dance [109186442038049]"] = 109186442038049,
-  ["Shake [117001067816633]"] = 117001067816633,
-  ["Shy Girl Pose [123866477215851]"] = 123866477215851,
-  ["Sidekicks - George [127626015651428]"] = 127626015651428,
-  ["Sitting Nonchalant [85866249158904]"] = 85866249158904,
-  ["Ska-stra-terrestrial [105510919646688]"] = 105510919646688,
-  ["Slash the Ground [79775346797632]"] = 79775346797632,
-  ["Soar Above - (FLY) Quavo, Lenny Kravitz [131047776603398]"] = 131047776603398,
-  ["Speed Glitcher [78451422935843]"] = 78451422935843,
-  ["Speed Hacker (WORKS) [79251215296821]"] = 79251215296821,
-  ["Spin Around with a Friend Matching [80879471830819]"] = 80879471830819,
-  ["Strudy Smeeze [94259198919436]"] = 94259198919436,
-  ["Sukuna [77210074719272]"] = 77210074719272,
-  ["Sweet Sit Pose (Ledge sitting) [75141049180386]"] = 75141049180386,
-  ["São Paulo Intro - The Weeknd [OG] [117364680341082]"] = 117364680341082,
-  ["that girl (pharah walk) [76998363500233]"] = 76998363500233,
-  ["The Bus Stop - South Prk [140394544774124]"] = 140394544774124,
-  ["Therian Walk In Circle [125106309992359]"] = 125106309992359,
-  ["Throw That Mfa [115913329891598]"] = 115913329891598,
-  ["Tokyo Aura Car Lean [115719802373108]"] = 115719802373108,
-  ["Tokyo Car Lean Pose [124749594508955]"] = 124749594508955,
-  ["Trackmaker [85514254116256]"] = 85514254116256,
-  ["Ultra Instinct Goku Levitating Fly Floating Pose [137090697980434]"] = 137090697980434,
-  ["V Pose - Tommy [108363182190553]"] = 108363182190553,
-  ["Vacation Dance [88170412640144]"] = 88170412640144,
-  ["Vecna's Power Draw - Stranger Things [136653428598552]"] = 136653428598552,
-  ["Wall Aura Farm Pose [136069698592286]"] = 136069698592286,
-  ["Wall Lean Aura Farm [76523374039485]"] = 76523374039485,
-  ["WISH NLE [113907552084372]"] = 113907552084372,
-  ["Yung Blud Happier Jump [104070066030082]"] = 104070066030082,
-  ["Zahide Downtown Dance [108024595311796]"] = 108024595311796,
-  ["Zapper - Jump Idle (BUNDLE) [98419809870368]"] = 98419809870368,
-  ["ʚ ︵ adorable princess sitting pose [76681550906006]"] = 76681550906006,
-  ["•⩊• Caramelldansen (Caramell) Kawaii Dance Trend [138236864047346]"] = 138236864047346,
-  ["♡ Cutesy pose [109268477786862]"] = 109268477786862,
-  ["♡': Cute Celebration Profile Pose [72316480111505]"] = 72316480111505,
-  ["♡': Cutest Kitten Profile Pose [136423509448859]"] = 136423509448859,
-  ["♡': Darling Girl Profile Pose [135413693145639]"] = 135413693145639,
-  ["♡': IT Girl Profile Pose [96639700870222]"] = 96639700870222,
-  ["⚓ Luffy 2nd Gear 🌴🏴☠️ Gomu Gomu no Mi [73942924848209]"] = 73942924848209,
-  ["✅ Dab [124562197841731]"] = 124562197841731,
-  ["✅ Push Up [80326183054599]"] = 80326183054599,
-  ["❤️ Hugging Emote [116868248398819]"] = 116868248398819,
-  ["👃 Smelly Wave [139362596300481]"] = 139362596300481,
-  ["💕 Hug [Player 2] [95247520541805]"] = 95247520541805,
-  ["🔥 Crossed Arms Aura [104412148235163]"] = 104412148235163,
-  ["🔥 FAST PUSH UP ⚡ FUNNY MEME EMOTE [114619841039119]"] = 114619841039119,
-  ["🕷️Jumping Spider Emote [124143859085851]"] = 124143859085851,
-  ["😂 GOOFY CHICKEN WALK! 🐔 BIRD WALK [76433377751610]"] = 76433377751610,
-  ["🤠 Cowboy Tipping Hat #2 [81056232223392]"] = 81056232223392,
-  ["🤣 GOOFY FLAP FLY ANIME - FUNNY MEME [73170891114271]"] = 73170891114271,
-  ["🥺 Clingy Leg Hug [111905350924281]"] = 111905350924281,
+local EMOTE_TERPILIH = {
+  { nama = "Tinju Selebrasi Pele", id = 97163141893512 },
+  { nama = "Tendangan Maut", id = 84572399075345 },
+  { nama = "Senderan Kalcer V2", id = 88921491684255 },
+  { nama = "Push Up Dulu", id = 70639327819779 },
+  { nama = "Pose Cewek Kue", id = 96639700870222 },
+  { nama = "Pose Gemoy >-<", id = 129100070542534 },
+  { nama = "Pose Slay Baddie", id = 118872968335642 },
+  { nama = "Joget Wish NLE", id = 78738066022233 },
+  { nama = "Goyang Asik", id = 124255211130291 },
+  { nama = "Goyang Santuy", id = 117001067816633 },
+  { nama = "Joget Balenci", id = 95117425889132 },
+  { nama = "Gaya Ulat", id = 119096405600200 },
+  { nama = "Ketawa Jahat", id = 92051324918390 },
+  { nama = "Jalan Mundur", id = 124799211495644 },
+  { nama = "Injak-injak", id = 93001614319199 },
+  { nama = "Luffy Gear 2", id = 73942924848209 },
+  { nama = "Rebahan Santuy", id = 131189873868947 },
+  { nama = "Duduk Nyender", id = 119841426447216 },
+  { nama = "Muter Bareng Bestie", id = 80879471830819 },
+  { nama = "Tangan di Pinggang", id = 71307846281220 },
+  { nama = "Gelendotan Manja", id = 111905350924281 },
+  { nama = "Melayang Hantu", id = 112082806790047 },
 }
-local EMOTE_CATEGORY = {
-  [". [104540261528097]"] = "EMOTION & LAINNYA",
-  ["/e fly Admin Troll [76657362701392]"] = "MM2 / TROLL / HIDE / GLITCH",
-  ["[BEST] Big Guy - Ice Spice [DYNAMIC FACE] [118380993272935]"] = "EMOTION & LAINNYA",
-  ["[BEST] Dropkick [82682919594269]"] = "SPORT, ACTION & WORK",
-  ["[NEW] She Bugging (Whatchu Gonna Do) [109202991923389]"] = "EMOTION & LAINNYA",
-  ["[⌛Limited] Electro Swing [120541378315342]"] = "EMOTION & LAINNYA",
-  ["[⌛Limited] Gangnam Style [88953933142848]"] = "EMOTION & LAINNYA",
-  ["[⌛Limited] Sturdy Dance [82070509946461]"] = "DANCE & GROOVE",
-  ["[⌛Limited] Wish Nle [78738066022233]"] = "EMOTION & LAINNYA",
-  ["[🤣] CHICKEN WALK MEME FUNNY EMOTE [115038458430746]"] = "ANIMAL & FURRY",
-  ["Adorable Doll Pose [92678643553980]"] = "POSE & AURA",
-  ["AI Jiren Dancing/It's like I'm not even here [140676483893909]"] = "EMOTION & LAINNYA",
-  ["Anime Jumping [88369277176822]"] = "SPORT, ACTION & WORK",
-  ["Anime Jumping Edit [76240118616345]"] = "SPORT, ACTION & WORK",
-  ["Asian Squat [131053870055600]"] = "SIT, LAY & KNEEL",
-  ["Asriel Dreemurr - Idle Hyper (BUNDLE) [119591557985438]"] = "POSE & AURA",
-  ["Aura [78651392031170]"] = "POSE & AURA",
-  ["Aura Anime Lean Back Pose [126951018771033]"] = "POSE & AURA",
-  ["Aura Farm Wall Pose [125895305017227]"] = "POSE & AURA",
-  ["Aura Farming Wall Lean (1.0) Hands in pockets [116203444254891]"] = "HUG, DUO & SOCIAL",
-  ["Aura Float [133277145590234]"] = "FLY & FLOAT",
-  ["Back To Back Duo Pose [Right] [74985625414639]"] = "HUG, DUO & SOCIAL",
-  ["BALENCI BALENCI BALENCI [95117425889132]"] = "EMOTION & LAINNYA",
-  ["Based Wide Stance Aura [134124062985935]"] = "POSE & AURA",
-  ["Black Beatles - Rae Sremmurd [132498857587307]"] = "EMOTION & LAINNYA",
-  ["Bored Emo [132342479060556]"] = "EMOTION & LAINNYA",
-  ["Car Lean / Sit Pose [119841426447216]"] = "SIT, LAY & KNEEL",
-  ["Car Pose Tokyo Lean V2 [88921491684255]"] = "SPORT, ACTION & WORK",
-  ["Car Pose: Casual Lean (1.0) [91401947299511]"] = "SPORT, ACTION & WORK",
-  ["Caramell Dansen Groove Dance [118062750839349]"] = "SPORT, ACTION & WORK",
-  ["Chicken Wings Dance [97782023954697]"] = "ANIMAL & FURRY",
-  ["Chilled Lay down Idle Pose [131189873868947]"] = "SIT, LAY & KNEEL",
-  ["Chinese Dog [76315390333592]"] = "ANIMAL & FURRY",
-  ["Cjute Peachy Groove [110273857486872]"] = "DANCE & GROOVE",
-  ["Clown Dance [121966230676144]"] = "DANCE & GROOVE",
-  ["Cooking Eggs / Pancakes [125623262069870]"] = "SPORT, ACTION & WORK",
-  ["Country Blow Groove [119048086225634]"] = "DANCE & GROOVE",
-  ["Crossed Arms Pose [126385421115895]"] = "POSE & AURA",
-  ["Cute [83136857925412]"] = "POSE & AURA",
-  ["Cute Baddie [118872968335642]"] = "POSE & AURA",
-  ["cute dancy dance [129115715729473]"] = "DANCE & GROOVE",
-  ["Cute Feet Kicking [124287251935400]"] = "SPORT, ACTION & WORK",
-  ["Cute joy Sit [88098849069353]"] = "SIT, LAY & KNEEL",
-  ["Cute Kawaii Posing >-< [129100070542534]"] = "POSE & AURA",
-  ["Cute Kitty Profile Pose [90841867328769]"] = "ANIMAL & FURRY",
-  ["Cutesy Model Profile Pose [97590439025193]"] = "POSE & AURA",
-  ["Cutesy StarGazing Profile Pose [140358565677729]"] = "POSE & AURA",
-  ["Da Hood Stomp [93001614319199]"] = "EMOTION & LAINNYA",
-  ["Dai Dai - Shakira, Burna Boy [BEST] [118023340568096]"] = "EMOTION & LAINNYA",
-  ["Dance All Night [102998462448180]"] = "DANCE & GROOVE",
-  ["DARE - Gorillaz [96359600530360]"] = "ANIMAL & FURRY",
-  ["Denji Dance [139062443836718]"] = "DANCE & GROOVE",
-  ["Diva Float Aura [110801460703244]"] = "FLY & FLOAT",
-  ["Drop Kick [84572399075345]"] = "SPORT, ACTION & WORK",
-  ["effortless aura [93519896381357]"] = "POSE & AURA",
-  ["Endless Aura Farming [81947360034005]"] = "POSE & AURA",
-  ["Endless Aura Floating [123349905320515]"] = "FLY & FLOAT",
-  ["Endless Aura Pose [104869893214178]"] = "POSE & AURA",
-  ["EVIL J0RDAN - Carti [138328150588453]"] = "SPORT, ACTION & WORK",
-  ["Fake Cry Funny [139299668562774]"] = "EMOTION & LAINNYA",
-  ["Fake Lag Disconnected [123586414695743]"] = "MM2 / TROLL / HIDE / GLITCH",
-  ["feelin myself sway [77780134372141]"] = "DANCE & GROOVE",
-  ["Fierce Iconic Supermodel Stretch Idle Pose [128436335892775]"] = "POSE & AURA",
-  ["Flexy [76749625435217]"] = "POSE & AURA",
-  ["Floating [73980801925168]"] = "FLY & FLOAT",
-  ["Front Flipper 🤸꩜ [113214180861820]"] = "SPORT, ACTION & WORK",
-  ["Fusion Pose Right [137101950693645]"] = "POSE & AURA",
-  ["Ghost Floating [112082806790047]"] = "FLY & FLOAT",
-  ["Goofy Dory Dance Emote [123428013394365]"] = "MM2 / TROLL / HIDE / GLITCH",
-  ["Goofy Mini 😂😆🤣 [95002611452083]"] = "MM2 / TROLL / HIDE / GLITCH",
-  ["Hand Hold Duo Pose [Right] [103957026132869]"] = "HUG, DUO & SOCIAL",
-  ["Hand on Hip Pose [71307846281220]"] = "HUG, DUO & SOCIAL",
-  ["Handstand Splits [86555010698054]"] = "HUG, DUO & SOCIAL",
-  ["Hang Loose Celebration (Neymar Celebration) [111505665806312]"] = "ANIMAL & FURRY",
-  ["Happy Jump Profile Pose [98706493899364]"] = "SPORT, ACTION & WORK",
-  ["Hip Sway [90093573597029]"] = "DANCE & GROOVE",
-  ["Hopping Dance [95654072779255]"] = "DANCE & GROOVE",
-  ["I Got That Feeling [124255211130291]"] = "EMOTION & LAINNYA",
-  ["I SAID NO! [119741934834886]"] = "EMOTION & LAINNYA",
-  ["Ice Spice - Get Sturdy Emote [95148674474338]"] = "DANCE & GROOVE",
-  ["inchworm [119096405600200]"] = "EMOTION & LAINNYA",
-  ["It's Me - ILLIT [DYNAMIC FACE] [125375550821003]"] = "K-POP & POP MUSIC",
-  ["Jump - BLACKPINK [BEST] [OG] [117722192552703]"] = "K-POP & POP MUSIC",
-  ["Jump Glitcher [138341323933735]"] = "MM2 / TROLL / HIDE / GLITCH",
-  ["Jumpstyle Dance [81289709125085]"] = "SPORT, ACTION & WORK",
-  ["Kangaroo Dance [104126989157460]"] = "DANCE & GROOVE",
-  ["kawaii thumbnail pose [73053697314762]"] = "POSE & AURA",
-  ["Kawaii Wave Pose [76167683097846]"] = "HUG, DUO & SOCIAL",
-  ["Knee Sit [135115982865895]"] = "SIT, LAY & KNEEL",
-  ["Lancer - Idle pose (BUNDLE) [111561584497530]"] = "POSE & AURA",
-  ["Lanino Idle (BUNDLE) [108163142333050]"] = "POSE & AURA",
-  ["Laser Scan [122457526405174]"] = "EMOTION & LAINNYA",
-  ["Laugh of Power (Heyyeyaaeyaaaeyaeyaa) [92051324918390]"] = "EMOTION & LAINNYA",
-  ["Laying Face Down [97438569361582]"] = "SIT, LAY & KNEEL",
-  ["LE SSERAFIM - Celebration [113593543920532]"] = "K-POP & POP MUSIC",
-  ["Left Right Dance [78139080581827]"] = "DANCE & GROOVE",
-  ["Mad Mew Mew - Idle (BUNDLE) [122505440603139]"] = "POSE & AURA",
-  ["Mind Reader - Mimi Webb, Meghan Trainor [121125605696573]"] = "EMOTION & LAINNYA",
-  ["Moon Walk [124799211495644]"] = "EMOTION & LAINNYA",
-  ["Nervy Dance 🔥 [133587280116168]"] = "DANCE & GROOVE",
-  ["Nightrave [131557175422251]"] = "EMOTION & LAINNYA",
-  ["No Money - Galantis [107783679831311]"] = "EMOTION & LAINNYA",
-  ["One Arm Pushups [101045100649927]"] = "SPORT, ACTION & WORK",
-  ["Pelé’s Air Punch - Pelé [97163141893512]"] = "SPORT, ACTION & WORK",
-  ["Push Ups [70639327819779]"] = "SPORT, ACTION & WORK",
-  ["Push ups [FAST] 💪 [116314387236873]"] = "SPORT, ACTION & WORK",
-  ["Queen - Idle (BUNDLE) [139588750744032]"] = "POSE & AURA",
-  ["Rebellious (Paint The Town Red) - Doja Cat [79230927190550]"] = "ANIMAL & FURRY",
-  ["RISKY - PureSnow [137128681430516]"] = "EMOTION & LAINNYA",
-  ["Rouxls Kaard Hip Shop (BUNDLE) [98710783119738]"] = "EMOTION & LAINNYA",
-  ["Russian Kick Dance [133036484235462]"] = "SPORT, ACTION & WORK",
-  ["Sad / Depressed [75424054488490]"] = "EMOTION & LAINNYA",
-  ["Sad Sit (╥﹏╥) [98705014014964]"] = "SIT, LAY & KNEEL",
-  ["Scuba Nick Wilde [132061918342402]"] = "EMOTION & LAINNYA",
-  ["Sea Lion Dance [109186442038049]"] = "ANIMAL & FURRY",
-  ["Shake [117001067816633]"] = "EMOTION & LAINNYA",
-  ["Shy Girl Pose [123866477215851]"] = "POSE & AURA",
-  ["Sidekicks - George [127626015651428]"] = "SPORT, ACTION & WORK",
-  ["Sitting Nonchalant [85866249158904]"] = "SIT, LAY & KNEEL",
-  ["Ska-stra-terrestrial [105510919646688]"] = "EMOTION & LAINNYA",
-  ["Slash the Ground [79775346797632]"] = "EMOTION & LAINNYA",
-  ["Soar Above - (FLY) Quavo, Lenny Kravitz [131047776603398]"] = "FLY & FLOAT",
-  ["Speed Glitcher [78451422935843]"] = "MM2 / TROLL / HIDE / GLITCH",
-  ["Speed Hacker (WORKS) [79251215296821]"] = "EMOTION & LAINNYA",
-  ["Spin Around with a Friend Matching [80879471830819]"] = "HUG, DUO & SOCIAL",
-  ["Strudy Smeeze [94259198919436]"] = "EMOTION & LAINNYA",
-  ["Sukuna [77210074719272]"] = "ANIME & GAME",
-  ["Sweet Sit Pose (Ledge sitting) [75141049180386]"] = "SIT, LAY & KNEEL",
-  ["São Paulo Intro - The Weeknd [OG] [117364680341082]"] = "K-POP & POP MUSIC",
-  ["that girl (pharah walk) [76998363500233]"] = "EMOTION & LAINNYA",
-  ["The Bus Stop - South Prk [140394544774124]"] = "EMOTION & LAINNYA",
-  ["Therian Walk In Circle [125106309992359]"] = "ANIMAL & FURRY",
-  ["Throw That Mfa [115913329891598]"] = "EMOTION & LAINNYA",
-  ["Tokyo Aura Car Lean [115719802373108]"] = "SPORT, ACTION & WORK",
-  ["Tokyo Car Lean Pose [124749594508955]"] = "SPORT, ACTION & WORK",
-  ["Trackmaker [85514254116256]"] = "EMOTION & LAINNYA",
-  ["Ultra Instinct Goku Levitating Fly Floating Pose [137090697980434]"] = "ANIME & GAME",
-  ["V Pose - Tommy [108363182190553]"] = "POSE & AURA",
-  ["Vacation Dance [88170412640144]"] = "ANIMAL & FURRY",
-  ["Vecna's Power Draw - Stranger Things [136653428598552]"] = "EMOTION & LAINNYA",
-  ["Wall Aura Farm Pose [136069698592286]"] = "POSE & AURA",
-  ["Wall Lean Aura Farm [76523374039485]"] = "POSE & AURA",
-  ["WISH NLE [113907552084372]"] = "EMOTION & LAINNYA",
-  ["Yung Blud Happier Jump [104070066030082]"] = "SPORT, ACTION & WORK",
-  ["Zahide Downtown Dance [108024595311796]"] = "MM2 / TROLL / HIDE / GLITCH",
-  ["Zapper - Jump Idle (BUNDLE) [98419809870368]"] = "SPORT, ACTION & WORK",
-  ["ʚ ︵ adorable princess sitting pose [76681550906006]"] = "SIT, LAY & KNEEL",
-  ["•⩊• Caramelldansen (Caramell) Kawaii Dance Trend [138236864047346]"] = "SPORT, ACTION & WORK",
-  ["♡ Cutesy pose [109268477786862]"] = "POSE & AURA",
-  ["♡': Cute Celebration Profile Pose [72316480111505]"] = "ANIMAL & FURRY",
-  ["♡': Cutest Kitten Profile Pose [136423509448859]"] = "ANIMAL & FURRY",
-  ["♡': Darling Girl Profile Pose [135413693145639]"] = "POSE & AURA",
-  ["♡': IT Girl Profile Pose [96639700870222]"] = "POSE & AURA",
-  ["⚓ Luffy 2nd Gear 🌴🏴☠️ Gomu Gomu no Mi [73942924848209]"] = "ANIME & GAME",
-  ["✅ Dab [124562197841731]"] = "EMOTION & LAINNYA",
-  ["✅ Push Up [80326183054599]"] = "SPORT, ACTION & WORK",
-  ["❤️ Hugging Emote [116868248398819]"] = "HUG, DUO & SOCIAL",
-  ["👃 Smelly Wave [139362596300481]"] = "HUG, DUO & SOCIAL",
-  ["💕 Hug [Player 2] [95247520541805]"] = "HUG, DUO & SOCIAL",
-  ["🔥 Crossed Arms Aura [104412148235163]"] = "POSE & AURA",
-  ["🔥 FAST PUSH UP ⚡ FUNNY MEME EMOTE [114619841039119]"] = "SPORT, ACTION & WORK",
-  ["🕷️Jumping Spider Emote [124143859085851]"] = "ANIMAL & FURRY",
-  ["😂 GOOFY CHICKEN WALK! 🐔 BIRD WALK [76433377751610]"] = "MM2 / TROLL / HIDE / GLITCH",
-  ["🤠 Cowboy Tipping Hat #2 [81056232223392]"] = "EMOTION & LAINNYA",
-  ["🤣 GOOFY FLAP FLY ANIME - FUNNY MEME [73170891114271]"] = "MM2 / TROLL / HIDE / GLITCH",
-  ["🥺 Clingy Leg Hug [111905350924281]"] = "HUG, DUO & SOCIAL",
-}
-local EMOTE_KAT_DAFTAR = {
-  "DANCE & GROOVE",
-  "K-POP & POP MUSIC",
-  "ANIME & GAME",
-  "POSE & AURA",
-  "FLY & FLOAT",
-  "SIT, LAY & KNEEL",
-  "MM2 / TROLL / HIDE / GLITCH",
-  "HUG, DUO & SOCIAL",
-  "HORROR & MONSTER",
-  "ANIMAL & FURRY",
-  "SPORT, ACTION & WORK",
-  "EMOTION & LAINNYA",
-}
-local EMOTE_ORDER = {}
-for name in pairs(EMOTE_CATALOG) do EMOTE_ORDER[#EMOTE_ORDER + 1] = name end
-table.sort(EMOTE_ORDER, function(a,b) return string.lower(a) < string.lower(b) end)
-local EMOTE_CATEGORY_ORDER, EMOTE_CATEGORY_PAGE = {}, 1
-do
-  local catSet = { ["★ FAVORIT"] = true }
-  for _, name in ipairs(EMOTE_ORDER) do catSet[EMOTE_CATEGORY[name] or "LAINNYA"] = true end
-  for category in pairs(catSet) do EMOTE_CATEGORY_ORDER[#EMOTE_CATEGORY_ORDER + 1] = category end
-  table.sort(EMOTE_CATEGORY_ORDER, function(a,b) if a == "★ FAVORIT" then return false elseif b == "★ FAVORIT" then return true end return string.lower(a) < string.lower(b) end)
+local EMOTE_INDEKS = {}
+for i, e in ipairs(EMOTE_TERPILIH) do
+  EMOTE_INDEKS[string.lower(e.nama)] = i
+  EMOTE_INDEKS[tostring(e.id)] = i
 end
-
--- FAVORIT: set + daftar urut (urutan bintang = urutan slot /e K.N)
-local EMOTE_FAVORITES, EMOTE_FAV_LIST, EMOTE_FAV_FILE = {}, {}, "ABSOLUTE_EMOTE_FAVORIT.json"
-do
-  local sudah = {}
-  local ok = pcall(function()
-    if type(readfile) == "function" and type(isfile) == "function" and isfile(EMOTE_FAV_FILE) then
-      local data = HttpService:JSONDecode(readfile(EMOTE_FAV_FILE))
-      if type(data) == "table" then
-        for _, nm in ipairs(data) do
-          if EMOTE_CATALOG[nm] and not sudah[nm] then
-            sudah[nm] = true
-            EMOTE_FAVORITES[nm] = true
-            EMOTE_FAV_LIST[#EMOTE_FAV_LIST + 1] = nm
-          end
-        end
-      end
-    end
-  end)
-  -- favorit versi lama (GENVS) — kuncinya kadang berawalan "/e "
-  local lama = (type(GENVS.ABSOLUTE_EMOTE_FAVORITES) == "table") and GENVS.ABSOLUTE_EMOTE_FAVORITES or {}
-  for nm in pairs(lama) do
-    local bersih = string.match(nm, "^/e%s+(.+)$") or nm
-    if EMOTE_CATALOG[bersih] and not sudah[bersih] then
-      sudah[bersih] = true
-      EMOTE_FAVORITES[bersih] = true
-      EMOTE_FAV_LIST[#EMOTE_FAV_LIST + 1] = bersih
-    end
-  end
-end
-GENVS.ABSOLUTE_EMOTE_FAVORITES = EMOTE_FAVORITES
-local function emoteSaveFav()
-  GENVS.ABSOLUTE_EMOTE_FAVORITES = EMOTE_FAVORITES
-  if type(writefile) == "function" then
-    pcall(function() writefile(EMOTE_FAV_FILE, HttpService:JSONEncode(EMOTE_FAV_LIST)) end)
-  end
-end
-local EMOTE_KAT_INDEX = {}
-for i, kat in ipairs(EMOTE_KAT_DAFTAR) do EMOTE_KAT_INDEX[kat] = i end
-local function rebuildEmoteSlot()
-  local per = {}
-  for _, nm in ipairs(EMOTE_FAV_LIST) do
-    local k = EMOTE_KAT_INDEX[EMOTE_CATEGORY[nm]]
-    if k then
-      per[k] = per[k] or {}
-      per[k][#per[k] + 1] = nm
-    end
-  end
-  local slot = {}
-  for k, lst in pairs(per) do
-    for i, nm in ipairs(lst) do slot[nm] = k .. "." .. i end
-  end
-  return slot
-end
-local EMOTE_SLOT = rebuildEmoteSlot()
 
 local EMOTE_TRACK, EMOTE_ANIMATION, EMOTE_STARTING_UNTIL = nil, nil, 0
 local EMOTE_LOOP = true
@@ -2645,12 +2327,12 @@ local function emoteBergerak(h)
   if root then local v = root.AssemblyLinearVelocity; return (v.X*v.X + v.Z*v.Z) > 2.25 end
   return false
 end
-local function playAbsoluteEmote(name)
-  local id = EMOTE_CATALOG[name]; local c = getChar(); local h = c and c:FindFirstChildOfClass("Humanoid")
+local function playAbsoluteEmote(nama, id, slot)
+  local c = getChar(); local h = c and c:FindFirstChildOfClass("Humanoid")
   if not id or not h or h.Health <= 0 then emoteStatusSet("Emote/karakter tidak siap"); return false end
   if emoteBergerak(h) then emoteStatusSet("Berhenti bergerak dulu"); return false end
   stopAbsoluteEmote("ganti emote")
-  local an = Instance.new("Animation"); an.Name = "ABSOLUTE_EMOTE_" .. tostring(id); an.AnimationId = "rbxassetid://" .. tostring(id)
+  local an = Instance.new("Animation"); an.Name = "CAHAYA_EMOTE_" .. tostring(id); an.AnimationId = "rbxassetid://" .. tostring(id)
   local animator = h:FindFirstChildOfClass("Animator") or Instance.new("Animator")
   if not animator.Parent then animator.Parent = h end
   local ok, tr = pcall(function() return animator:LoadAnimation(an) end)
@@ -2658,10 +2340,15 @@ local function playAbsoluteEmote(name)
   EMOTE_TRACK, EMOTE_ANIMATION, EMOTE_STARTING_UNTIL = tr, an, os.clock() + 1.5
   local okPlay = pcall(function() tr.Priority = Enum.AnimationPriority.Action4; tr.Looped = EMOTE_LOOP; tr:Play(0.12, 1, 1) end)
   if not okPlay then stopAbsoluteEmote("gagal diputar"); return false end
-  lastEmoteAbsolute = name
-  local kode = EMOTE_SLOT[name]
-  emoteStatusSet("Memutar: " .. (kode and ("[" .. kode .. "] ") or "") .. name .. (EMOTE_LOOP and " · loop" or ""))
+  lastEmoteAbsolute = slot
+  emoteStatusSet("🎭 Memutar: " .. (slot and (slot .. ". ") or "") .. nama .. (EMOTE_LOOP and " · loop" or ""))
   return true
+end
+local function playEmoteSlot(slot)
+  local i = tonumber(slot) and (tonumber(slot) - 8) or nil
+  local e = i and EMOTE_TERPILIH[i]
+  if not e then return false end
+  return playAbsoluteEmote(e.nama, e.id, tonumber(slot))
 end
 local function setEmoteLoop(v)
   EMOTE_LOOP = v and true or false
@@ -2671,59 +2358,27 @@ local function setEmoteLoop(v)
   end
   if EMOTE_TRACK then pcall(function() EMOTE_TRACK.Looped = EMOTE_LOOP end) end
 end
-local function toggleFavorite(name)
-  if EMOTE_FAVORITES[name] then
-    EMOTE_FAVORITES[name] = nil
-    for i, v in ipairs(EMOTE_FAV_LIST) do
-      if v == name then table.remove(EMOTE_FAV_LIST, i) break end
-    end
-  else
-    EMOTE_FAVORITES[name] = true
-    EMOTE_FAV_LIST[#EMOTE_FAV_LIST + 1] = name
-  end
-  EMOTE_SLOT = rebuildEmoteSlot()
-  emoteSaveFav()
-  refreshAbsoluteEmotes(false)
-  emoteStatusSet(EMOTE_FAVORITES[name] and ("★ [" .. (EMOTE_SLOT[name] or "?") .. "] " .. name) or ("Dihapus dari Favorit: " .. name))
-end
 function refreshAbsoluteEmotes(reset)
   if not emoteList or not emoteList.Parent then return end
-  if reset then EMOTE_CATEGORY_PAGE = 1 end
-  local category = EMOTE_CATEGORY_ORDER[EMOTE_CATEGORY_PAGE] or "★ FAVORIT"
-  local q = string.lower(tostring(emoteSearch and emoteSearch.Text or "")); local names = {}
-  if category == "★ FAVORIT" then
-    -- urut tampil = urutan bintang (= urutan slot /e)
-    for _, n in ipairs(EMOTE_FAV_LIST) do
-      if EMOTE_FAVORITES[n] and EMOTE_CATALOG[n] and (q == "" or string.find(string.lower(n), q, 1, true)) then names[#names+1] = n end
-    end
-  else
-    for _, n in ipairs(EMOTE_ORDER) do
-      if EMOTE_CATEGORY[n] == category and (q == "" or string.find(string.lower(n), q, 1, true)) then names[#names+1] = n end
-    end
-  end
+  local q = string.lower(tostring(emoteSearch and emoteSearch.Text or "")); local nomor = 0
   for _, ch in ipairs(emoteList:GetChildren()) do if ch:IsA("Frame") or ch:IsA("TextButton") or ch:IsA("TextLabel") then ch:Destroy() end end
-  for i,n in ipairs(names) do
-    local kode = EMOTE_SLOT[n]
-    local row = buat("Frame", {Size=UDim2.new(1,-4,0,28), BackgroundTransparency=1, LayoutOrder=i}, emoteList)
-    local play = buat("TextButton", {Size=UDim2.new(1,-32,1,0), BackgroundColor3=Warna.Putih, BackgroundTransparency=0.12,
-      BorderSizePixel=0, FontFace=fnt("med"), Text="▶ "..(kode and ("["..kode.."]  ") or "")..n, TextColor3=Warna.TeksGelap, TextSize=9,
-      TextXAlignment=Enum.TextXAlignment.Left, TextTruncate=Enum.TextTruncate.AtEnd}, row)
-    buat("UICorner", {CornerRadius=UDim.new(0,6)}, play); buat("UIPadding", {PaddingLeft=UDim.new(0,7)}, play)
-    play.MouseButton1Click:Connect(function() playAbsoluteEmote(n) end)
-    local fav = buat("TextButton", {AnchorPoint=Vector2.new(1,0), Position=UDim2.new(1,0,0,0), Size=UDim2.new(0,28,1,0),
-      BackgroundColor3=EMOTE_FAVORITES[n] and Warna.Kuning or Warna.AbuItem, BorderSizePixel=0, FontFace=fnt("bold"),
-      Text=EMOTE_FAVORITES[n] and "★" or "☆", TextColor3=Warna.TeksGelap, TextSize=15}, row)
-    buat("UICorner", {CornerRadius=UDim.new(0,6)}, fav); fav.MouseButton1Click:Connect(function() toggleFavorite(n) end)
+  for i, e in ipairs(EMOTE_TERPILIH) do
+    if q == "" or string.find(string.lower(e.nama), q, 1, true) or string.find(tostring(i + 8), q, 1, true) then
+      nomor += 1
+      local row = buat("Frame", {Size=UDim2.new(1,-4,0,28), BackgroundTransparency=1, LayoutOrder=nomor}, emoteList)
+      local play = buat("TextButton", {Size=UDim2.new(1,0,1,0), BackgroundColor3=Warna.Putih, BackgroundTransparency=0.12,
+        BorderSizePixel=0, FontFace=fnt("med"), Text="▶ "..(i + 8)..".  "..e.nama, TextColor3=Warna.TeksGelap, TextSize=10,
+        TextXAlignment=Enum.TextXAlignment.Left, TextTruncate=Enum.TextTruncate.AtEnd}, row)
+      buat("UICorner", {CornerRadius=UDim.new(0,6)}, play); buat("UIPadding", {PaddingLeft=UDim.new(0,7)}, play)
+      play.MouseButton1Click:Connect(function() playEmoteSlot(i + 8) end)
+    end
   end
-  local total = #names
-  emotePageLabel.Text = string.format("%s · %d emote", category, total)
-  emotePrev.AutoButtonColor = EMOTE_CATEGORY_PAGE > 1
-  emoteNext.AutoButtonColor = EMOTE_CATEGORY_PAGE < #EMOTE_CATEGORY_ORDER
+  emotePageLabel.Text = "Emote Custom · 9–30"
+  if emotePrev and emotePrev.Parent then emotePrev.Visible = false end
+  if emoteNext and emoteNext.Parent then emoteNext.Visible = false end
 end
 refreshAbsoluteEmotes(true)
 emoteSearch:GetPropertyChangedSignal("Text"):Connect(function() refreshAbsoluteEmotes(false) end)
-emotePrev.MouseButton1Click:Connect(function() EMOTE_CATEGORY_PAGE=math.max(1,EMOTE_CATEGORY_PAGE-1); refreshAbsoluteEmotes(false) end)
-emoteNext.MouseButton1Click:Connect(function() EMOTE_CATEGORY_PAGE=math.min(#EMOTE_CATEGORY_ORDER,EMOTE_CATEGORY_PAGE+1); refreshAbsoluteEmotes(false) end)
 emoteLoopButton.MouseButton1Click:Connect(function() setEmoteLoop(not EMOTE_LOOP) end)
 for _, child in ipairs(scrollEmote:GetChildren()) do if child:IsA("TextButton") and child.Text == "STOP EMOTE" then child.MouseButton1Click:Connect(function() stopAbsoluteEmote("manual") end) end end
 catat(RunService.Heartbeat:Connect(function()
@@ -2735,106 +2390,65 @@ catat(RunService.Heartbeat:Connect(function()
 end))
 catat(LocalPlayer.CharacterAdded:Connect(function() stopAbsoluteEmote("respawn") end))
 
--- CHAT COMMAND — /e K.N · /e K · /e stop · /e loop · /e last · /e list · /e fav K.N
+-- Sembunyikan hanya pesan sistem "Emote tidak ada." dari Roblox.
+-- Chat biasa tetap terlihat.
+pcall(function()
+  local TextChatService = game:GetService("TextChatService")
+  TextChatService.OnIncomingMessage = function(message)
+    local teks = string.lower(tostring(message.Text or "") .. " " .. tostring(message.PrefixText or ""))
+    if string.find(teks, "emote tidak ada", 1, true)
+      or string.find(teks, "emote tidak tersedia", 1, true)
+      or string.find(teks, "emote not found", 1, true) then
+      local props = Instance.new("TextChatMessageProperties")
+      props.Text = ""
+      props.PrefixText = ""
+      return props
+    end
+    return nil
+  end
+end)
+
+-- CHAT COMMAND — /e 1..8 bawaan · /e 9..30 custom
 local function emoteChatSay(s)
   emoteStatusSet(s)
-  pcall(function()
-    local tcs = game:GetService("TextChatService")
-    local tc = tcs:FindFirstChild("TextChannels")
-    local general = tc and tc:FindFirstChild("RBXGeneral")
-    if general then general:DisplaySystemMessage("<font color=\"#a78bfa\">[EMOTE]</font> " .. s) end
-  end)
-end
-local function emoteFavSlotList(k)
-  local kat = EMOTE_KAT_DAFTAR[k]
-  if not kat then return nil, nil end
-  local lst = {}
-  for _, nm in ipairs(EMOTE_FAV_LIST) do
-    if EMOTE_CATEGORY[nm] == kat then lst[#lst + 1] = nm end
-  end
-  return lst, kat
-end
-local function emotePlaySlot(k, n)
-  local lst, kat = emoteFavSlotList(k)
-  if not kat then
-    emoteChatSay("Kategori " .. k .. " tidak ada (nomor 1-" .. #EMOTE_KAT_DAFTAR .. ")")
-    return
-  end
-  if lst[n] then
-    emoteChatSay("/e " .. k .. "." .. n .. " = " .. lst[n])
-    playAbsoluteEmote(lst[n])
-    return
-  end
-  if #lst == 0 then
-    -- kategori belum punya favorit sama sekali -> pakai urutan alfabetis kategori
-    for _, nm in ipairs(EMOTE_ORDER) do
-      if EMOTE_CATEGORY[nm] == kat then
-        local idx = 0
-        for _, m in ipairs(EMOTE_ORDER) do
-          if EMOTE_CATEGORY[m] == kat then
-            idx = idx + 1
-            if idx == n then
-              emoteChatSay("/e " .. k .. "." .. n .. " = " .. m .. "  (bukan favorit)")
-              playAbsoluteEmote(m)
-              return
-            end
-          end
-        end
-      end
-    end
-    emoteChatSay("Slot " .. k .. "." .. n .. " di luar daftar (kategori kosong)")
-    return
-  end
-  emoteChatSay("Slot " .. k .. "." .. n .. " kosong — \"" .. kat .. "\" punya " .. #lst .. " favorit")
 end
 local function handleEmoteChat(msg)
   local body = string.match(string.lower(msg), "^/e%s+(.+)%s*$")
   if not body then return end
-  local k, n = string.match(body, "^(%d+)%.(%d+)$")
-  if k and n then emotePlaySlot(tonumber(k), tonumber(n)) return end
-  local k1 = string.match(body, "^(%d+)$")
-  if k1 then emotePlaySlot(tonumber(k1), 1) return end
+  local nomor = string.match(body, "^(%d+)$")
+  if nomor then
+    local n = tonumber(nomor)
+    if n >= 9 and n <= 30 then
+      local e = EMOTE_TERPILIH[n - 8]
+      if e then
+        playEmoteSlot(n)
+        emoteStatusSet("🎭 Emote ada kok: " .. n .. ". " .. e.nama)
+      end
+    end
+    return
+  end
   if body == "stop" then stopAbsoluteEmote("chat /e stop") return end
   if body == "loop" then setEmoteLoop(not EMOTE_LOOP) emoteChatSay("Auto loop: " .. (EMOTE_LOOP and "ON" or "OFF")) return end
   if body == "last" or body == "ulang" then
-    if lastEmoteAbsolute then playAbsoluteEmote(lastEmoteAbsolute)
+    if lastEmoteAbsolute then playEmoteSlot(lastEmoteAbsolute)
     else emoteChatSay("Belum ada emote terakhir") end
     return
   end
   if body == "list" then
-    local tot = 0
-    for i = 1, #EMOTE_KAT_DAFTAR do
-      local lst = emoteFavSlotList(i)
-      for j, nm in ipairs(lst) do
-        tot = tot + 1
-        print("[EMOTE] /e " .. i .. "." .. j .. " = " .. nm)
-      end
+    for i, e in ipairs(EMOTE_TERPILIH) do
+      print("[CAHAYA] /e " .. (i + 8) .. " = " .. e.nama .. " [" .. e.id .. "]")
     end
-    emoteChatSay(tot == 0 and "Belum ada favorit — klik ☆ dulu" or (tot .. " favorit — daftar lengkap di console (F9)"))
+    emoteChatSay(#EMOTE_TERPILIH .. " emote — daftar lengkap di console (F9)")
     return
   end
-  local fk, fn = string.match(body, "^fav%s+(%d+)%.(%d+)$")
-  if fk and fn then
-    local lst = emoteFavSlotList(tonumber(fk))
-    local nm = lst and lst[tonumber(fn)]
-    if not nm then
-      emoteChatSay("Slot favorit " .. fk .. "." .. fn .. " tidak ada")
-      return
-    end
-    toggleFavorite(nm)
+  -- /e <nama atau id> langsung
+  local i = EMOTE_INDEKS[body] or EMOTE_INDEKS[string.gsub(body, "^/e%s*", "")]
+  if i then
+    emoteChatSay("/e " .. body .. " = " .. (i + 8) .. ". " .. EMOTE_TERPILIH[i].nama)
+    playEmoteSlot(i + 8)
     return
   end
-  -- fallback: /e <nama> — cari emote bernama itu (mendukung nama lama "/e dead" dst)
-  local target = string.lower(body)
-  for _, nm in ipairs(EMOTE_ORDER) do
-    local ln = string.lower(nm)
-    if ln == target or ln == "/e " .. target or ln == "/e" .. target then
-      emoteChatSay("/e " .. body .. " = " .. nm)
-      playAbsoluteEmote(nm)
-      return
-    end
-  end
-  emoteChatSay("Perintah tidak dikenal: /e " .. body .. " — contoh: /e 1.2, /e stop, /e loop, /e last, /e list")
+  emoteChatSay("Perintah tidak dikenal: /e " .. body .. " — contoh: /e 5, /e stop, /e loop, /e last, /e list")
 end
 catat(LocalPlayer.Chatted:Connect(handleEmoteChat))
 
@@ -2843,7 +2457,7 @@ catat(UserInputService.InputBegan:Connect(function(input, gameProcessed)
   if gameProcessed then return end
   if UserInputService:GetFocusedTextBox() then return end
   if input.KeyCode == Enum.KeyCode.H then
-    if lastEmoteAbsolute then playAbsoluteEmote(lastEmoteAbsolute)
+    if lastEmoteAbsolute then playEmoteSlot(lastEmoteAbsolute)
     else emoteStatusSet("H: belum ada emote terakhir — putar satu dulu") end
   end
 end))
@@ -2866,6 +2480,7 @@ local function buildFX()
     BorderSizePixel = 0,
   }, panel)
   ledSweep(footer, Warna.Hitam2, Warna.Ungu, Warna.Biru, 3.2)
+  buatDraggable(footer, root) -- Move hanya dari frame bawah
 
   local ledLabel = buat("TextLabel", {
     BackgroundTransparency = 1,
@@ -2891,7 +2506,7 @@ local function buildFX()
     BackgroundTransparency = 1,
     Size = UDim2.new(1, 0, 1, 0),
     FontFace = fnt("med"),
-    Text = "G=GUI • Q=Speed • C=Shift • F=Moon • R=Hide • T=Cahaya • X=Resize • K×2=Rejoin",
+    Text = "G=GUI • LShift=Tengah • F=Moon • R=Hide • T=Cahaya • X=Tangga • L tidak digunakan • K×2=Rejoin",
     TextColor3 = Warna.AbuGelap,
     TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Center,
@@ -3001,21 +2616,25 @@ diagSet("efek OK — pasang logika fitur...")
 -- [21] LOGIKA UTAMA -------------------------------------
 local function initLogic()
 
+  local speedSource = nil
+  local speedApplied = nil
+  local speedOriginalOnUnload = nil
   applySpeed = function()
     local hum = getHum()
     if not hum then return end
-    local base = State.SpeedOn and State.SpeedValue or CFG.SPEED_OFF
-    if State.TengahOn and State.IsSwimming then
-      base = base * CFG.SWIM_BONUS
+    local current = tonumber(hum.WalkSpeed) or 16
+    -- Jika nilai sekarang bukan nilai yang terakhir dipasang script, berarti
+    -- server/item telah mengubah speed dan nilai itu menjadi dasar baru.
+    if speedApplied == nil or math.abs(current - speedApplied) > 0.01 then
+      speedSource = current
     end
-    hum.WalkSpeed = base
-  end
-
-  local function updateSpeedLabel()
-    if SpeedLabel and SpeedLabel.Parent then
-      SpeedLabel.Text = "Speed (Q): "
-        .. (State.SpeedOn and fmtNum(State.SpeedValue) or ("OFF (" .. fmtNum(CFG.SPEED_OFF) .. ")"))
-    end
+    if not speedSource or speedSource <= 0 then speedSource = current end
+    speedOriginalOnUnload = speedSource
+    local base = speedSource
+    if State.TengahOn and State.IsSwimming then base = base * CFG.SWIM_BONUS end
+    local target = base * CFG.SPEED_MULTIPLIER
+    hum.WalkSpeed = target
+    speedApplied = target
   end
 
   local function syncNotify(name, v, silent, label)
@@ -3026,62 +2645,32 @@ local function initLogic()
     end
   end
 
-  Setters.Speed = function(v, silent)
-    if State.SpeedOn == v then return end
-    State.SpeedOn = v
-    applySpeed()
-    updateSpeedLabel()
-    if not v then
-      task.spawn(function()
-        for _ = 1, 8 do
-          task.wait(0.25)
-          if State.SpeedOn or State.Removed then return end
-          local h = getHum()
-          if h and h.WalkSpeed ~= CFG.SPEED_OFF then
-            h.WalkSpeed = CFG.SPEED_OFF
-          end
-        end
-      end)
-    end
-    syncNotify("Speed", v, silent, "Speed")
-  end
-
   local function sedangDuduk(h)
     return h ~= nil and (h.SeatPart ~= nil or h.Sit == true)
   end
 
-  Setters.Shift = function(v, silent)
-    if State.ShiftOn == v then return end
-    State.ShiftOn = v
-    if v then
-      if State.TengahOn then setFeature("Tengah", false, true) end
-      local hum = getHum()
-      if hum then hum.AutoRotate = false end
-      pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_SHIFTLOCK") end)
-      RunService:BindToRenderStep("ABSOLUTE_SHIFTLOCK", Enum.RenderPriority.Character.Value + 1, function()
-        local h, r = cachedHum, cachedHrp
-        if not (h and h.Parent and r and r.Parent) then refreshCharCache(); h, r = cachedHum, cachedHrp end
-        if h and sedangDuduk(h) then
-          if not h.AutoRotate then h.AutoRotate = true end
-          return
-        end
-        if h and h.AutoRotate then h.AutoRotate = false end
-        if h and r and h.Health > 0 then
-          local cam = Workspace.CurrentCamera
-          if cam then -- guard: kamera bisa sempat nil saat respawn
-            local _, yaw = cam.CFrame:ToOrientation()
-            r.CFrame = CFrame.new(r.Position) * CFrame.Angles(0, yaw, 0)
-          end
-        end
-      end)
-    else
-      RunService:UnbindFromRenderStep("ABSOLUTE_SHIFTLOCK")
-      local hum = getHum()
-      if hum then hum.AutoRotate = true end
-      applySpeed()
-    end
-    syncNotify("Shift", v, silent, "Shiftlock Mobile")
+  -- Speed mengikuti speed aktual server dan bonus item, lalu mendapat +0,89%.
+  local function speedServerAuto()
+    if State.Removed then return end
+    local h = getHum()
+    if h and not sedangDuduk(h) then applySpeed() end
   end
+  task.spawn(function()
+    task.wait(0.6)
+    speedServerAuto()
+    pcall(function() if type(toast) == "function" then toast("⚡ Speed aktual +0,89%", Warna.Kuning) end end)
+  end)
+  catat(LocalPlayer.CharacterAdded:Connect(function()
+    speedSource, speedApplied, speedOriginalOnUnload = nil, nil, nil
+    task.wait(0.6)
+    speedServerAuto()
+  end))
+  task.spawn(function()
+    while not State.Removed do
+      task.wait(2)
+      speedServerAuto()
+    end
+  end)
 
   Setters.Moon = function(v, silent)
     if State.MoonOn == v then return end
@@ -3170,7 +2759,6 @@ local function initLogic()
     if State.TengahOn == v then return end
     State.TengahOn = v
     if v then
-      if State.ShiftOn then setFeature("Shift", false, true) end
       if State.MoonOn then setFeature("Moon", false, true) end
       local hum = getHum()
       if hum then
@@ -3831,8 +3419,6 @@ local function initLogic()
     if State.Removed then return end
     pcall(function() stopAbsoluteEmote("unload") end)
     State.Removed = true
-    pcall(setFeature, "Speed", false, true)
-    pcall(setFeature, "Shift", false, true)
     pcall(setFeature, "Moon", false, true)
     pcall(setFeature, "Tengah", false, true)
     pcall(setFeature, "Hide", false, true)
@@ -3879,7 +3465,7 @@ local function initLogic()
         if char then
           local h = char:FindFirstChildOfClass("Humanoid")
           if h then
-            h.WalkSpeed = CFG.SPEED_OFF
+            h.WalkSpeed = speedOriginalOnUnload or h.WalkSpeed
             h.AutoRotate = true
           end
         end
@@ -3917,12 +3503,11 @@ local function initLogic()
     if not hum then return end
     initedChar = char
     local function matikanGerak()
-      local ada = State.ShiftOn or State.MoonOn or State.TengahOn
-      if State.ShiftOn then setFeature("Shift", false, true) end
+      local ada = State.MoonOn or State.TengahOn
       if State.MoonOn then setFeature("Moon", false, true) end
       if State.TengahOn then setFeature("Tengah", false, true) end
       if ada and not State.Removed then
-        toast("Shiftlock/Moonwalk OFF (mati/respawn)", Warna.Kuning)
+        toast("Tengah/Moonwalk OFF (mati/respawn)", Warna.Kuning)
       end
     end
     matikanGerak()
@@ -3936,7 +3521,7 @@ local function initLogic()
     end))
     task.wait(0.25)
     if State.Removed then return end
-    if State.SpeedOn then applySpeed() end
+    applySpeed() -- speed server auto +0,89% ikut terpasang di karakter baru
   end
 
   catat(LocalPlayer.CharacterAdded:Connect(initCharacter))
@@ -4001,10 +3586,6 @@ local function initLogic()
     if UserInputService:GetFocusedTextBox() then return end
     if input.KeyCode == CFG.TOGGLE_KEY then
       togglePanel()
-    elseif input.KeyCode == Enum.KeyCode.Q then
-      setFeature("Speed", not State.SpeedOn)
-    elseif input.KeyCode == Enum.KeyCode.C then
-      setFeature("Shift", not State.ShiftOn)
     elseif input.KeyCode == Enum.KeyCode.F then
       setFeature("Moon", not State.MoonOn)
     elseif input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
@@ -4029,17 +3610,16 @@ local function initLogic()
 
   diagSet("keybind OK — finalisasi...")
 
-  updateSpeedLabel()
   setTab(1)
   task.delay(0.15, function()
     local okG, errG = pcall(bukaGui)
     if not okG then
       diagSet("GUI gagal terbuka: " .. tostring(errG), Color3.fromRGB(239, 68, 68))
-      warn("[Absolute] bukaGui error: " .. tostring(errG))
+      warn("[CAHAYA] bukaGui error: " .. tostring(errG))
     end
   end)
 
-  print("[Absolute " .. VERSI .. "] SIAP ✔ — G = GUI | K×2 = rejoin")
+  print("[CAHAYA " .. VERSI .. "] SIAP ✔ — G = GUI | LShift = Tengah | K×2 = rejoin")
   diagHapus()
 end
 
@@ -4049,7 +3629,7 @@ GENVS.ABSOLUTE_API = { Setters = Setters, State = State }
 end, function(e)
   local teks = tostring(e)
   print("==================================================")
-  print("[Absolute " .. VERSI .. "] ERROR SAAT LOAD:")
+  print("[CAHAYA " .. VERSI .. "] ERROR SAAT LOAD:")
   print(teks)
   pcall(function() print(debug.traceback("", 2)) end)
   print("==================================================")
@@ -4059,5 +3639,5 @@ end, function(e)
 end)
 
 if not __ABSOLUTE_LOAD_OK__ then
-  warn("[Absolute " .. VERSI .. "] Script GAGAL load — banner MERAH di layar berisi errornya.")
+  warn("[CAHAYA " .. VERSI .. "] Script GAGAL load — banner MERAH di layar berisi errornya.")
 end
