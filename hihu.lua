@@ -1,11 +1,11 @@
 --========================================================
---  CAHAYA V1.8 — LOCAL ONLY • THEME PREMIUM
+--  CAHAYA V1.9 — LOCAL ONLY • THEME PREMIUM
 --  Tab: MOVE/VISUAL • EMOTE • TITIK • SYSTEM
 --  Keybind: G=GUI  LShift=Tengah  F=Moon  R=Hide
 --           T=Cahaya  X=Tangga  L tidak digunakan  K×2=Rejoin
 --  Chat: /e 1..8 bawaan · /e 9..30 custom
 --========================================================
-print("[CAHAYA V1.8] load mulai...")
+print("[CAHAYA V1.9] load mulai...")
 
 -- [0] DIAGNOSTIK -----------------------------------------
 local diagSet, diagHapus
@@ -58,7 +58,7 @@ do
   end
 end
 
-local VERSI = "V1.8"
+local VERSI = "V1.9"
 local __ABSOLUTE_LOAD_OK__ = xpcall(function()
 
 -- [1] PENGAMAN DASAR ------------------------------------
@@ -2413,17 +2413,21 @@ pcall(function()
       return props
     end
     local sumber = message.TextSource
-    if sumber and sumber.UserId and sumber.UserId ~= LocalPlayer.UserId then
-      local pengirim = Players:GetPlayerByUserId(sumber.UserId)
+    if sumber and sumber.UserId and message.PrefixText and message.PrefixText ~= "" then
+      local warnaNama = "#1683FF" -- bukan teman: biru
       local berteman = false
-      if pengirim then
-        pcall(function() berteman = LocalPlayer:IsFriendsWith(pengirim.UserId) end)
+      if sumber.UserId == LocalPlayer.UserId then
+        berteman = true
+      else
+        pcall(function() berteman = LocalPlayer:IsFriendsWith(sumber.UserId) end)
       end
-      if berteman and message.PrefixText and message.PrefixText ~= "" then
-        local props = Instance.new("TextChatMessageProperties")
-        props.PrefixText = "<font color='#D4AF37'>" .. message.PrefixText .. "</font>"
-        return props
-      end
+      if berteman then warnaNama = "#F5B82E" end -- diri sendiri/teman: orange-kuning
+      local prefixBersih = tostring(message.PrefixText)
+        :gsub("<font[^>]*>", "")
+        :gsub("</font>", "")
+      local props = Instance.new("TextChatMessageProperties")
+      props.PrefixText = "<font color='" .. warnaNama .. "'>" .. prefixBersih .. "</font>"
+      return props
     end
     return nil
   end
