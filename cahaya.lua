@@ -1,11 +1,11 @@
 --========================================================
---  CAHAYA V1.3 — LOCAL ONLY • THEME PREMIUM
+--  CAHAYA V1.8 — LOCAL ONLY • THEME PREMIUM
 --  Tab: MOVE/VISUAL • EMOTE • TITIK • SYSTEM
 --  Keybind: G=GUI  LShift=Tengah  F=Moon  R=Hide
 --           T=Cahaya  X=Tangga  L tidak digunakan  K×2=Rejoin
 --  Chat: /e 1..8 bawaan · /e 9..30 custom
 --========================================================
-print("[CAHAYA V1.3] load mulai...")
+print("[CAHAYA V1.8] load mulai...")
 
 -- [0] DIAGNOSTIK -----------------------------------------
 local diagSet, diagHapus
@@ -58,7 +58,7 @@ do
   end
 end
 
-local VERSI = "V1.3"
+local VERSI = "V1.8"
 local __ABSOLUTE_LOAD_OK__ = xpcall(function()
 
 -- [1] PENGAMAN DASAR ------------------------------------
@@ -1879,8 +1879,8 @@ local function buildUI()
   State.TengahOn = false
   State.CuacaOn    = false
   State.TanggaOn    = false
-  State.TanggaThick = 1
-  State.TaliThick   = 50 / 3  -- ikut slider gabungan: 1% tangga = 16,67% tali
+  State.TanggaThick = 3
+  State.TaliThick   = 50       -- ikut slider gabungan: 3% tangga = 50% tali
   State.PapanThick  = 5
   State.BatuThick   = 5
 
@@ -1897,7 +1897,7 @@ local function buildUI()
   -- 1 slider gabungan Tangga + Tali: nilai = % tangga, tali otomatis x 50/3
   -- (0,5%->8,33%, 1%->16,67%, 2%->33,33%, 3%->50%, 5%->83,33%).
   -- Papan & Batu tanpa slider, pakai nilai tetap (State.PapanThick / State.BatuThick).
-  buatSliderRow(scrollMove, "Tangga & Tali", 0.5, 5, 1, function(pct)
+  buatSliderRow(scrollMove, "Tangga & Tali", 0.5, 5, 3, function(pct)
     setFeature("TanggaThick", pct)
     setFeature("TaliThick", pct * 50 / 3)
   end)
@@ -2412,6 +2412,19 @@ pcall(function()
       props.PrefixText = ""
       return props
     end
+    local sumber = message.TextSource
+    if sumber and sumber.UserId and sumber.UserId ~= LocalPlayer.UserId then
+      local pengirim = Players:GetPlayerByUserId(sumber.UserId)
+      local berteman = false
+      if pengirim then
+        pcall(function() berteman = LocalPlayer:IsFriendsWith(pengirim.UserId) end)
+      end
+      if berteman and message.PrefixText and message.PrefixText ~= "" then
+        local props = Instance.new("TextChatMessageProperties")
+        props.PrefixText = "<font color='#D4AF37'>" .. message.PrefixText .. "</font>"
+        return props
+      end
+    end
     return nil
   end
 end)
@@ -2488,6 +2501,7 @@ local function buildFX()
     BorderSizePixel = 0,
   }, panel)
   ledSweep(footer, Warna.Hitam2, Warna.Ungu, Warna.Biru, 3.2)
+  buatDraggable(footer, root) -- Move hanya dari frame bawah
 
   local ledLabel = buat("TextLabel", {
     BackgroundTransparency = 1,
@@ -3576,7 +3590,6 @@ local function initLogic()
   end)
 
   buatDraggable(header, root)
-  buatDraggable(panel, root) -- area kosong panel juga bisa untuk Move
 
   -- Penempatan / geser / hapus titik kini ditangani di [6c] (dibangun bareng
   -- logika TITIK supaya akses state titik & raycast-nya langsung).
