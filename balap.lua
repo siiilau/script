@@ -1,5 +1,5 @@
 --========================================================
---  ABSOLUTE V1.2 — LOCAL ONLY (GABUNGAN EMOTE ENGINE V2)
+--  ABSOLUTE V1.2.1 — LOCAL ONLY (GABUNGAN EMOTE ENGINE V2)
 --  Tab: MOVE/VISUAL • EMOTE • TITIK • SYSTEM
 --  Keybind: G=GUI  Q=Speed  C=Shift  LShift=Tengah  H=Ulang emote
 --           F=Moon  R=Hide  T=Cahaya  X=Resize  K×2=Rejoin
@@ -58,7 +58,7 @@ do
   end
 end
 
-local VERSI = "V1.2"
+local VERSI = "V1.2.1"
 local __ABSOLUTE_LOAD_OK__ = xpcall(function()
 
 -- [1] PENGAMAN DASAR ------------------------------------
@@ -3367,19 +3367,35 @@ local function initLogic()
     syncNotify("Hide", v, silent, "Hide Player + Kendaraan")
   end
 
-  -- REMOVE CUACA (Atmosphere & Clouds) — Toggle 100% lokal
+  -- REMOVE CUACA (Atmosphere & Clouds) — Toggle 100% lokal · OFF = REALTIME
+  -- OFF TIDAK memulihkan snapshot cuaca saat fitur dinyalakan, tapi sinkron
+  -- ke cuaca TERKINI game: game bisa saja ganti cuaca selama fitur ON, jadi
+  -- saat OFF yang disimpan hanya objek yang PALING BARU (versi basi dibuang).
   local weatherHidden = {}
   local weatherFolder = Instance.new("Folder")
   weatherFolder.Name = "__ABSOLUTE_CUACA_HIDDEN__"
   weatherFolder.Parent = Lighting
-  local weatherConn = nil
+  local weatherConns = {}
   local CUACA_CONTAINERS = { Lighting, Workspace, Terrain }
+
+  local function sembunyikanCuaca(obj)
+    if not State.CuacaOn or State.Removed then return end
+    if obj:IsA("Atmosphere") or obj:IsA("Clouds") then
+      task.defer(function()
+        if not State.CuacaOn or State.Removed then return end
+        if obj.Parent and obj.Parent ~= weatherFolder then
+          weatherHidden[obj] = { asli = obj.Parent, t = os.clock() }
+          obj.Parent = weatherFolder
+        end
+      end)
+    end
+  end
 
   local function sapuCuaca()
     for _, container in ipairs(CUACA_CONTAINERS) do
       for _, obj in ipairs(container:GetChildren()) do
         if (obj:IsA("Atmosphere") or obj:IsA("Clouds")) and obj.Parent ~= weatherFolder then
-          weatherHidden[obj] = obj.Parent
+          weatherHidden[obj] = { asli = obj.Parent, t = os.clock() }
           obj.Parent = weatherFolder
         end
       end
@@ -3387,12 +3403,28 @@ local function initLogic()
   end
 
   local function kembalikanCuaca()
-    for obj, asli in pairs(weatherHidden) do
+    local hidup = {}
+    for obj, info in pairs(weatherHidden) do
       pcall(function()
-        if obj.Parent and asli then obj.Parent = asli end
+        if obj.Parent and info and info.asli then
+          obj.Parent = info.asli
+          local daftar = hidup[obj.ClassName] or {}
+          daftar[#daftar + 1] = { obj = obj, t = info.t }
+          hidup[obj.ClassName] = daftar
+        end
       end)
     end
     table.clear(weatherHidden)
+    -- realtime: kalau game mengganti objek cuaca saat fitur ON (ada lebih
+    -- dari satu per kelas), pertahankan yang paling baru = cuaca sekarang
+    for _, daftar in pairs(hidup) do
+      if #daftar > 1 then
+        table.sort(daftar, function(a, b) return a.t < b.t end)
+        for i = 1, #daftar - 1 do
+          pcall(function() daftar[i].obj:Destroy() end)
+        end
+      end
+    end
   end
 
   Setters.Cuaca = function(v, silent)
@@ -3400,20 +3432,13 @@ local function initLogic()
     State.CuacaOn = v
     if v then
       sapuCuaca()
-      weatherConn = Lighting.DescendantAdded:Connect(function(obj)
-        if not State.CuacaOn or State.Removed then return end
-        if obj:IsA("Atmosphere") or obj:IsA("Clouds") then
-          task.defer(function()
-            if not State.CuacaOn or State.Removed then return end
-            if obj.Parent and obj.Parent ~= weatherFolder then
-              weatherHidden[obj] = obj.Parent
-              obj.Parent = weatherFolder
-            end
-          end)
-        end
-      end)
+      -- pantau SEMUA container: game sering spawn Clouds di Terrain, bukan Lighting
+      for _, container in ipairs(CUACA_CONTAINERS) do
+        table.insert(weatherConns, container.DescendantAdded:Connect(sembunyikanCuaca))
+      end
     else
-      if weatherConn then weatherConn:Disconnect() weatherConn = nil end
+      for _, c in ipairs(weatherConns) do c:Disconnect() end
+      table.clear(weatherConns)
       kembalikanCuaca()
     end
     syncNotify("Cuaca", v, silent, "Remove Cuaca")
@@ -3831,6 +3856,11 @@ local function initLogic()
       pcall(function() UserInputService.MouseIconEnabled = true end)
     end
     pcall(function() if TITIK.folder then TITIK.folder:Destroy(); TITIK.folder = nil end end)
+    pcall(function() if State.CuacaOn then kembalikanCuaca() end end)
+    pcall(function()
+      for _, c in ipairs(weatherConns) do c:Disconnect() end
+      table.clear(weatherConns)
+    end)
     pcall(function() if weatherFolder then weatherFolder:Destroy() weatherFolder = nil end end)
     for _, c in ipairs(semuaKoneksi) do
       pcall(function() c:Disconnect() end)
