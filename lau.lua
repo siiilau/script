@@ -58,7 +58,7 @@ do
   end
 end
 
-local VERSI = "V2.0"
+local VERSI = "V2.1"
 local __ABSOLUTE_LOAD_OK__ = xpcall(function()
 
 -- [1] PENGAMAN DASAR ------------------------------------
@@ -995,21 +995,39 @@ local function silauHttp(metode, url, isi)
 end
 
 -- Simpan SELURUH titik ke gudang. return: kode (string|nil), err (string|nil)
+-- Setelah POST selalu DIVERIFIKASI dengan GET (beberapa executor memalsukan
+-- balasan HTTP: kode muncul padahal data tidak pernah sampai di gudang).
 local function titikKloudSimpan()
   if #TITIK.poin == 0 then
     return nil, "Belum ada titik untuk disimpan"
   end
   local isi = HttpService:JSONEncode({ v = 1, app = "SILAU", n = #TITIK.poin, poin = titikBarisData() })
   local kode = TITIK.kloudKode or silauKodeBaru()
-  local ok, status, body, err = silauHttp("POST", KLOUD_URL .. KLOUD_NS .. kode, isi)
-  if not ok then
-    return nil, tostring(err)
+  local url = KLOUD_URL .. KLOUD_NS .. kode
+  local errHttp
+  for _ = 1, 2 do
+    local ok, status, body, err = silauHttp("POST", url, isi)
+    errHttp = err
+    if ok and status == 200 and body ~= "" then
+      local okG, statusG, bodyG = silauHttp("GET", url)
+      if okG and statusG == 200 and bodyG ~= "" then
+        local cocok = (bodyG == isi)
+        if not cocok then
+          local okD, data = pcall(function() return HttpService:JSONDecode(bodyG) end)
+          cocok = okD and type(data) == "table" and data.n == #TITIK.poin
+            and type(data.poin) == "table" and #data.poin == #TITIK.poin
+        end
+        if cocok then
+          TITIK.kloudKode = kode
+          return kode
+        end
+      end
+    end
   end
-  if status ~= 200 or body == "" then
-    return nil, "gudang balas " .. tostring(status) .. " — coba lagi nanti"
+  if errHttp then
+    return nil, tostring(errHttp)
   end
-  TITIK.kloudKode = kode
-  return kode
+  return nil, "data tidak terverifikasi di gudang (HTTP executor tidak meneruskan POST) — coba lagi / pakai Kode Offline"
 end
 
 -- Ambil titik dari gudang pakai kode. return: ok, info, ditambah, diperbarui
@@ -2407,120 +2425,6 @@ local function buildUI()
     if type(toast)=="function" then toast("✓ Titik diurutkan",Warna.Hijau) end
   end).LayoutOrder=titikNext()
 
-  -- ===== PINDAH DEVICE: EKSPOR / IMPOR TITIK =====
-  local ketTransfer = buat("TextLabel", {
-    BackgroundColor3 = Warna.AbuItem,
-    Size = UDim2.new(1, 0, 0, 0),
-    AutomaticSize = Enum.AutomaticSize.Y,
-    FontFace = fnt("reg"), TextSize = 10, TextColor3 = Warna.AbuTeks,
-    TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
-    Text = "PINDAH DEVICE — 3 JALUR: (1) KLOUD: ☁️ SIMPAN KE KLOUD → dapat KODE PENDEK TETAP (mis. balap-2ttx-j654) walau 300+ titik — kode cuma alamat, datanya utuh di gudang; paste kodenya di device lain → IMPOR TITIK DARI KODE (butuh internet + HTTP executor). Simpan ulang = kode sama, data ke-update. (2) OFFLINE: 📤 KODE OFFLINE = 1 kode berisi SEMUA titik, tanpa internet, tapi makin banyak titik makin panjang. (3) FILE: 💾 SIMPAN KE FILE → kirim file-nya (WA/Discord) → 📂 IMPOR DARI FILE — tanpa limit. Kode lama (ABSOLUTE-T2 potongan & T1 base64) tetap bisa diimpor.",
-    LayoutOrder = titikNext(),
-  }, scrollTitik)
-  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, ketTransfer)
-  buat("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingTop = UDim.new(0, 5), PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 5)}, ketTransfer)
-
-  local kodeBox = buat("TextBox", {
-    BackgroundColor3 = Warna.Hitam2,
-    Size = UDim2.new(1, 0, 0, 90),
-    FontFace = fnt("reg"), TextSize = 10, TextColor3 = Warna.Putih,
-    PlaceholderText = "Kloud: kode pendek (mis. balap-2ttx-j654) muncul di sini. Impor: paste kode apa saja di sini.",
-    PlaceholderColor3 = Warna.AbuGelap,
-    Text = "", ClearTextOnFocus = false,
-    MultiLine = true, TextWrapped = true,
-    LayoutOrder = titikNext(),
-  }, scrollTitik)
-  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, kodeBox)
-  buat("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 4)}, kodeBox)
-
-  buatActionRow(scrollTitik, "☁️ SIMPAN KE KLOUD → KODE PENDEK", Warna.Hijau2, function()
-    if #TITIK.poin == 0 then
-      titikStatusUI("Belum ada titik untuk disimpan ke kloud")
-      pcall(function() if type(toast) == "function" then toast("Belum ada titik untuk disimpan", Warna.Kuning) end end)
-      return
-    end
-    local kode, err = titikKloudSimpan()
-    if kode then
-      kodeBox.Text = kode
-      titikStatusUI("Kode kloud " .. #TITIK.poin .. " titik: " .. kode .. " — pendek TETAP walau 300+ titik; paste di device lain lalu IMPOR")
-      pcall(function() if type(toast) == "function" then toast("✓ Kode kloud " .. #TITIK.poin .. " titik: " .. kode, Warna.Hijau) end end)
-    else
-      titikStatusUI("Kloud gagal: " .. tostring(err) .. " — pakai Kode Offline / FILE")
-      pcall(function() if type(toast) == "function" then toast("Kloud gagal: " .. tostring(err), Warna.Merah) end end)
-    end
-  end).LayoutOrder = titikNext()
-
-  buatActionRow(scrollTitik, "📤 KODE OFFLINE (semua titik, tanpa internet)", Warna.Biru, function()
-    if #TITIK.poin == 0 then
-      titikStatusUI("Belum ada titik untuk diekspor")
-      pcall(function() if type(toast) == "function" then toast("Belum ada titik untuk diekspor", Warna.Kuning) end end)
-      return
-    end
-    local kode = titikKodeSilau()
-    kodeBox.Text = kode or ""
-    if not kode then
-      titikStatusUI("Gagal membuat kode SILAU (terlalu banyak titik)")
-      pcall(function() if type(toast) == "function" then toast("Gagal membuat kode — pakai SIMPAN KE FILE", Warna.Merah) end end)
-      return
-    end
-    titikStatusUI("Kode SILAU " .. #TITIK.poin .. " titik (" .. #kode .. " karakter) — 1 kode = semua titik; copy lalu bawa ke device lain")
-    pcall(function() if type(toast) == "function" then toast("✓ Kode SILAU " .. #TITIK.poin .. " titik dibuat — copy lalu pindah device", Warna.Hijau) end end)
-  end).LayoutOrder = titikNext()
-
-  buatActionRow(scrollTitik, "📋 COPY KODE KE CLIPBOARD", Warna.Ungu2, function()
-    local teks = kodeBox.Text or ""
-    if teks == "" then
-      pcall(function() if type(toast) == "function" then toast("Kotak kode kosong — klik Ekspor dulu", Warna.Kuning) end end)
-      return
-    end
-    local ok = false
-    pcall(function()
-      if type(setclipboard) == "function" then setclipboard(teks); ok = true
-      elseif type(toclipboard) == "function" then toclipboard(teks); ok = true end
-    end)
-    if ok then
-      pcall(function() if type(toast) == "function" then toast("✓ Kode tersalin ke clipboard", Warna.Hijau) end end)
-    else
-      pcall(function() if type(toast) == "function" then toast("Clipboard tidak didukung — pilih manual di kotak kode", Warna.Kuning) end end)
-    end
-  end).LayoutOrder = titikNext()
-
-  buatActionRow(scrollTitik, "📥 IMPOR TITIK DARI KODE", Warna.Hijau2, function()
-    local teks = kodeBox.Text or ""
-    if teks == "" then
-      pcall(function() if type(toast) == "function" then toast("Paste kode dulu di kotak atas", Warna.Kuning) end end)
-      return
-    end
-    -- KLOUD (kode pendek) / SILAU offline / T2 lama penuh-potongan / T1 base64
-    local ok, info, ditambah, diperbarui = titikImporSerba(teks)
-    if ok then
-      if ditambah then
-        titikStatusUI("Impor: +" .. ditambah .. " baru • " .. diperbarui .. " diperbarui" ..
-          (info and info ~= "selesai" and (" — " .. info) or ""))
-        pcall(function() if type(toast) == "function" then toast("✓ Impor: +" .. ditambah .. " baru • " .. diperbarui .. " diperbarui", Warna.Hijau) end end)
-      else
-        titikStatusUI(tostring(info))
-        pcall(function() if type(toast) == "function" then toast("✓ " .. tostring(info), Warna.Hijau) end end)
-      end
-      return
-    end
-    titikStatusUI("Impor gagal: " .. tostring(info))
-    pcall(function() if type(toast) == "function" then toast("Impor gagal: " .. tostring(info), Warna.Merah) end end)
-  end).LayoutOrder = titikNext()
-
-  buatActionRow(scrollTitik, "💾 SIMPAN TITIK KE FILE (tanpa limit)", Warna.Ungu2, function()
-    if #TITIK.poin == 0 then
-      titikStatusUI("Belum ada titik untuk disimpan")
-      pcall(function() if type(toast) == "function" then toast("Belum ada titik untuk disimpan", Warna.Kuning) end end)
-      return
-    end
-    titikSimpanFile()
-  end).LayoutOrder = titikNext()
-
-  buatActionRow(scrollTitik, "📂 IMPOR TITIK DARI FILE", Warna.Hijau2, function()
-    titikImporFile()
-  end).LayoutOrder = titikNext()
-
   local titikList = buat("Frame", {
     BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
     AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = titikNext(),
@@ -2584,15 +2488,6 @@ local function buildUI()
     titikStatusUI("Titik tersimpan: " .. #TITIK.poin)
   end
   titikRenderUI()
-
-  buat("TextLabel", {
-    BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0),
-    AutomaticSize = Enum.AutomaticSize.Y,
-    FontFace = fnt("reg"), TextSize = 10, TextColor3 = Warna.AbuTeks,
-    TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
-    Text = "MODE CTRL + KLIK ON dulu, lalu:\n• CTRL + klik kiri pada tanah/dinding → pasang titik (dome solid, bisa diinjak)\n• CTRL + tahan pada titik lalu geser → pindahkan; lepas = nempel di permukaan, kalau tanpa permukaan balik ke posisi awal\n• Klik kiri 2× pada titik → hapus",
-    LayoutOrder = titikNext(),
-  }, scrollTitik)
 
   -- urutan kontenTabs
   table.insert(kontenTabs, kontenTitik)
@@ -2671,6 +2566,110 @@ local function buildUI()
       end
     end))
   end
+
+  -- ===== PINDAH DEVICE: EKSPOR / IMPOR TITIK (tab SYSTEM) =====
+  buatHeader(scrollSistem, "Pindah Device")
+
+  local kodeBox = buat("TextBox", {
+    BackgroundColor3 = Warna.Hitam2,
+    Size = UDim2.new(1, 0, 0, 90),
+    FontFace = fnt("reg"), TextSize = 10, TextColor3 = Warna.Putih,
+    PlaceholderText = "Kloud: kode pendek (mis. balap-2ttx-j654) muncul di sini. Impor: paste kode apa saja di sini.",
+    PlaceholderColor3 = Warna.AbuGelap,
+    Text = "", ClearTextOnFocus = false,
+    MultiLine = true, TextWrapped = true,
+    LayoutOrder = nextOrder(),
+  }, scrollSistem)
+  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, kodeBox)
+  buat("UIPadding", {PaddingLeft = UDim.new(0, 6), PaddingTop = UDim.new(0, 4), PaddingRight = UDim.new(0, 6), PaddingBottom = UDim.new(0, 4)}, kodeBox)
+
+  buatActionRow(scrollSistem, "☁️ SIMPAN KE KLOUD → KODE PENDEK", Warna.Hijau2, function()
+    if #TITIK.poin == 0 then
+      titikStatusUI("Belum ada titik untuk disimpan ke kloud")
+      pcall(function() if type(toast) == "function" then toast("Belum ada titik untuk disimpan", Warna.Kuning) end end)
+      return
+    end
+    local kode, err = titikKloudSimpan()
+    if kode then
+      kodeBox.Text = kode
+      titikStatusUI("Kode kloud " .. #TITIK.poin .. " titik: " .. kode .. " — pendek TETAP walau 300+ titik; paste di device lain lalu IMPOR")
+      pcall(function() if type(toast) == "function" then toast("✓ Kode kloud " .. #TITIK.poin .. " titik: " .. kode, Warna.Hijau) end end)
+    else
+      titikStatusUI("Kloud gagal: " .. tostring(err) .. " — pakai Kode Offline / FILE")
+      pcall(function() if type(toast) == "function" then toast("Kloud gagal: " .. tostring(err), Warna.Merah) end end)
+    end
+  end)
+
+  buatActionRow(scrollSistem, "📤 KODE OFFLINE (semua titik, tanpa internet)", Warna.Biru, function()
+    if #TITIK.poin == 0 then
+      titikStatusUI("Belum ada titik untuk diekspor")
+      pcall(function() if type(toast) == "function" then toast("Belum ada titik untuk diekspor", Warna.Kuning) end end)
+      return
+    end
+    local kode = titikKodeSilau()
+    kodeBox.Text = kode or ""
+    if not kode then
+      titikStatusUI("Gagal membuat kode SILAU (terlalu banyak titik)")
+      pcall(function() if type(toast) == "function" then toast("Gagal membuat kode — pakai SIMPAN KE FILE", Warna.Merah) end end)
+      return
+    end
+    titikStatusUI("Kode SILAU " .. #TITIK.poin .. " titik (" .. #kode .. " karakter) — 1 kode = semua titik; copy lalu bawa ke device lain")
+    pcall(function() if type(toast) == "function" then toast("✓ Kode SILAU " .. #TITIK.poin .. " titik dibuat — copy lalu pindah device", Warna.Hijau) end end)
+  end)
+
+  buatActionRow(scrollSistem, "📋 COPY KODE KE CLIPBOARD", Warna.Ungu2, function()
+    local teks = kodeBox.Text or ""
+    if teks == "" then
+      pcall(function() if type(toast) == "function" then toast("Kotak kode kosong — klik Ekspor dulu", Warna.Kuning) end end)
+      return
+    end
+    local ok = false
+    pcall(function()
+      if type(setclipboard) == "function" then setclipboard(teks); ok = true
+      elseif type(toclipboard) == "function" then toclipboard(teks); ok = true end
+    end)
+    if ok then
+      pcall(function() if type(toast) == "function" then toast("✓ Kode tersalin ke clipboard", Warna.Hijau) end end)
+    else
+      pcall(function() if type(toast) == "function" then toast("Clipboard tidak didukung — pilih manual di kotak kode", Warna.Kuning) end end)
+    end
+  end)
+
+  buatActionRow(scrollSistem, "📥 IMPOR TITIK DARI KODE", Warna.Hijau2, function()
+    local teks = kodeBox.Text or ""
+    if teks == "" then
+      pcall(function() if type(toast) == "function" then toast("Paste kode dulu di kotak kode (tab SYSTEM)", Warna.Kuning) end end)
+      return
+    end
+    -- KLOUD (kode pendek) / SILAU offline / T2 lama penuh-potongan / T1 base64
+    local ok, info, ditambah, diperbarui = titikImporSerba(teks)
+    if ok then
+      if ditambah then
+        titikStatusUI("Impor: +" .. ditambah .. " baru • " .. diperbarui .. " diperbarui" ..
+          (info and info ~= "selesai" and (" — " .. info) or ""))
+        pcall(function() if type(toast) == "function" then toast("✓ Impor: +" .. ditambah .. " baru • " .. diperbarui .. " diperbarui", Warna.Hijau) end end)
+      else
+        titikStatusUI(tostring(info))
+        pcall(function() if type(toast) == "function" then toast("✓ " .. tostring(info), Warna.Hijau) end end)
+      end
+      return
+    end
+    titikStatusUI("Impor gagal: " .. tostring(info))
+    pcall(function() if type(toast) == "function" then toast("Impor gagal: " .. tostring(info), Warna.Merah) end end)
+  end)
+
+  buatActionRow(scrollSistem, "💾 SIMPAN TITIK KE FILE (tanpa limit)", Warna.Ungu2, function()
+    if #TITIK.poin == 0 then
+      titikStatusUI("Belum ada titik untuk disimpan")
+      pcall(function() if type(toast) == "function" then toast("Belum ada titik untuk disimpan", Warna.Kuning) end end)
+      return
+    end
+    titikSimpanFile()
+  end)
+
+  buatActionRow(scrollSistem, "📂 IMPOR TITIK DARI FILE", Warna.Hijau2, function()
+    titikImporFile()
+  end)
 
   buatHeader(scrollSistem, "Aksi")
   buatActionRow(scrollSistem, "🔁 REJOIN SERVER  [K×2]", Warna.Biru, function() rejoin() end)
@@ -2914,36 +2913,6 @@ local function buildFX()
   }, panel)
   ledSweep(footer, Warna.Hitam2, Warna.Ungu, Warna.Biru, 3.2)
   buatDraggable(footer, root) -- Move hanya dari frame bawah
-
-  local ledLabel = buat("TextLabel", {
-    BackgroundTransparency = 1,
-    Position = UDim2.new(0, 0, 0, 0),
-    Size = UDim2.new(1, 0, 0, 17),
-    FontFace = fnt("judul"),
-    Text = CFG.LED_TEXT,
-    TextColor3 = Warna.Putih,
-    TextSize = 15,
-  }, footer)
-  local ledGlow = buat("UIStroke", {Name = "NoFade", Color = Warna.Ungu2, Thickness = 1, Transparency = 0.4}, ledLabel)
-  cycleColor(ledLabel, "TextColor3", {Warna.Putih, Warna.Ungu2, Warna.Biru2, Warna.Ungu2}, 0.4)
-
-  -- marquee STATIS (tanpa loop tween)
-  local marqueeClip = buat("Frame", {
-    Position = UDim2.new(0, 6, 0, 17),
-    Size = UDim2.new(1, -12, 0, 13),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ClipsDescendants = true,
-  }, footer)
-  buat("TextLabel", {
-    BackgroundTransparency = 1,
-    Size = UDim2.new(1, 0, 1, 0),
-    FontFace = fnt("med"),
-    Text = "G=GUI • LShift=Tengah • F=Moon • R=Hide • T=Cahaya • X=Tangga • L tidak digunakan • K×2=Rejoin",
-    TextColor3 = Warna.AbuGelap,
-    TextSize = 10,
-    TextXAlignment = Enum.TextXAlignment.Center,
-  }, marqueeClip)
 
   -- bracket pojok STATIS
   local function bracket(ax, ay, px, py, warna)
