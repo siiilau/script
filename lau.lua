@@ -1,6 +1,65 @@
 --========================================================
---  SILAU V2.0 — CLOUDE • OFFLINE • FILE • THEME PREMIUM
+--  SILAU V2.0 — KLOUD 12 KARAKTER • OFFLINE • FILE • THEME PREMIUM
+--  Tab: MOVE/VISUAL • EMOTE • TITIK • SYSTEM
+--  Keybind: G=GUI  LShift=Tengah  F=Moon  R=Hide
+--           T=Cahaya  X=Tangga  L tidak digunakan  K×2=Rejoin
+--  Chat: /e 1..8 bawaan · /e 9..30 custom
 --========================================================
+print("[SILAU V2.0] load mulai...")
+
+-- [0] DIAGNOSTIK -----------------------------------------
+local diagSet, diagHapus
+do
+  local __dGui, __dLbl
+  pcall(function()
+    __dGui = Instance.new("ScreenGui")
+    __dGui.Name = "ABSOLUTE_DIAG"
+    __dGui.ResetOnSpawn = false
+    __dGui.DisplayOrder = 1000000
+    __dLbl = Instance.new("TextLabel")
+    __dLbl.Size = UDim2.new(0, 480, 0, 70)
+    __dLbl.Position = UDim2.new(0, 8, 0, 120)
+    __dLbl.BackgroundColor3 = Color3.fromRGB(30, 30, 46)
+    __dLbl.BackgroundTransparency = 0.1
+    __dLbl.BorderSizePixel = 0
+    __dLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+    __dLbl.Font = Enum.Font.GothamBold
+    __dLbl.TextSize = 14
+    __dLbl.TextWrapped = true
+    __dLbl.ClipsDescendants = true
+    __dLbl.Text = "SILAU: memulai..."
+    __dLbl.Parent = __dGui
+    local cr = Instance.new("UICorner")
+    cr.CornerRadius = UDim.new(0, 8)
+    cr.Parent = __dLbl
+    local dipasang = false
+    pcall(function() if gethui then __dGui.Parent = gethui(); dipasang = true end end)
+    if not dipasang then
+      pcall(function() __dGui.Parent = game:GetService("CoreGui"); dipasang = true end)
+    end
+    if not dipasang then
+      pcall(function()
+        __dGui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui", 5)
+        dipasang = true
+      end)
+    end
+  end)
+  diagSet = function(teks, warna)
+    print("[SILAU-DIAG] " .. tostring(teks))
+    pcall(function()
+      if __dGui and __dGui.Parent and __dLbl then
+        __dLbl.Text = tostring(teks)
+        if warna then __dLbl.BackgroundColor3 = warna end
+      end
+    end)
+  end
+  diagHapus = function()
+    pcall(function() if __dGui then __dGui:Destroy() end end)
+  end
+end
+
+local VERSI = "V2.0"
+local __ABSOLUTE_LOAD_OK__ = xpcall(function()
 
 -- [1] PENGAMAN DASAR ------------------------------------
 local RunService = game:GetService("RunService")
@@ -467,6 +526,13 @@ local function titikPosisiKarakter()
 end
 
 -- [6b] TITIK TRANSFER ANTAR DEVICE -----------------------
+-- Titik disimpan ke file lokal (writefile) yang sifatnya PER-DEVICE.
+-- Supaya bisa kebawa saat pindah HP/PC, SELURUH titik dipadatkan jadi SATU
+-- KODE SILAU pendek (contoh: silau-2ttx-j654-mk7h) — TANPA potongan:
+-- 1 kode langsung menyimpan & mengambil semua titik. Makin banyak titik,
+-- kodenya otomatis jadi lebih panjang (tetap satu kode utuh).
+-- Alternatif tanpa limit karakter: simpan/load lewat FILE.
+-- (Kode lama ABSOLUTE-T2 penuh/potongan & T1 base64 TETAP bisa diimpor.)
 local TITIK_KODE_PREFIX = "ABSOLUTE-T1:"
 local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local B64REV = {}
@@ -652,6 +718,14 @@ local function titikImporData(entries)
 end
 
 -- [6b'] FORMAT SILAU — SATU KODE PENDEK = SEMUA TITIK ---------------------
+-- Bentuk: "silau-2ttx-j654-mk7h-..." (huruf kecil, group 4 karakter).
+-- Isi bit-packed lalu di-encode base32 (alfabet tanpa i, o, 0, 1):
+--   posisi = delta antar titik (0,1 studs, zigzag varint) -> pendek karena
+--            titik biasanya berdekatan; normal vertikal (0,1,0) & garis
+--            tidak ditulis (jadi default); nama ditulis utuh (boleh spasi).
+--   mode   = jumlah dot tambahan garis (bit 0-1; total dot = isi + 1)
+--            + normal eksplisit (bit 2) + arah garis (bit 3).
+-- Struktur: [versi 1 byte][panjang 2 byte LE][payload...][checksum 1 byte].
 local SILAU_PREFIX = "silau"
 local SILAU_ALPHA = "abcdefghjklmnpqrstuvwxyz23456789"
 local SILAU_REV = {}
@@ -874,6 +948,12 @@ local function titikImporSilau(teks)
 end
 
 -- [6b''] KLOUD — KODE PENDEK TETAP (tidak membesar walau 300+ titik) ------
+-- Gudang: textdb.dev — penyimpanan teks publik gratis, TANPA akun.
+-- Kode cuma ALAMAT: kata + 2 group acak, mis. "balap-2ttx-j654" (12-16
+-- karakter, SELALU sama panjangnya). Seluruh titik (JSON, presisi penuh,
+-- termasuk garis) disimpan di gudang di bawah kunci "silau-v2-<kode>".
+-- Simpan ulang = kode sama, isinya yang diperbarui.
+-- Butuh internet + HTTP executor aktif. Kode offline & FILE tetap ada.
 local KLOUD_URL = "https://textdb.dev/api/data/"
 local KLOUD_NS = "silau-v2-"
 local KLOUD_KATA = {"balap","lari","jago","sigap","cepat","siap","aman","pagi","siang","lupa","lama","baru","ramai","mantap","gesit","kilat"}
@@ -890,6 +970,8 @@ local function silauKodeBaru()
   return KLOUD_KATA[math.random(1, #KLOUD_KATA)] .. "-" .. table.concat(g1) .. "-" .. table.concat(g2)
 end
 
+-- HTTP serba-bisa: coba semua jalur HTTP yang dikenal executor.
+-- return: ok (bool), status (number), body (string), err (string|nil)
 local function silauHttp(metode, url, isi)
   local req = { Url = url, Method = metode, Headers = { ["content-type"] = "text/plain" } }
   if isi ~= nil then req.Body = isi end
@@ -912,6 +994,7 @@ local function silauHttp(metode, url, isi)
   return false, 0, "", "HTTP tidak tersedia (aktifkan HTTP / izin HTTP di executor)"
 end
 
+-- Simpan SELURUH titik ke gudang. return: kode (string|nil), err (string|nil)
 local function titikKloudSimpan()
   if #TITIK.poin == 0 then
     return nil, "Belum ada titik untuk disimpan"
@@ -1016,6 +1099,8 @@ local function titikImporT2(teks)
   return true, gagal > 0 and ("selesai, " .. gagal .. " entri rusak dilewati") or "selesai", ditambah, diperbarui
 end
 
+-- Transfer lewat FILE: kirim 1 file kecil, tanpa limit karakter sama sekali.
+-- Isi file = kode SILAU (semua titik); file lama berisi T2 tetap bisa diimpor.
 local TITIK_FILE_EXPORT = "ABSOLUTE_TITIK_EXPORT.txt"
 
 local function titikSimpanFile()
@@ -1059,6 +1144,10 @@ local function titikImporFile()
   return ok
 end
 
+-- Terjemahkan kode transfer jadi titik.
+-- Titik dengan id yang sudah ada -> DIPERBARUI (posisi & normal).
+-- Titik dengan nama yang sudah dipakai -> diberi suffix " (2)", " (3)", dst.
+-- return: ditambah (number), diperbarui (number), err (string|nil)
 local function titikImporKode(kode)
   kode = tostring(kode or "")
   local awal = kode:find(TITIK_KODE_PREFIX, 1, true)
@@ -1150,6 +1239,10 @@ function titikImporSerba(teks)
 end
 
 -- Akses cadangan dari CONSOLE executor (tanpa klik UI):
+--   _G.ABSOLUTE_TitikKloud()           -> simpan semua titik ke gudang, print kode pendek
+--   _G.ABSOLUTE_TitikAmbil("KODE")     -> ambil dari kode (kloud / offline / T2 / T1 lama)
+--   _G.ABSOLUTE_TitikKode()            -> cetak & return kode OFFLINE (semua titik)
+--   _G.ABSOLUTE_TitikImpor("KODE...")  -> impor (kloud / offline / T2 penuh-potongan / T1)
 pcall(function()
   _G.ABSOLUTE_TitikKloud = function()
     local kode, err = titikKloudSimpan()
@@ -1192,6 +1285,11 @@ pcall(function()
 end)
 
 -- [6c] GESER TITIK LANGSUNG DI DUNIA -------------------------------------
+-- Semua interaksi butuh MODE CTRL+KLIK ON (TITIK.aktif):
+--  - CTRL + klik kiri pada permukaan     -> pasang titik baru
+--  - CTRL + tahan pada titik lalu geser  -> GESER titik; lepas untuk menempel
+--    kena permukaan = nempel, tidak kena = balik ke posisi semula
+--  - klik kiri 2x pada titik             -> hapus titik (titik terkait ikut terhapus)
 local titikDrag = nil
 local titikLastDot, titikLastKlik = nil, 0
 
@@ -3290,6 +3388,10 @@ local function initLogic()
     syncNotify("Hide", v, silent, "Hide Player + Kendaraan")
   end
 
+  -- REMOVE CUACA (Atmosphere & Clouds) — Toggle 100% lokal · OFF = REALTIME
+  -- OFF TIDAK memulihkan snapshot cuaca saat fitur dinyalakan, tapi sinkron
+  -- ke cuaca TERKINI game: game bisa saja ganti cuaca selama fitur ON, jadi
+  -- saat OFF yang disimpan hanya objek yang PALING BARU (versi basi dibuang).
   local weatherHidden = {}
   local weatherFolder = Instance.new("Folder")
   weatherFolder.Name = "__ABSOLUTE_CUACA_HIDDEN__"
@@ -3404,6 +3506,10 @@ local function initLogic()
     syncNotify("LW", v, silent, "Lightweight")
   end
 
+  -- [Auto Light] fitur "Cahaya Auto" — tidak pernah mengubah ClockTime. Siang: apa adanya.
+  -- Malam: FLOOD-FILL cahaya via Lighting.Ambient/OutdoorAmbient/Brightness +
+  -- GlobalShadows=false -> terang kayak siang, ga ada gelap/hitam, BUKAN putih
+  -- (post-process tak diangkat). Snapshot nilai asli Lighting dipulihkan pas siang/off.
   local SILAU = {
     JAM_MALAM_MULAI = 18,
     JAM_MALAM_AKHIR = 6,
@@ -3465,6 +3571,9 @@ local function initLogic()
     cahayaIsDay = nil
   end
 
+  -- TANGGA / TALI / PAPAN / BATU (PART RESIZER) — deteksi NAME/ANCESTOR
+  -- (data asli Expedition Antarctica via InspectExpedition.lua)
+  -- satu toggle X, 4 nilai terpisah. Eksklusi karakter + body-part. Anti-tabrakan.
   local tanggaOriginal, taliOriginal, papanOriginal, batuOriginal = {}, {}, {}, {}
   local tanggaConn
   local BATU_MAX_AXIS = 40  -- data asli: Iceberg_01 terbesar (24.76, 36.64, 17.09) -> cap lama 30 bikin iceberg besar terlewat
