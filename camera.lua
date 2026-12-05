@@ -1,43 +1,3 @@
---[[
-═══════════════════════════════════════════════
-CAMERA · v1.0.23  —  ALL-IN-ONE CINEMATIC CAMERA
-CINEMATIC DANCE · FREE/PRO + TARGET LOCK
-═══════════════════════════════════════════════
-1/2/3    = FREE · PRO · CINEMATIC (tekan lagi = mati)
-CapsLock = MASTER keybind kamera ON/OFF (G·T·K·P tetap hidup)
-G = panel · F = lock target · C = teleport layar
-T = cahaya auto · P = lepas kendali/gerak · H = sembunyikan UI
-K 2x = hapus script · RMB = lihat sekeliling · Scroll = FOV/zoom
-Space tahan = turbo (FREE) · Ctrl = slow cinematic (FREE)
-v1.0.16 — FIX BEKU: karakter tidak bisa kontrol WASD/Space,
-tapi kamera FREE CAM tetap bisa pakai WASD/Space. Pakai
-WalkSpeed=0 + JumpPower=0 (bukan BindActionAtPriority).
-Karakter tetap animasi & bisa naik kendaraan. Chat/emot tetap bisa.
-v1.0.17 — KURSOR HILANG saat mode kamera aktif · BLUR DOF auto-fokus
-kepala target + auto-aktif saat LOCK (F) · PRO DUAL CONTROL: manual (RMB)
-<-> AUTO ORBIT 360 saat idle, pitch ikut kondisi karakter (diam/jalan/lompat)
-· POV minimum PRO turun 4 -> 2 stud (extreme close-up)
-v1.0.18 — EMOTE VIA CHAT /e X.Y: /e 1.1 = emote #1 tab EMOTE (urut abjad,
-nomor tampil di daftar emote), /e 0.0 = stop, ketik kode yang sama lagi =
-toggle stop. Tidak bentrok emote bawaan Roblox (/e 1 s/d /e 8 tanpa titik).
-Emote LOOP aman di mode kamera: WASD/Space kamera tidak lagi dianggap
-gerakan karakter, jadi emote tidak mati saat FREE/PRO/CINE aktif.
-v1.0.22 — 166 emote pilihan pengguna ditambahkan; duplikat disatukan
-(total 190 bersama katalog lama). SYNC menyalin emote target sekali,
-menyamakan posisi, lalu loop lokal sampai STOP; ganti emote target perlu SYNC ulang.
-Lima shot baru ditambahkan; arah ATAS sekarang didukung pemilih shot otomatis.
-v1.0.21 — HAPUS 25 emote dinamis PotatoPaws (Angry Cat, Table Flip, dll):
-cek API Roblox 2026-12-01 = asset tipe 61 EmoteAnimation pihak ketiga,
-LoadAnimation tidak dijamin di semua game. Dipertahankan 24 emote
-terverifikasi (tipe 24 Animation, kreator Roblox — dijamin jalan).
-Nomor chat kembali /e 1.1 s/d /e 1.24.
-v1.0.20 — kursor titik putih saat kamera aktif · tambah 25 emote dinamis
-(dihapus lagi di v1.0.21 karena tidak terjamin).
-v1.0.15.2 — BEKU BARU: karakter tetap animasi & bisa naik kendaraan
-v1.0.15.1 — MULTI-SELECT SHOT · KLIK SHOT = LANGSUNG MAIN
-v1.0.15 — 21 shot cinematic baru · browser emote · total shot dihitung otomatis
-═══════════════════════════════════════════════
-]]
 -- ═══════════════ ANTI DUPLIKAT ═══════════════
 if _G.CAMERA_V101_UNLOAD then
 pcall(_G.CAMERA_V101_UNLOAD)
@@ -49,7 +9,7 @@ task.wait(0.05)
 local DBGWARN = true
 local function dbg(tag)
 if DBGWARN then
-warn("[CAM v1.0.23] " .. tag)
+warn("[CAM v1.0.24] " .. tag)
 end
 end
 dbg("1: script mulai dijalankan")
@@ -74,6 +34,7 @@ DistDekat = 0.8,
 DistJauh  = 1.45,
 CrowdRadius = 24,
 Letterbox = true,
+	AutoIdleEmote = true,
 FrameColor = Color3.fromRGB(65, 155, 235),
 FrameColorName = "Biru",
 AntiClip  = true,
@@ -395,8 +356,8 @@ return p
 end
 -- ═══════════════ OVERLAY DASAR ═══════════════
 UI.lbT = new("Frame", {
-BackgroundColor3 = CFG.FrameColor,
-BackgroundTransparency = 0.12,
+BackgroundColor3 = Color3.fromRGB(8, 19, 33),
+BackgroundTransparency = 0.06,
 BorderSizePixel = 0,
 ClipsDescendants = true,
 Size = UDim2.new(1, 0, 0, 0),
@@ -405,21 +366,21 @@ ZIndex = 3,
 }, gui)
 UI.lbB = new("Frame", {
 AnchorPoint = Vector2.new(0, 1),
-BackgroundColor3 = CFG.FrameColor,
-BackgroundTransparency = 0.12,
+BackgroundColor3 = Color3.fromRGB(8, 19, 33),
+BackgroundTransparency = 0.06,
 BorderSizePixel = 0,
 ClipsDescendants = true,
 Size = UDim2.new(1, 0, 0, 0),
 Position = UDim2.new(0, 0, 1, 0),
 ZIndex = 3,
 }, gui)
-UI.lbTGradient = grad(UI.lbT, CFG.FrameColor, CFG.FrameColor:Lerp(Color3.new(1, 1, 1), 0.48), 0)
-UI.lbBGradient = grad(UI.lbB, CFG.FrameColor, CFG.FrameColor:Lerp(Color3.new(1, 1, 1), 0.48), 0)
+UI.lbTGradient = grad(UI.lbT, Color3.fromRGB(8, 19, 33), Color3.fromRGB(22, 46, 70), 0)
+UI.lbBGradient = grad(UI.lbB, Color3.fromRGB(8, 19, 33), Color3.fromRGB(22, 46, 70), 0)
 UI.lbTFlakes = new("TextLabel", {
 BackgroundTransparency = 1,
 Size = UDim2.new(1, 0, 1, 0),
 Font = Enum.Font.GothamBold,
-Text = "❄   ❅   ✧   ❄   ❅   ✧   ❄   ❅   ✧   ❄   ❅   ✧   ❄",
+Text = "",
 TextColor3 = Color3.fromRGB(255, 255, 255),
 TextTransparency = 0.08,
 TextSize = 19,
@@ -431,7 +392,7 @@ UI.lbBFlakes = new("TextLabel", {
 BackgroundTransparency = 1,
 Size = UDim2.new(1, 0, 1, 0),
 Font = Enum.Font.GothamBold,
-Text = "❄   ❅   ✧   ❄   ❅   ✧   ❄   ❅   ✧   ❄   ❅   ✧   ❄",
+Text = "",
 TextColor3 = Color3.fromRGB(255, 255, 255),
 TextTransparency = 0.08,
 TextSize = 19,
@@ -456,6 +417,63 @@ BackgroundTransparency = 0.1,
 BorderSizePixel = 0,
 ZIndex = 5,
 }, UI.lbB)
+-- Bingkai sinematik sci-fi: rel metal gelap, garis bevel biru pilihan,
+-- dan aksen bintang simetris seperti referensi pengguna.
+UI.frameAccents = {}
+local function addFrameAccent(parent, xScale, xOffset, y, wScale, wOffset, h, rotation, transparency)
+    local part = new("Frame", {
+        Position = UDim2.new(xScale, xOffset, 0, y),
+        Size = UDim2.new(wScale, wOffset, 0, h),
+        Rotation = rotation or 0,
+        BackgroundColor3 = CFG.FrameColor,
+        BackgroundTransparency = transparency or 0.08,
+        BorderSizePixel = 0,
+        Active = false,
+        ZIndex = 4,
+    }, parent)
+    UI.frameAccents[#UI.frameAccents + 1] = part
+    return part
+end
+local function addFrameStar(parent, xScale, y, size)
+    return new("TextLabel", {
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.new(xScale, 0, 0, y),
+        Size = UDim2.fromOffset(size, size),
+        BackgroundTransparency = 1,
+        Font = Enum.Font.GothamBlack,
+        Text = "★",
+        TextColor3 = Color3.fromRGB(220, 232, 244),
+        TextStrokeColor3 = Color3.fromRGB(4, 12, 24),
+        TextStrokeTransparency = 0.15,
+        TextSize = math.floor(size * 0.72),
+        ZIndex = 5,
+    }, parent)
+end
+local function decorateFrameRail(parent, bottom)
+    local mid = 27
+    local edgeY = bottom and 51 or 8
+    local seamY = bottom and 41 or 18
+    -- Garis luar dan jalur highlight horizontal.
+    addFrameAccent(parent, 0, 0, edgeY, 1, 0, 2, 0, 0.02)
+    addFrameAccent(parent, 0.08, 0, seamY, 0.84, 0, 1, 0, 0.32)
+    -- Bevel geometris berulang di kedua sisi, dengan ruang untuk bintang tengah.
+    local groups = { 0.035, 0.13, 0.24, 0.36, 0.64, 0.76, 0.87, 0.965 }
+    for i, x in ipairs(groups) do
+        local y = (i % 2 == 0) and (bottom and 31 or 20) or (bottom and 22 or 29)
+        local rot = (i % 2 == 0) and -27 or 27
+        addFrameAccent(parent, x, -14, y, 0, 42, 2, rot, 0.03)
+        addFrameAccent(parent, x, 4, y + (bottom and -7 or 7), 0, 29, 1, -rot, 0.28)
+    end
+    -- Panel kecil di kiri/kanan memberi kesan sambungan rangka metal.
+    for _, x in ipairs({ 0.04, 0.11, 0.89, 0.96 }) do
+        addFrameAccent(parent, x, -8, bottom and 16 or 34, 0, 16, 3, 0, 0.12)
+    end
+    addFrameStar(parent, 0.5, mid, 32)
+    addFrameStar(parent, 0.245, mid, 18)
+    addFrameStar(parent, 0.755, mid, 18)
+end
+decorateFrameRail(UI.lbT, false)
+decorateFrameRail(UI.lbB, true)
 UI.flash = new("Frame", {
 BackgroundColor3 = Color3.new(1, 1, 1),
 BackgroundTransparency = 1,
@@ -541,7 +559,7 @@ BackgroundTransparency = 1,
 Position = UDim2.new(0, 16, 0, 8),
 Size = UDim2.new(1, -60, 0, 22),
 Font = Enum.Font.GothamBlack,
-Text = "CAMERA<font color=\"#FF2DAA\"> v1.0.23</font>",
+Text = "CAMERA<font color=\"#FF2DAA\"> v1.0.24</font>",
 RichText = true,
 TextColor3 = CFG.TXT,
 TextSize = 16,
@@ -553,7 +571,7 @@ BackgroundTransparency = 1,
 Position = UDim2.new(0, 16, 0, 31),
 Size = UDim2.new(1, -60, 0, 14),
 Font = Enum.Font.GothamMedium,
-Text = "v1.0.23 · CAPSLOCK OFF — keybind kamera terkunci",
+Text = "v1.0.24 · CAPSLOCK OFF — keybind kamera terkunci",
 TextColor3 = CFG.TXT_DIM,
 TextSize = 10,
 TextXAlignment = Enum.TextXAlignment.Left,
@@ -982,26 +1000,29 @@ end)
 UI.gerakBtn = makePill(UI.tabSISTEM, "P · GERAK ⇄ LEPAS KENDALI", 32, 6, function()
 toggleGerak()
 end)
-UI.tg.Letterbox = makeToggle(UI.tabSISTEM, "BINGKAI ES ATAS/BAWAH (SEMUA MODE)", CFG.Letterbox, function(state)
+UI.tg.Letterbox = makeToggle(UI.tabSISTEM, "BINGKAI SCI-FI ATAS/BAWAH (SEMUA MODE)", CFG.Letterbox, function(state)
 CFG.Letterbox = state
 applyLetterbox()
 end, 7)
+UI.tg.AutoIdleEmote = makeToggle(UI.tabSISTEM, "AUTO-EMOTE SAAT DIAM · 8 PERTAMA", CFG.AutoIdleEmote, function(state)
+CFG.AutoIdleEmote = state
+end, 8)
 UI.tg.AntiClip = makeToggle(UI.tabSISTEM, "KAMERA ANTI-TEMBOSS", CFG.AntiClip, function(state)
 CFG.AntiClip = state
-end, 8)
+end, 9)
 UI.tg.LensPool = makeToggle(UI.tabSISTEM, "CINE · VARIASI LENSA (BOBOT CERDAS)", CFG.LensPool, function(state)
 CFG.LensPool = state
-end, 9)
+end, 10)
 UI.tg.FarShots = makeToggle(UI.tabSISTEM, "CINE · SHOT JAUH 30-120 STUD (DRONE/TELE)", CFG.FarShots, function(state)
 CFG.FarShots = state
-end, 10)
-secLabel(UI.tabSISTEM, "Blur DOF (Fokus Target)", 11)
+end, 11)
+secLabel(UI.tabSISTEM, "Blur DOF (Fokus Target)", 12)
 UI.tg.BlurFoto = makeToggle(UI.tabSISTEM, "BLUR OTOMATIS · ON/OFF", false, function(state)
 S.foto.dof = state
-end, 12)
+end, 13)
 UI.tg.DofAutoLock = makeToggle(UI.tabSISTEM, "AUTO BLUR SAAT LOCK (F)", CFG.DofAuto, function(state)
 CFG.DofAuto = state and true or false
-end, 12)
+end, 14)
 new("TextLabel", {
 BackgroundTransparency = 1,
 Size = UDim2.new(1, 0, 0, 26),
@@ -1010,36 +1031,36 @@ Text = "Fokus mengikuti avatar target lock (F) / subjek kamera.",
 TextColor3 = CFG.TXT_DIM,
 TextSize = 10,
 TextWrapped = true,
-LayoutOrder = 13,
+LayoutOrder = 15,
 ZIndex = 6,
 }, UI.tabSISTEM)
 UI.fokusSlider = makeSlider(UI.tabSISTEM, "FALLBACK FOKUS (TANPA TARGET)", 2, 100, S.foto.focus, function(v)
 return math.floor(v) .. " stud"
 end, function(v)
 S.foto.focus = v
-end, 14)
+end, 16)
 UI.blurSlider = makeSlider(UI.tabSISTEM, "KEKUATAN BLUR", 0, 100, S.foto.blur, function(v)
 return math.floor(v) .. "%"
 end, function(v)
 S.foto.blur = v
-end, 15)
-secLabel(UI.tabSISTEM, "Keybind", 16)
+end, 17)
+secLabel(UI.tabSISTEM, "Keybind", 18)
 new("TextLabel", {
 BackgroundTransparency = 1,
-Size = UDim2.new(1, 0, 0, 132),
+Size = UDim2.new(1, 0, 0, 148),
 Font = Enum.Font.GothamMedium,
-Text = "CapsLock · MASTER kamera (OFF = keybind kamera mati)\n1/2/3 mode · F lock · C teleport · H hide UI\nG panel · T cahaya · K 2x hapus · P gerak⇄lepas kendali\nRMB lihat · Scroll zoom/FOV · Space (tahan) turbo\nCtrl slow cinematic (FREE)\nDiam 10 detik: auto emote bergantian; bergerak = berhenti\nSync mengikuti emote baru target; STOP menghentikan emote\nChat: /e 1.1–1.23 untuk emote; /e 0.0 = stop",
+Text = "CapsLock · MASTER kamera (OFF = keybind kamera mati)\n1/2/3 mode · F lock · C teleport · H hide UI\nG panel · T cahaya · K 2x hapus · P gerak⇄lepas kendali\nRMB lihat · Scroll zoom/FOV · Space (tahan) turbo\nCtrl slow cinematic (FREE)\nDiam 10 detik: auto-emote 8 pertama (toggle Sistem); bergerak = stop\nSync mengikuti emote baru target; STOP menghentikan emote\nChat: /e 1.1–1.23 untuk emote; /e 0.0 = stop",
 TextColor3 = CFG.TXT_DIM,
 TextSize = 10,
 TextXAlignment = Enum.TextXAlignment.Left,
 TextYAlignment = Enum.TextYAlignment.Top,
-LayoutOrder = 17,
+LayoutOrder = 19,
 ZIndex = 6,
 }, UI.tabSISTEM)
-makePill(UI.tabSISTEM, "↻  RESET SCRIPT (BALIK KE DEFAULT)", 32, 18, function()
+makePill(UI.tabSISTEM, "↻  RESET SCRIPT (BALIK KE DEFAULT)", 32, 20, function()
 resetScript()
 end)
-local dangerBtn = makePill(UI.tabSISTEM, "K 2x · HAPUS SCRIPT", 32, 19, function()
+local dangerBtn = makePill(UI.tabSISTEM, "K 2x · HAPUS SCRIPT", 32, 21, function()
 unloadAll()
 end)
 dangerBtn.TextColor3 = CFG.DANGER
@@ -1062,17 +1083,17 @@ UI.frameColorLabel = new("TextLabel", {
     BackgroundTransparency = 1,
     Size = UDim2.new(1, 0, 0, 22),
     Font = Enum.Font.GothamMedium,
-    Text = "BINGKAI ES · " .. CFG.FrameColorName,
+    Text = "BINGKAI SCI-FI · " .. CFG.FrameColorName,
     TextColor3 = CFG.TXT,
     TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Left,
-    LayoutOrder = 20,
+    LayoutOrder = 22,
     ZIndex = 6,
 }, UI.tabSISTEM)
 UI.frameColorGrid = new("Frame", {
     BackgroundTransparency = 1,
     Size = UDim2.new(1, 0, 0, 70),
-    LayoutOrder = 21,
+    LayoutOrder = 23,
     ZIndex = 6,
 }, UI.tabSISTEM)
 new("UIGridLayout", {
@@ -1093,13 +1114,17 @@ end
 local function chooseFrameColor(option)
     CFG.FrameColor = option.color
     CFG.FrameColorName = option.name
-    UI.frameColorLabel.Text = "BINGKAI ES · " .. option.name
+    UI.frameColorLabel.Text = "BINGKAI SCI-FI · " .. option.name
     if UI.lbT then
-        UI.lbT.BackgroundColor3 = option.color
-        UI.lbB.BackgroundColor3 = option.color
-        local light = option.color:Lerp(Color3.new(1, 1, 1), 0.48)
-        if UI.lbTGradient then UI.lbTGradient.Color = ColorSequence.new(option.color, light) end
-        if UI.lbBGradient then UI.lbBGradient.Color = ColorSequence.new(option.color, light) end
+        local railDark = Color3.fromRGB(8, 19, 33)
+        local railLight = Color3.fromRGB(22, 46, 70)
+        UI.lbT.BackgroundColor3 = railDark
+        UI.lbB.BackgroundColor3 = railDark
+        if UI.lbTGradient then UI.lbTGradient.Color = ColorSequence.new(railDark, railLight) end
+        if UI.lbBGradient then UI.lbBGradient.Color = ColorSequence.new(railDark, railLight) end
+        for _, accent in ipairs(UI.frameAccents or {}) do
+            if accent and accent.Parent then accent.BackgroundColor3 = option.color end
+        end
     end
     if UI.lbTEdge then UI.lbTEdge.BackgroundColor3 = option.color:Lerp(Color3.new(1, 1, 1), 0.72) end
     if UI.lbBEdge then UI.lbBEdge.BackgroundColor3 = option.color:Lerp(Color3.new(1, 1, 1), 0.72) end
@@ -1397,9 +1422,10 @@ local function playSingleEmote(name, syncData, source)
 end
 
 local function playNextIdleEmote()
+    if not CFG.AutoIdleEmote then return false end
     if EMOTE_ACTIVE_TRACK or EMOTE_MANUAL_OVERRIDE or EMOTE_SYNC_ENABLED then return false end
     if os.clock() - EMOTE_LAST_MOVE_AT < EMOTE_AUTO_IDLE_SECONDS then return false end
-    local total = #EMOTE_URUTAN
+    local total = math.min(8, #EMOTE_URUTAN)
     if total == 0 then return false end
     for _ = 1, total do
         EMOTE_AUTO_INDEX = (EMOTE_AUTO_INDEX % total) + 1
@@ -1976,13 +2002,18 @@ end
 function applyLetterbox()
 local modeOn = (S.mode ~= "NONE")
 local on = modeOn and CFG.Letterbox
-local target = on and 42 or 0
+local target = on and 58 or 0
 local color = CFG.FrameColor or Color3.fromRGB(65, 155, 235)
 local light = color:Lerp(Color3.new(1, 1, 1), 0.48)
-UI.lbT.BackgroundColor3 = color
-UI.lbB.BackgroundColor3 = color
-if UI.lbTGradient then UI.lbTGradient.Color = ColorSequence.new(color, light) end
-if UI.lbBGradient then UI.lbBGradient.Color = ColorSequence.new(color, light) end
+local railDark = Color3.fromRGB(8, 19, 33)
+local railLight = Color3.fromRGB(22, 46, 70)
+UI.lbT.BackgroundColor3 = railDark
+UI.lbB.BackgroundColor3 = railDark
+if UI.lbTGradient then UI.lbTGradient.Color = ColorSequence.new(railDark, railLight) end
+if UI.lbBGradient then UI.lbBGradient.Color = ColorSequence.new(railDark, railLight) end
+for _, accent in ipairs(UI.frameAccents or {}) do
+    if accent and accent.Parent then accent.BackgroundColor3 = color end
+end
 if UI.lbTEdge then UI.lbTEdge.BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.72) end
 if UI.lbBEdge then UI.lbBEdge.BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.72) end
 local tw = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -2476,6 +2507,7 @@ CFG.CineTempo = 5.5
 if UI.tempoSlider then UI.tempoSlider.Set(5.5) end
 if UI.tg.Stab then UI.tg.Stab.Set(true) end
 if UI.tg.Letterbox then UI.tg.Letterbox.Set(true) end
+if UI.tg.AutoIdleEmote then UI.tg.AutoIdleEmote.Set(true) end
 if UI.tg.AntiClip then UI.tg.AntiClip.Set(true) end
 if UI.tg.LensPool then UI.tg.LensPool.Set(true) end
 if UI.tg.FarShots then UI.tg.FarShots.Set(true) end
@@ -4624,7 +4656,7 @@ function setMaster(on)
 S.master = on and true or false
 S.uiHidden = false
 if UI.sub then
-UI.sub.Text = S.master and "v1.0.23 · MASTER ON · 1/2/3 = MODE" or "v1.0.23 · CAPSLOCK OFF — keybind kamera terkunci"
+UI.sub.Text = S.master and "v1.0.24 · MASTER ON · 1/2/3 = MODE" or "v1.0.24 · CAPSLOCK OFF — keybind kamera terkunci"
 end
 if S.master then
 S.gerakMode = nil
@@ -4883,6 +4915,13 @@ if EMOTE_SYNC_ENABLED and now >= EMOTE_SYNC_NEXT_CHECK then
     end
 end
 
+if not CFG.AutoIdleEmote then
+    EMOTE_AUTO_INDEX = 0
+    if EMOTE_ACTIVE_TRACK and EMOTE_ACTIVE_SOURCE == "auto" then
+        stopSingleEmote("auto-emote dimatikan")
+    end
+end
+
 local track = EMOTE_ACTIVE_TRACK
 if track then
     if not hum or hum.Health <= 0 then
@@ -4904,14 +4943,14 @@ if track then
 end
 
 -- Mulai urutan otomatis sesudah karakter benar-benar diam 10 detik.
-if hum and hum.Health > 0 and not moved and not EMOTE_ACTIVE_TRACK
+if CFG.AutoIdleEmote and hum and hum.Health > 0 and not moved and not EMOTE_ACTIVE_TRACK
     and not EMOTE_MANUAL_OVERRIDE and not EMOTE_SYNC_ENABLED
     and now - EMOTE_LAST_MOVE_AT >= EMOTE_AUTO_IDLE_SECONDS
     and now >= EMOTE_AUTO_RETRY_AT then
     playNextIdleEmote()
 end
 end))
--- ═══════════════ EMOTE VIA CHAT v1.0.23 (/e X.Y) ═══════════════
+-- ═══════════════ EMOTE VIA CHAT v1.0.24 (/e X.Y) ═══════════════
 -- Format: /e 1.1 s/d /e 1.23 = emote urutan ke Y dari daftar kiriman.
 -- Nomor mengikuti urutan daftar yang tampil. Angka depan X bebas — hanya
 -- penanda supaya TIDAK bentrok dengan emote bawaan Roblox (/e 1 s/d /e 8
@@ -5062,7 +5101,7 @@ gui:Destroy()
 end)
 _G.CAMERA_V101_UNLOAD = nil
 _G.SIIILAU_CAM_UNLOAD = nil
-print("[CAMERA v1.0.23] script dihapus — sampai jumpa!")
+print("[CAMERA v1.0.24] script dihapus — sampai jumpa!")
 end
 _G.CAMERA_V101_UNLOAD = unloadAll
 -- ═══════════════ INISIALISASI ═══════════════
