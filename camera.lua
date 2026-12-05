@@ -1,3 +1,44 @@
+--[[
+═══════════════════════════════════════════════
+CAMERA · v1.0.25  —  ALL-IN-ONE CINEMATIC CAMERA
+v1.0.25 — FIX SYNC TARGET: BACA ID ANIMASI AKSI LANGSUNG + PESAN ERROR YANG JELAS
+CINEMATIC DANCE · FREE/PRO + TARGET LOCK
+═══════════════════════════════════════════════
+1/2/3    = FREE · PRO · CINEMATIC (tekan lagi = mati)
+CapsLock = MASTER keybind kamera ON/OFF (G·T·K·P tetap hidup)
+G = panel · F = lock target · C = teleport layar
+T = cahaya auto · P = lepas kendali/gerak · H = sembunyikan UI
+K 2x = hapus script · RMB = lihat sekeliling · Scroll = FOV/zoom
+Space tahan = turbo (FREE) · Ctrl = slow cinematic (FREE)
+v1.0.16 — FIX BEKU: karakter tidak bisa kontrol WASD/Space,
+tapi kamera FREE CAM tetap bisa pakai WASD/Space. Pakai
+WalkSpeed=0 + JumpPower=0 (bukan BindActionAtPriority).
+Karakter tetap animasi & bisa naik kendaraan. Chat/emot tetap bisa.
+v1.0.17 — KURSOR HILANG saat mode kamera aktif · BLUR DOF auto-fokus
+kepala target + auto-aktif saat LOCK (F) · PRO DUAL CONTROL: manual (RMB)
+<-> AUTO ORBIT 360 saat idle, pitch ikut kondisi karakter (diam/jalan/lompat)
+· POV minimum PRO turun 4 -> 2 stud (extreme close-up)
+v1.0.18 — EMOTE VIA CHAT /e X.Y: /e 1.1 = emote #1 tab EMOTE (urut abjad,
+nomor tampil di daftar emote), /e 0.0 = stop, ketik kode yang sama lagi =
+toggle stop. Tidak bentrok emote bawaan Roblox (/e 1 s/d /e 8 tanpa titik).
+Emote LOOP aman di mode kamera: WASD/Space kamera tidak lagi dianggap
+gerakan karakter, jadi emote tidak mati saat FREE/PRO/CINE aktif.
+v1.0.22 — 166 emote pilihan pengguna ditambahkan; duplikat disatukan
+(total 190 bersama katalog lama). SYNC menyalin emote target sekali,
+menyamakan posisi, lalu loop lokal sampai STOP; ganti emote target perlu SYNC ulang.
+Lima shot baru ditambahkan; arah ATAS sekarang didukung pemilih shot otomatis.
+v1.0.21 — HAPUS 25 emote dinamis PotatoPaws (Angry Cat, Table Flip, dll):
+cek API Roblox 2026-12-01 = asset tipe 61 EmoteAnimation pihak ketiga,
+LoadAnimation tidak dijamin di semua game. Dipertahankan 24 emote
+terverifikasi (tipe 24 Animation, kreator Roblox — dijamin jalan).
+Nomor chat kembali /e 1.1 s/d /e 1.24.
+v1.0.20 — kursor titik putih saat kamera aktif · tambah 25 emote dinamis
+(dihapus lagi di v1.0.21 karena tidak terjamin).
+v1.0.15.2 — BEKU BARU: karakter tetap animasi & bisa naik kendaraan
+v1.0.15.1 — MULTI-SELECT SHOT · KLIK SHOT = LANGSUNG MAIN
+v1.0.15 — 21 shot cinematic baru · browser emote · total shot dihitung otomatis
+═══════════════════════════════════════════════
+]]
 -- ═══════════════ ANTI DUPLIKAT ═══════════════
 if _G.CAMERA_V101_UNLOAD then
 pcall(_G.CAMERA_V101_UNLOAD)
@@ -9,7 +50,7 @@ task.wait(0.05)
 local DBGWARN = true
 local function dbg(tag)
 if DBGWARN then
-warn("[CAM v1.0.24] " .. tag)
+warn("[CAM v1.0.25] " .. tag)
 end
 end
 dbg("1: script mulai dijalankan")
@@ -559,7 +600,7 @@ BackgroundTransparency = 1,
 Position = UDim2.new(0, 16, 0, 8),
 Size = UDim2.new(1, -60, 0, 22),
 Font = Enum.Font.GothamBlack,
-Text = "CAMERA<font color=\"#FF2DAA\"> v1.0.24</font>",
+Text = "CAMERA<font color=\"#FF2DAA\"> v1.0.25</font>",
 RichText = true,
 TextColor3 = CFG.TXT,
 TextSize = 16,
@@ -571,7 +612,7 @@ BackgroundTransparency = 1,
 Position = UDim2.new(0, 16, 0, 31),
 Size = UDim2.new(1, -60, 0, 14),
 Font = Enum.Font.GothamMedium,
-Text = "v1.0.24 · CAPSLOCK OFF — keybind kamera terkunci",
+Text = "v1.0.25 · CAPSLOCK OFF — keybind kamera terkunci",
 TextColor3 = CFG.TXT_DIM,
 TextSize = 10,
 TextXAlignment = Enum.TextXAlignment.Left,
@@ -1234,6 +1275,12 @@ local EMOTE_STARTING_UNTIL = 0
 local EMOTE_LOOP = false
 local EMOTE_PAGE = 1
 local EMOTE_PAGE_SIZE = 32
+local function normalizeAnimationAssetId(value)
+    local text = tostring(value or "")
+    return text:match("[?&]id=(%d+)")
+        or text:match("rbxassetid://(%d+)")
+        or text:match("(%d+)$")
+end
 local function currentRigName()
     local hum = getHum(myChar())
     if not hum then return "MENUNGGU KARAKTER" end
@@ -1304,6 +1351,9 @@ local function playSingleEmote(name, syncData, source)
     local isSync = type(syncData) == "table"
     source = source or (isSync and "sync" or "manual")
     local assetId = EMOTE_CATALOG[name]
+    if isSync and syncData.animationId then
+        assetId = normalizeAnimationAssetId(syncData.animationId) or assetId
+    end
     if not assetId then
         setEmoteStatus("Emote tidak ditemukan")
         return false
@@ -1553,7 +1603,7 @@ UI.emoteSyncInfo = new("TextLabel", {
     BackgroundTransparency = 1,
     Size = UDim2.new(1, 0, 0, 42),
     Font = Enum.Font.GothamMedium,
-    Text = "Pilih pemain dari daftar lalu tekan SYNC. Perubahan emote target akan diikuti; bila target berhenti, emote lokal tetap loop sampai Anda bergerak atau menekan STOP.",
+    Text = "Pilih pemain lalu tekan SYNC. Mengikuti emote katalog dan animasi Action+ yang terdeteksi; jika asset/izin game menolak, status akan memberi tahu. Target berhenti: loop lokal sampai STOP.",
     TextColor3 = CFG.TXT_DIM,
     TextSize = 9,
     TextWrapped = true,
@@ -1785,35 +1835,38 @@ end
 local function findPlayingCatalogEmote(player)
     local character = player and player.Character
     local humanoid = getHum(character)
-    if not humanoid or humanoid.Health <= 0 then return nil, nil end
+    if not humanoid or humanoid.Health <= 0 then return nil, nil, nil end
     local animator = humanoid:FindFirstChildOfClass("Animator")
-    if not animator then return nil, nil end
+    if not animator then return nil, nil, nil end
     local okTracks, tracks = pcall(function() return animator:GetPlayingAnimationTracks() end)
-    if not okTracks or type(tracks) ~= "table" then return nil, nil end
-    local bestName, bestTrack, bestScore = nil, nil, -math.huge
+    if not okTracks or type(tracks) ~= "table" then return nil, nil, nil end
+    local bestName, bestTrack, bestAnimationId, bestScore = nil, nil, nil, -math.huge
     for _, candidate in ipairs(tracks) do
         local okPlaying, playing = pcall(function() return candidate.IsPlaying end)
         if okPlaying and playing then
             local okAnimation, animation = pcall(function() return candidate.Animation end)
             if okAnimation and animation then
-                local animationId = tostring(animation.AnimationId or "")
-                local id = animationId:match("[?&]id=(%d+)")
-                    or animationId:match("rbxassetid://(%d+)")
-                    or animationId:match("(%d+)$")
-                local name = id and EMOTE_ID_TO_NAME[tostring(tonumber(id) or id)]
-                if name then
-                    local priority, weight = 0, 0
-                    pcall(function() priority = candidate.Priority.Value end)
-                    pcall(function() weight = candidate.WeightCurrent end)
+                local id = normalizeAnimationAssetId(animation.AnimationId)
+                local catalogName = id and EMOTE_ID_TO_NAME[tostring(tonumber(id) or id)]
+                local priority, weight = 0, 0
+                pcall(function() priority = candidate.Priority.Value end)
+                pcall(function() weight = candidate.WeightCurrent end)
+                -- Emote/action tracks usually use Action or higher. Known catalog IDs
+                -- remain eligible at any priority to preserve compatibility.
+                if id and (catalogName or priority >= Enum.AnimationPriority.Action.Value) then
                     local score = priority * 10 + weight
+                    if catalogName then score = score + 10000 end
                     if score > bestScore then
-                        bestName, bestTrack, bestScore = name, candidate, score
+                        bestName = catalogName or ("Animasi target #" .. tostring(id))
+                        bestTrack = candidate
+                        bestAnimationId = id
+                        bestScore = score
                     end
                 end
             end
         end
     end
-    return bestName, bestTrack
+    return bestName, bestTrack, bestAnimationId
 end
 local function syncEmoteFromSelectedPlayer()
     if EMOTE_SYNC_ENABLED then
@@ -1828,12 +1881,12 @@ local function syncEmoteFromSelectedPlayer()
         setEmoteStatus("Pilih pemain target terlebih dahulu")
         return
     end
-    local name, targetTrack = findPlayingCatalogEmote(target)
-    if not name or not targetTrack then
-        setEmoteStatus("@" .. target.Name .. " tidak sedang memainkan emote dari daftar ini")
+    local name, targetTrack, animationId = findPlayingCatalogEmote(target)
+    if not name or not targetTrack or not animationId then
+        setEmoteStatus("@" .. target.Name .. " belum memainkan emote/animasi aksi yang bisa disinkronkan")
         return
     end
-    local syncData = { timePosition = 0, speed = 1, capturedAt = os.clock() }
+    local syncData = { timePosition = 0, speed = 1, capturedAt = os.clock(), animationId = animationId }
     pcall(function() syncData.timePosition = targetTrack.TimePosition end)
     pcall(function() syncData.speed = targetTrack.Speed end)
     EMOTE_SYNC_ENABLED = true
@@ -4656,7 +4709,7 @@ function setMaster(on)
 S.master = on and true or false
 S.uiHidden = false
 if UI.sub then
-UI.sub.Text = S.master and "v1.0.24 · MASTER ON · 1/2/3 = MODE" or "v1.0.24 · CAPSLOCK OFF — keybind kamera terkunci"
+UI.sub.Text = S.master and "v1.0.25 · MASTER ON · 1/2/3 = MODE" or "v1.0.25 · CAPSLOCK OFF — keybind kamera terkunci"
 end
 if S.master then
 S.gerakMode = nil
@@ -4902,9 +4955,9 @@ if EMOTE_SYNC_ENABLED and now >= EMOTE_SYNC_NEXT_CHECK then
         EMOTE_SYNC_LAST_NAME = nil
         if updateEmoteSyncButton then updateEmoteSyncButton() end
     else
-        local targetName, targetTrack = findPlayingCatalogEmote(target)
-        if targetName and targetTrack and targetName ~= EMOTE_SYNC_LAST_NAME then
-            local syncData = { timePosition = 0, speed = 1, capturedAt = os.clock() }
+        local targetName, targetTrack, animationId = findPlayingCatalogEmote(target)
+        if targetName and targetTrack and animationId and targetName ~= EMOTE_SYNC_LAST_NAME then
+            local syncData = { timePosition = 0, speed = 1, capturedAt = os.clock(), animationId = animationId }
             pcall(function() syncData.timePosition = targetTrack.TimePosition end)
             pcall(function() syncData.speed = targetTrack.Speed end)
             if playSingleEmote(targetName, syncData, "sync") then
@@ -4950,7 +5003,7 @@ if CFG.AutoIdleEmote and hum and hum.Health > 0 and not moved and not EMOTE_ACTI
     playNextIdleEmote()
 end
 end))
--- ═══════════════ EMOTE VIA CHAT v1.0.24 (/e X.Y) ═══════════════
+-- ═══════════════ EMOTE VIA CHAT v1.0.25 (/e X.Y) ═══════════════
 -- Format: /e 1.1 s/d /e 1.23 = emote urutan ke Y dari daftar kiriman.
 -- Nomor mengikuti urutan daftar yang tampil. Angka depan X bebas — hanya
 -- penanda supaya TIDAK bentrok dengan emote bawaan Roblox (/e 1 s/d /e 8
@@ -5101,7 +5154,7 @@ gui:Destroy()
 end)
 _G.CAMERA_V101_UNLOAD = nil
 _G.SIIILAU_CAM_UNLOAD = nil
-print("[CAMERA v1.0.24] script dihapus — sampai jumpa!")
+print("[CAMERA v1.0.25] script dihapus — sampai jumpa!")
 end
 _G.CAMERA_V101_UNLOAD = unloadAll
 -- ═══════════════ INISIALISASI ═══════════════
