@@ -1,6 +1,6 @@
 --[[
 ═══════════════════════════════════════════════
-CAMERA · v1.0.22  —  ALL-IN-ONE CINEMATIC CAMERA
+CAMERA · v1.0.23  —  ALL-IN-ONE CINEMATIC CAMERA
 CINEMATIC DANCE · FREE/PRO + TARGET LOCK
 ═══════════════════════════════════════════════
 1/2/3    = FREE · PRO · CINEMATIC (tekan lagi = mati)
@@ -49,7 +49,7 @@ task.wait(0.05)
 local DBGWARN = true
 local function dbg(tag)
 if DBGWARN then
-warn("[CAM v1.0.22] " .. tag)
+warn("[CAM v1.0.23] " .. tag)
 end
 end
 dbg("1: script mulai dijalankan")
@@ -74,6 +74,8 @@ DistDekat = 0.8,
 DistJauh  = 1.45,
 CrowdRadius = 24,
 Letterbox = true,
+FrameColor = Color3.fromRGB(65, 155, 235),
+FrameColorName = "Biru",
 AntiClip  = true,
 CRPass    = true,
 CRSmall   = 4,
@@ -217,6 +219,7 @@ local DOF
 -- ═══════════════ DEKLARASI MAJU ═══════════════
 local notify, flash, setAnchorState, updateChip, applyLetterbox, applyDof
 local applyUIVisibility, togglePanel, toggleHideUI
+local updateEmoteSyncButton, refreshEmoteSyncPlayerList
 local setMode, toggleLock, doTeleport, toggleCahaya, matikanCahaya, goToSelf, resetScript, unloadAll
 local getSubjectChar, refreshTargetList, refreshModeUI, updateLockBtn
 local findNearestPlayer, lockPick, lockAutoToggle, setMaster, toggleGerak
@@ -392,20 +395,67 @@ return p
 end
 -- ═══════════════ OVERLAY DASAR ═══════════════
 UI.lbT = new("Frame", {
-BackgroundColor3 = Color3.new(0, 0, 0),
+BackgroundColor3 = CFG.FrameColor,
+BackgroundTransparency = 0.12,
 BorderSizePixel = 0,
+ClipsDescendants = true,
 Size = UDim2.new(1, 0, 0, 0),
 Position = UDim2.new(0, 0, 0, 0),
 ZIndex = 3,
 }, gui)
 UI.lbB = new("Frame", {
 AnchorPoint = Vector2.new(0, 1),
-BackgroundColor3 = Color3.new(0, 0, 0),
+BackgroundColor3 = CFG.FrameColor,
+BackgroundTransparency = 0.12,
 BorderSizePixel = 0,
+ClipsDescendants = true,
 Size = UDim2.new(1, 0, 0, 0),
 Position = UDim2.new(0, 0, 1, 0),
 ZIndex = 3,
 }, gui)
+UI.lbTGradient = grad(UI.lbT, CFG.FrameColor, CFG.FrameColor:Lerp(Color3.new(1, 1, 1), 0.48), 0)
+UI.lbBGradient = grad(UI.lbB, CFG.FrameColor, CFG.FrameColor:Lerp(Color3.new(1, 1, 1), 0.48), 0)
+UI.lbTFlakes = new("TextLabel", {
+BackgroundTransparency = 1,
+Size = UDim2.new(1, 0, 1, 0),
+Font = Enum.Font.GothamBold,
+Text = "❄   ❅   ✧   ❄   ❅   ✧   ❄   ❅   ✧   ❄   ❅   ✧   ❄",
+TextColor3 = Color3.fromRGB(255, 255, 255),
+TextTransparency = 0.08,
+TextSize = 19,
+TextXAlignment = Enum.TextXAlignment.Center,
+TextYAlignment = Enum.TextYAlignment.Center,
+ZIndex = 4,
+}, UI.lbT)
+UI.lbBFlakes = new("TextLabel", {
+BackgroundTransparency = 1,
+Size = UDim2.new(1, 0, 1, 0),
+Font = Enum.Font.GothamBold,
+Text = "❄   ❅   ✧   ❄   ❅   ✧   ❄   ❅   ✧   ❄   ❅   ✧   ❄",
+TextColor3 = Color3.fromRGB(255, 255, 255),
+TextTransparency = 0.08,
+TextSize = 19,
+TextXAlignment = Enum.TextXAlignment.Center,
+TextYAlignment = Enum.TextYAlignment.Center,
+ZIndex = 4,
+}, UI.lbB)
+UI.lbTEdge = new("Frame", {
+AnchorPoint = Vector2.new(0, 1),
+Position = UDim2.new(0, 0, 1, 0),
+Size = UDim2.new(1, 0, 0, 2),
+BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+BackgroundTransparency = 0.1,
+BorderSizePixel = 0,
+ZIndex = 5,
+}, UI.lbT)
+UI.lbBEdge = new("Frame", {
+Position = UDim2.new(0, 0, 0, 0),
+Size = UDim2.new(1, 0, 0, 2),
+BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+BackgroundTransparency = 0.1,
+BorderSizePixel = 0,
+ZIndex = 5,
+}, UI.lbB)
 UI.flash = new("Frame", {
 BackgroundColor3 = Color3.new(1, 1, 1),
 BackgroundTransparency = 1,
@@ -491,7 +541,7 @@ BackgroundTransparency = 1,
 Position = UDim2.new(0, 16, 0, 8),
 Size = UDim2.new(1, -60, 0, 22),
 Font = Enum.Font.GothamBlack,
-Text = "CAMERA<font color=\"#FF2DAA\"> v1.0.22</font>",
+Text = "CAMERA<font color=\"#FF2DAA\"> v1.0.23</font>",
 RichText = true,
 TextColor3 = CFG.TXT,
 TextSize = 16,
@@ -503,7 +553,7 @@ BackgroundTransparency = 1,
 Position = UDim2.new(0, 16, 0, 31),
 Size = UDim2.new(1, -60, 0, 14),
 Font = Enum.Font.GothamMedium,
-Text = "v1.0.22 · CAPSLOCK OFF — keybind kamera terkunci",
+Text = "v1.0.23 · CAPSLOCK OFF — keybind kamera terkunci",
 TextColor3 = CFG.TXT_DIM,
 TextSize = 10,
 TextXAlignment = Enum.TextXAlignment.Left,
@@ -932,7 +982,7 @@ end)
 UI.gerakBtn = makePill(UI.tabSISTEM, "P · GERAK ⇄ LEPAS KENDALI", 32, 6, function()
 toggleGerak()
 end)
-UI.tg.Letterbox = makeToggle(UI.tabSISTEM, "LETTERBOX SINEMATIK (SEMUA MODE)", CFG.Letterbox, function(state)
+UI.tg.Letterbox = makeToggle(UI.tabSISTEM, "BINGKAI ES ATAS/BAWAH (SEMUA MODE)", CFG.Letterbox, function(state)
 CFG.Letterbox = state
 applyLetterbox()
 end, 7)
@@ -978,7 +1028,7 @@ new("TextLabel", {
 BackgroundTransparency = 1,
 Size = UDim2.new(1, 0, 0, 132),
 Font = Enum.Font.GothamMedium,
-Text = "CapsLock · MASTER kamera (OFF = keybind kamera mati)\n1/2/3 mode · F lock · C teleport · H hide UI\nG panel · T cahaya · K 2x hapus · P gerak⇄lepas kendali\nRMB lihat · Scroll zoom/FOV · Space (tahan) turbo\nCtrl slow cinematic (FREE)\nEMOTE via chat: /e 1.1 s/d /e 1.190 = katalog EMOTE\n(v1.0.22) /e 0.0 = stop · kode sama = toggle stop\n190 ID terdaftar; izin asset dan kecocokan rig/game dapat berbeda.\nv1.0.20: kursor titik putih saat kamera aktif · PRO idle = orbit 360",
+Text = "CapsLock · MASTER kamera (OFF = keybind kamera mati)\n1/2/3 mode · F lock · C teleport · H hide UI\nG panel · T cahaya · K 2x hapus · P gerak⇄lepas kendali\nRMB lihat · Scroll zoom/FOV · Space (tahan) turbo\nCtrl slow cinematic (FREE)\nDiam 10 detik: auto emote bergantian; bergerak = berhenti\nSync mengikuti emote baru target; STOP menghentikan emote\nChat: /e 1.1–1.23 untuk emote; /e 0.0 = stop",
 TextColor3 = CFG.TXT_DIM,
 TextSize = 10,
 TextXAlignment = Enum.TextXAlignment.Left,
@@ -994,224 +1044,166 @@ unloadAll()
 end)
 dangerBtn.TextColor3 = CFG.DANGER
 dangerBtn:FindFirstChildOfClass("UIStroke").Color = CFG.DANGER
+local FRAME_COLOR_OPTIONS = {
+    { name = "Merah", short = "Merah", color = Color3.fromRGB(235, 55, 65) },
+    { name = "Kuning", short = "Kuning", color = Color3.fromRGB(245, 205, 45) },
+    { name = "Biru", short = "Biru", color = Color3.fromRGB(65, 155, 235) },
+    { name = "Jingga", short = "Jingga", color = Color3.fromRGB(245, 135, 35) },
+    { name = "Hijau", short = "Hijau", color = Color3.fromRGB(45, 185, 95) },
+    { name = "Ungu", short = "Ungu", color = Color3.fromRGB(145, 85, 220) },
+    { name = "Merah-Jingga", short = "M-J", color = Color3.fromRGB(245, 90, 45) },
+    { name = "Kuning-Jingga", short = "K-J", color = Color3.fromRGB(245, 170, 40) },
+    { name = "Kuning-Hijau", short = "K-H", color = Color3.fromRGB(165, 195, 40) },
+    { name = "Biru-Hijau", short = "B-H", color = Color3.fromRGB(35, 175, 165) },
+    { name = "Biru-Ungu", short = "B-U", color = Color3.fromRGB(85, 105, 210) },
+    { name = "Merah-Ungu", short = "M-U", color = Color3.fromRGB(195, 65, 145) },
+}
+UI.frameColorLabel = new("TextLabel", {
+    BackgroundTransparency = 1,
+    Size = UDim2.new(1, 0, 0, 22),
+    Font = Enum.Font.GothamMedium,
+    Text = "BINGKAI ES · " .. CFG.FrameColorName,
+    TextColor3 = CFG.TXT,
+    TextSize = 10,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    LayoutOrder = 20,
+    ZIndex = 6,
+}, UI.tabSISTEM)
+UI.frameColorGrid = new("Frame", {
+    BackgroundTransparency = 1,
+    Size = UDim2.new(1, 0, 0, 70),
+    LayoutOrder = 21,
+    ZIndex = 6,
+}, UI.tabSISTEM)
+new("UIGridLayout", {
+    CellPadding = UDim2.new(0, 4, 0, 4),
+    CellSize = UDim2.new(1 / 6, -4, 0, 32),
+    FillDirectionMaxCells = 6,
+    SortOrder = Enum.SortOrder.LayoutOrder,
+}, UI.frameColorGrid)
+local FRAME_COLOR_BUTTONS = {}
+local function refreshFrameColorButtons()
+    for _, item in ipairs(FRAME_COLOR_BUTTONS) do
+        local selected = item.option.name == CFG.FrameColorName
+        item.button.TextColor3 = selected and Color3.fromRGB(14, 18, 28) or CFG.TXT
+        item.stroke.Color = selected and Color3.new(1, 1, 1) or item.option.color
+        item.stroke.Thickness = selected and 2 or 1
+    end
+end
+local function chooseFrameColor(option)
+    CFG.FrameColor = option.color
+    CFG.FrameColorName = option.name
+    UI.frameColorLabel.Text = "BINGKAI ES · " .. option.name
+    if UI.lbT then
+        UI.lbT.BackgroundColor3 = option.color
+        UI.lbB.BackgroundColor3 = option.color
+        local light = option.color:Lerp(Color3.new(1, 1, 1), 0.48)
+        if UI.lbTGradient then UI.lbTGradient.Color = ColorSequence.new(option.color, light) end
+        if UI.lbBGradient then UI.lbBGradient.Color = ColorSequence.new(option.color, light) end
+    end
+    if UI.lbTEdge then UI.lbTEdge.BackgroundColor3 = option.color:Lerp(Color3.new(1, 1, 1), 0.72) end
+    if UI.lbBEdge then UI.lbBEdge.BackgroundColor3 = option.color:Lerp(Color3.new(1, 1, 1), 0.72) end
+    refreshFrameColorButtons()
+end
+for index, option in ipairs(FRAME_COLOR_OPTIONS) do
+    local button = new("TextButton", {
+        BackgroundColor3 = option.color,
+        BackgroundTransparency = 0.08,
+        BorderSizePixel = 0,
+        Font = Enum.Font.GothamBold,
+        Text = option.short,
+        TextColor3 = CFG.TXT,
+        TextSize = 8,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        AutoButtonColor = true,
+        LayoutOrder = index,
+        ZIndex = 6,
+    }, UI.frameColorGrid)
+    corner(button, 7)
+    local buttonStroke = stroke(button, option.color, 1, 0.1)
+    FRAME_COLOR_BUTTONS[#FRAME_COLOR_BUTTONS + 1] = { button = button, stroke = buttonStroke, option = option }
+    button.MouseButton1Click:Connect(function() chooseFrameColor(option) end)
+end
+refreshFrameColorButtons()
 -- v1.0.18: BEKU dideklarasikan maju di sini (tabelnya diisi di bagian
 -- KARAKTER LEPAS KENDALI) supaya pengecekan gerakan emote bisa membaca
 -- status "karakter beku / mode kamera" dari bagian emote.
 local BEKU
 -- ═══════════════ TAB EMOTE / SINGLE EMOTE CATALOG ═══════════════
     local EMOTE_CATALOG = {
-        -- 24 emote bawaan yang telah diverifikasi pada versi sebelumnya.
-        ["Baby Dance"] = 4265725525,
-        ["Beckon"] = 5230598276,
-        ["BLACKPINK As If It's Your Last"] = 18855536648,
-        ["BLACKPINK Pink Venom - Get em Get em Get em"] = 14548619594,
-        ["Bodybuilder"] = 3333387824,
-        ["Bone Chillin' Bop"] = 15122972413,
-        ["Bored"] = 5230599789,
-        ["BURBERRY LOLA ATTITUDE - NIMBUS"] = 10147821284,
-        ["Cower"] = 4940563117,
-        ["Cuco - Levitate"] = 15698404340,
-        ["Dizzy"] = 3361426436,
-        ["Dolphin Dance"] = 5918726674,
-        ["Dorky Dance"] = 4212455378,
-        ["Elton John - Elevate"] = 11394033602,
-        ["Fancy Feet"] = 3333432454,
-        ["Fashion Roadkill"] = 136831243854748,
-        ["Festive Dance"] = 15679621440,
-        ["Floss Dance"] = 5917459365,
-        ["Greatest"] = 3338042785,
-        ["Hype Dance"] = 3695333486,
-        ["Mae Stephens - Piano Hands"] = 16553163212,
-        ["Nicki Minaj That's That Super Bass"] = 15571446961,
-        ["Olivia Rodrigo Head Bop"] = 15517864808,
-        ["Olympic Dismount"] = 18665825805,
-        -- 166 ID pilihan pengguna; baris duplikat dari lampiran disatukan.
-        ["."] = 104540261528097,
-        ["/e fly Admin Troll"] = 76657362701392,
-        ["[BEST] Big Guy - Ice Spice [DYNAMIC FACE]"] = 118380993272935,
-        ["[BEST] Dropkick"] = 82682919594269,
-        ["[NEW] She Bugging (Whatchu Gonna Do)"] = 109202991923389,
-        ["[⌛Limited] Electro Swing"] = 120541378315342,
-        ["[⌛Limited] Gangnam Style"] = 88953933142848,
-        ["[⌛Limited] Sturdy Dance"] = 82070509946461,
-        ["[⌛Limited] Wish Nle"] = 78738066022233,
-        ["[🤣] CHICKEN WALK MEME FUNNY EMOTE"] = 115038458430746,
-        ["Adorable Doll Pose"] = 92678643553980,
-        ["AI Jiren Dancing/It's like I'm not even here"] = 140676483893909,
-        ["Anime Jumping"] = 88369277176822,
-        ["Anime Jumping Edit"] = 76240118616345,
-        ["Asian Squat"] = 131053870055600,
-        ["Asriel Dreemurr - Idle Hyper (BUNDLE)"] = 119591557985438,
-        ["Aura"] = 78651392031170,
-        ["Aura Anime Lean Back Pose"] = 126951018771033,
-        ["Aura Farm Wall Pose"] = 125895305017227,
-        ["Aura Farming Wall Lean (1.0) Hands in pockets"] = 116203444254891,
-        ["Aura Float"] = 133277145590234,
-        ["Back To Back Duo Pose [Right]"] = 74985625414639,
-        ["BALENCI BALENCI BALENCI"] = 95117425889132,
-        ["Based Wide Stance Aura"] = 134124062985935,
-        ["Black Beatles - Rae Sremmurd"] = 132498857587307,
-        ["Bored Emo"] = 132342479060556,
-        ["Car Lean / Sit Pose"] = 119841426447216,
-        ["Car Pose Tokyo Lean V2"] = 88921491684255,
-        ["Car Pose: Casual Lean (1.0)"] = 91401947299511,
-        ["Caramell Dansen Groove Dance"] = 118062750839349,
-        ["Chicken Wings Dance"] = 97782023954697,
-        ["Chilled Lay down Idle Pose"] = 131189873868947,
-        ["Chinese Dog"] = 76315390333592,
-        ["Cjute Peachy Groove"] = 110273857486872,
-        ["Clown Dance"] = 121966230676144,
-        ["Cooking Eggs / Pancakes"] = 125623262069870,
-        ["Country Blow Groove"] = 119048086225634,
-        ["Crossed Arms Pose"] = 126385421115895,
-        ["Cute"] = 83136857925412,
-        ["Cute Baddie"] = 118872968335642,
-        ["cute dancy dance"] = 129115715729473,
-        ["Cute Feet Kicking"] = 124287251935400,
-        ["Cute joy Sit"] = 88098849069353,
-        ["Cute Kawaii Posing >-<"] = 129100070542534,
-        ["Cute Kitty Profile Pose"] = 90841867328769,
-        ["Cutesy Model Profile Pose"] = 97590439025193,
-        ["Cutesy StarGazing Profile Pose"] = 140358565677729,
-        ["Da Hood Stomp"] = 93001614319199,
-        ["Dai Dai - Shakira, Burna Boy [BEST]"] = 118023340568096,
-        ["Dance All Night"] = 102998462448180,
-        ["DARE - Gorillaz"] = 96359600530360,
-        ["Denji Dance"] = 139062443836718,
-        ["Diva Float Aura"] = 110801460703244,
-        ["Drop Kick"] = 84572399075345,
-        ["effortless aura"] = 93519896381357,
-        ["Endless Aura Farming"] = 81947360034005,
-        ["Endless Aura Floating"] = 123349905320515,
-        ["Endless Aura Pose"] = 104869893214178,
-        ["EVIL J0RDAN - Carti"] = 138328150588453,
-        ["Fake Cry Funny"] = 139299668562774,
-        ["Fake Lag Disconnected"] = 123586414695743,
-        ["feelin myself sway"] = 77780134372141,
-        ["Fierce Iconic Supermodel Stretch Idle Pose"] = 128436335892775,
-        ["Flexy"] = 76749625435217,
-        ["Floating"] = 73980801925168,
-        ["Front Flipper 🤸꩜"] = 113214180861820,
-        ["Fusion Pose Right"] = 137101950693645,
-        ["Ghost Floating"] = 112082806790047,
-        ["Goofy Dory Dance Emote"] = 123428013394365,
-        ["Goofy Mini 😂😆🤣"] = 95002611452083,
-        ["Hand Hold Duo Pose [Right]"] = 103957026132869,
-        ["Hand on Hip Pose"] = 71307846281220,
-        ["Handstand Splits"] = 86555010698054,
-        ["Hang Loose Celebration (Neymar Celebration)"] = 111505665806312,
-        ["Happy Jump Profile Pose"] = 98706493899364,
-        ["Hip Sway"] = 90093573597029,
-        ["Hopping Dance"] = 95654072779255,
-        ["I Got That Feeling"] = 124255211130291,
-        ["I SAID NO!"] = 119741934834886,
-        ["Ice Spice - Get Sturdy Emote"] = 95148674474338,
-        ["inchworm"] = 119096405600200,
-        ["It's Me - ILLIT [DYNAMIC FACE]"] = 125375550821003,
-        ["Jump - BLACKPINK [BEST] [OG]"] = 117722192552703,
-        ["Jump Glitcher"] = 138341323933735,
-        ["Jumpstyle Dance"] = 81289709125085,
-        ["Kangaroo Dance"] = 104126989157460,
-        ["kawaii thumbnail pose"] = 73053697314762,
-        ["Kawaii Wave Pose"] = 76167683097846,
-        ["Knee Sit"] = 135115982865895,
-        ["Lancer - Idle pose (BUNDLE)"] = 111561584497530,
-        ["Lanino Idle (BUNDLE)"] = 108163142333050,
-        ["Laser Scan"] = 122457526405174,
-        ["Laugh of Power (Heyyeyaaeyaaaeyaeyaa)"] = 92051324918390,
-        ["Laying Face Down"] = 97438569361582,
-        ["LE SSERAFIM - Celebration"] = 113593543920532,
-        ["Left Right Dance"] = 78139080581827,
-        ["Mad Mew Mew - Idle (BUNDLE)"] = 122505440603139,
-        ["Mind Reader - Mimi Webb, Meghan Trainor"] = 121125605696573,
-        ["Moon Walk"] = 124799211495644,
-        ["Nervy Dance 🔥"] = 133587280116168,
-        ["Nightrave"] = 131557175422251,
-        ["No Money - Galantis"] = 107783679831311,
-        ["One Arm Pushups"] = 101045100649927,
         ["Pelé’s Air Punch - Pelé"] = 97163141893512,
+        ["Drop Kick"] = 84572399075345,
+        ["Car Pose Tokyo Lean V2"] = 88921491684255,
         ["Push Ups"] = 70639327819779,
-        ["Push ups [FAST] 💪"] = 116314387236873,
-        ["Queen - Idle (BUNDLE)"] = 139588750744032,
-        ["Rebellious (Paint The Town Red) - Doja Cat"] = 79230927190550,
-        ["RISKY - PureSnow"] = 137128681430516,
-        ["Rouxls Kaard Hip Shop (BUNDLE)"] = 98710783119738,
-        ["Russian Kick Dance"] = 133036484235462,
-        ["Sad / Depressed"] = 75424054488490,
-        ["Sad Sit (╥﹏╥)"] = 98705014014964,
-        ["Scuba Nick Wilde"] = 132061918342402,
-        ["Sea Lion Dance"] = 109186442038049,
-        ["Shake"] = 117001067816633,
-        ["Shy Girl Pose"] = 123866477215851,
-        ["Sidekicks - George"] = 127626015651428,
-        ["Sitting Nonchalant"] = 85866249158904,
-        ["Ska-stra-terrestrial"] = 105510919646688,
-        ["Slash the Ground"] = 79775346797632,
-        ["Soar Above - (FLY) Quavo, Lenny Kravitz"] = 131047776603398,
-        ["Speed Glitcher"] = 78451422935843,
-        ["Speed Hacker (WORKS)"] = 79251215296821,
-        ["Spin Around with a Friend Matching"] = 80879471830819,
-        ["Strudy Smeeze"] = 94259198919436,
-        ["Sukuna"] = 77210074719272,
-        ["Sweet Sit Pose (Ledge sitting)"] = 75141049180386,
-        ["São Paulo Intro - The Weeknd [OG]"] = 117364680341082,
-        ["that girl (pharah walk)"] = 76998363500233,
-        ["The Bus Stop - South Prk"] = 140394544774124,
-        ["Therian Walk In Circle"] = 125106309992359,
-        ["Throw That Mfa"] = 115913329891598,
         ["Tokyo Aura Car Lean"] = 115719802373108,
-        ["Tokyo Car Lean Pose"] = 124749594508955,
-        ["Trackmaker"] = 85514254116256,
-        ["Ultra Instinct Goku Levitating Fly Floating Pose"] = 137090697980434,
-        ["V Pose - Tommy"] = 108363182190553,
-        ["Vacation Dance"] = 88170412640144,
-        ["Vecna's Power Draw - Stranger Things"] = 136653428598552,
-        ["Wall Aura Farm Pose"] = 136069698592286,
-        ["Wall Lean Aura Farm"] = 76523374039485,
-        ["WISH NLE"] = 113907552084372,
-        ["Yung Blud Happier Jump"] = 104070066030082,
-        ["Zahide Downtown Dance"] = 108024595311796,
-        ["Zapper - Jump Idle (BUNDLE)"] = 98419809870368,
-        ["ʚ ︵ adorable princess sitting pose"] = 76681550906006,
-        ["•⩊• Caramelldansen (Caramell) Kawaii Dance Trend"] = 138236864047346,
-        ["♡ Cutesy pose"] = 109268477786862,
-        ["♡': Cute Celebration Profile Pose"] = 72316480111505,
-        ["♡': Cutest Kitten Profile Pose"] = 136423509448859,
-        ["♡': Darling Girl Profile Pose"] = 135413693145639,
         ["♡': IT Girl Profile Pose"] = 96639700870222,
+        ["Cute Kawaii Posing >-<"] = 129100070542534,
+        ["Cute Baddie"] = 118872968335642,
+        ["[⌛Limited] Wish Nle"] = 78738066022233,
+        ["I Got That Feeling"] = 124255211130291,
+        ["Shake"] = 117001067816633,
+        ["BALENCI BALENCI BALENCI"] = 95117425889132,
+        ["inchworm"] = 119096405600200,
+        ["Laugh of Power (Heyyeyaaeyaaaeyaeyaa)"] = 92051324918390,
+        ["Moon Walk"] = 124799211495644,
+        ["Da Hood Stomp"] = 93001614319199,
         ["⚓ Luffy 2nd Gear 🌴🏴☠️ Gomu Gomu no Mi"] = 73942924848209,
-        ["✅ Dab"] = 124562197841731,
-        ["✅ Push Up"] = 80326183054599,
-        ["❤️ Hugging Emote"] = 116868248398819,
-        ["👃 Smelly Wave"] = 139362596300481,
-        ["💕 Hug [Player 2]"] = 95247520541805,
-        ["🔥 Crossed Arms Aura"] = 104412148235163,
-        ["🔥 FAST PUSH UP ⚡ FUNNY MEME EMOTE"] = 114619841039119,
-        ["🕷️Jumping Spider Emote"] = 124143859085851,
-        ["😂 GOOFY CHICKEN WALK! 🐔 BIRD WALK"] = 76433377751610,
-        ["🤠 Cowboy Tipping Hat #2"] = 81056232223392,
-        ["🤣 GOOFY FLAP FLY ANIME - FUNNY MEME"] = 73170891114271,
+        ["Chilled Lay down Idle Pose"] = 131189873868947,
+        ["Car Lean / Sit Pose"] = 119841426447216,
+        ["Spin Around with a Friend Matching"] = 80879471830819,
+        ["Hand on Hip Pose"] = 71307846281220,
         ["🥺 Clingy Leg Hug"] = 111905350924281,
+        ["Ghost Floating"] = 112082806790047,
     }
 -- v1.0.18: urutan STABIL untuk emote via chat — urut abjad, sama dengan
 -- urutan daftar di tab EMOTE. /e 1.1 = entri pertama ("Baby Dance"),
 -- /e 1.2 = kedua, dst. Nomor ini juga ditampilkan di daftar emote UI.
-local EMOTE_URUTAN = {}
+local EMOTE_URUTAN = {
+    "Pelé’s Air Punch - Pelé",
+    "Drop Kick",
+    "Car Pose Tokyo Lean V2",
+    "Push Ups",
+    "Tokyo Aura Car Lean",
+    "♡': IT Girl Profile Pose",
+    "Cute Kawaii Posing >-<",
+    "Cute Baddie",
+    "[⌛Limited] Wish Nle",
+    "I Got That Feeling",
+    "Shake",
+    "BALENCI BALENCI BALENCI",
+    "inchworm",
+    "Laugh of Power (Heyyeyaaeyaaaeyaeyaa)",
+    "Moon Walk",
+    "Da Hood Stomp",
+    "⚓ Luffy 2nd Gear 🌴🏴☠️ Gomu Gomu no Mi",
+    "Chilled Lay down Idle Pose",
+    "Car Lean / Sit Pose",
+    "Spin Around with a Friend Matching",
+    "Hand on Hip Pose",
+    "🥺 Clingy Leg Hug",
+    "Ghost Floating",
+}
 local EMOTE_ID_TO_NAME = {}
 local EMOTE_CHAT_KODE = nil
-do
-    local daftarEmote = {}
-    for name, assetId in pairs(EMOTE_CATALOG) do
-        daftarEmote[#daftarEmote + 1] = name
-        EMOTE_ID_TO_NAME[tostring(assetId)] = name
-    end
-    table.sort(daftarEmote, function(a, b) return string.lower(a) < string.lower(b) end)
-    EMOTE_URUTAN = daftarEmote
+for name, assetId in pairs(EMOTE_CATALOG) do
+    EMOTE_ID_TO_NAME[tostring(assetId)] = name
 end
 local EMOTE_ACTIVE_TRACK = nil
 local EMOTE_ACTIVE_ANIMATION = nil
 local EMOTE_ACTIVE_SYNC = false
+local EMOTE_ACTIVE_SOURCE = nil
 local EMOTE_SYNC_TARGET = nil
+local EMOTE_SYNC_ENABLED = false
+local EMOTE_SYNC_LAST_NAME = nil
+local EMOTE_SYNC_NEXT_CHECK = 0
+local EMOTE_SYNC_CHECK_INTERVAL = 0.25
+local EMOTE_AUTO_INDEX = 0
+local EMOTE_AUTO_IDLE_SECONDS = 10
+local EMOTE_AUTO_RETRY_AT = 0
+local EMOTE_MANUAL_OVERRIDE = false
+local EMOTE_LAST_ROOT_POS = nil
+local EMOTE_LAST_ROOT_CHECK = 0
+local EMOTE_LAST_MOVE_AT = os.clock()
 -- Beri waktu asset/track melakukan load sebelum dianggap gagal.
 local EMOTE_STARTING_UNTIL = 0
 local EMOTE_LOOP = false
@@ -1267,6 +1259,7 @@ local function stopSingleEmote(reason)
     EMOTE_ACTIVE_TRACK = nil
     EMOTE_ACTIVE_ANIMATION = nil
     EMOTE_ACTIVE_SYNC = false
+    EMOTE_ACTIVE_SOURCE = nil
     EMOTE_STARTING_UNTIL = 0
     EMOTE_CHAT_KODE = nil
     if track then
@@ -1282,8 +1275,9 @@ local function stopSingleEmote(reason)
         setEmoteStatus("Emote dihentikan")
     end
 end
-local function playSingleEmote(name, syncData)
+local function playSingleEmote(name, syncData, source)
     local isSync = type(syncData) == "table"
+    source = source or (isSync and "sync" or "manual")
     local assetId = EMOTE_CATALOG[name]
     if not assetId then
         setEmoteStatus("Emote tidak ditemukan")
@@ -1300,6 +1294,16 @@ local function playSingleEmote(name, syncData)
     if S.mode == "NONE" and emoteIsMovementState(hum) and not isSync then
         setEmoteStatus("Berhenti bergerak dulu untuk memainkan emote")
         return false
+    end
+    if source == "manual" then
+        EMOTE_SYNC_ENABLED = false
+        EMOTE_SYNC_LAST_NAME = nil
+        EMOTE_MANUAL_OVERRIDE = true
+        if updateEmoteSyncButton then updateEmoteSyncButton() end
+    elseif source == "sync" then
+        EMOTE_SYNC_ENABLED = true
+        EMOTE_SYNC_LAST_NAME = name
+        EMOTE_MANUAL_OVERRIDE = true
     end
     stopSingleEmote("ganti emote")
     local animation = Instance.new("Animation")
@@ -1330,6 +1334,7 @@ local function playSingleEmote(name, syncData)
     EMOTE_ACTIVE_TRACK = track
     EMOTE_ACTIVE_ANIMATION = animation
     EMOTE_ACTIVE_SYNC = isSync
+    EMOTE_ACTIVE_SOURCE = source
     EMOTE_STARTING_UNTIL = os.clock() + 1.75
     local playbackSpeed = 1
     if isSync then
@@ -1342,7 +1347,7 @@ local function playSingleEmote(name, syncData)
         -- Action4 mengalahkan track idle/walk bawaan tanpa mematikan rig R6/R15.
         track.Priority = Enum.AnimationPriority.Action4
         -- Sync menjadi loop lokal independen dari stop/ganti emote target.
-        track.Looped = isSync or EMOTE_LOOP
+        track.Looped = isSync or (source ~= "auto" and EMOTE_LOOP)
         track:Play(0.12, 1, playbackSpeed)
     end)
     if not okPlay then
@@ -1370,7 +1375,16 @@ local function playSingleEmote(name, syncData)
             pcall(function() track.Looped = true end)
         end)
     end
-    setEmoteStatus("Memutar: " .. name .. " · " .. currentRigName())
+    if source == "manual" then
+        EMOTE_MANUAL_OVERRIDE = true
+    elseif source == "auto" then
+        EMOTE_MANUAL_OVERRIDE = false
+    elseif source == "sync" then
+        EMOTE_SYNC_ENABLED = true
+        EMOTE_SYNC_LAST_NAME = name
+        if updateEmoteSyncButton then updateEmoteSyncButton() end
+    end
+    setEmoteStatus((source == "auto" and "Auto emote: " or (source == "sync" and "Sync emote: " or "Memutar: ")) .. name .. " · " .. currentRigName())
 
     task.delay(1.8, function()
         if EMOTE_ACTIVE_TRACK ~= track then return end
@@ -1382,6 +1396,21 @@ local function playSingleEmote(name, syncData)
     return true
 end
 
+local function playNextIdleEmote()
+    if EMOTE_ACTIVE_TRACK or EMOTE_MANUAL_OVERRIDE or EMOTE_SYNC_ENABLED then return false end
+    if os.clock() - EMOTE_LAST_MOVE_AT < EMOTE_AUTO_IDLE_SECONDS then return false end
+    local total = #EMOTE_URUTAN
+    if total == 0 then return false end
+    for _ = 1, total do
+        EMOTE_AUTO_INDEX = (EMOTE_AUTO_INDEX % total) + 1
+        local name = EMOTE_URUTAN[EMOTE_AUTO_INDEX]
+        if name and playSingleEmote(name, nil, "auto") then
+            return true
+        end
+    end
+    EMOTE_AUTO_RETRY_AT = os.clock() + 4
+    return false
+end
 
 -- UI tab emote: pencarian dan paginasi agar semua entri bisa dibuka tanpa
 -- membangun ratusan baris sekaligus.
@@ -1429,7 +1458,7 @@ UI.emoteLoopBtn = new("TextButton", {
     BackgroundColor3 = CFG.BGCard,
     BorderSizePixel = 0,
     Font = Enum.Font.GothamBold,
-    Text = "AUTO LOOP · OFF",
+    Text = "LOOP PILIHAN · OFF",
     TextColor3 = CFG.TXT,
     TextSize = 10,
     ZIndex = 6,
@@ -1477,16 +1506,33 @@ UI.emoteSyncBtn = new("TextButton", {
     ZIndex = 6,
 }, UI.emoteSyncControls)
 corner(UI.emoteSyncBtn, 8)
+UI.emotePlayerList = new("ScrollingFrame", {
+    BackgroundColor3 = CFG.BGCard,
+    BackgroundTransparency = 0.45,
+    BorderSizePixel = 0,
+    Size = UDim2.new(1, 0, 0, 96),
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    ScrollingDirection = Enum.ScrollingDirection.Y,
+    ScrollBarThickness = 3,
+    ScrollBarImageColor3 = CFG.Neon2,
+    LayoutOrder = 6,
+    ZIndex = 6,
+}, UI.tabEMOTE)
+corner(UI.emotePlayerList, 8)
+stroke(UI.emotePlayerList, CFG.Neon2, 1, 0.7)
+pad(UI.emotePlayerList, 4, 4, 4, 4)
+new("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, UI.emotePlayerList)
 UI.emoteSyncInfo = new("TextLabel", {
     BackgroundTransparency = 1,
-    Size = UDim2.new(1, 0, 0, 30),
+    Size = UDim2.new(1, 0, 0, 42),
     Font = Enum.Font.GothamMedium,
-    Text = "Klik TARGET untuk berganti pemain · SYNC salin emote saat itu dan loop lokal sampai STOP. Tekan SYNC lagi setelah target ganti emote.",
+    Text = "Pilih pemain dari daftar lalu tekan SYNC. Perubahan emote target akan diikuti; bila target berhenti, emote lokal tetap loop sampai Anda bergerak atau menekan STOP.",
     TextColor3 = CFG.TXT_DIM,
     TextSize = 9,
     TextWrapped = true,
     TextXAlignment = Enum.TextXAlignment.Left,
-    LayoutOrder = 6,
+    LayoutOrder = 7,
     ZIndex = 6,
 }, UI.tabEMOTE)
 UI.emoteNow = new("TextLabel", {
@@ -1498,13 +1544,13 @@ UI.emoteNow = new("TextLabel", {
     TextSize = 9,
     TextWrapped = true,
     TextXAlignment = Enum.TextXAlignment.Left,
-    LayoutOrder = 7,
+    LayoutOrder = 8,
     ZIndex = 6,
 }, UI.tabEMOTE)
 UI.emotePager = new("Frame", {
     BackgroundTransparency = 1,
     Size = UDim2.new(1, 0, 0, 26),
-    LayoutOrder = 8,
+    LayoutOrder = 9,
     ZIndex = 6,
 }, UI.tabEMOTE)
 UI.emotePrev = new("TextButton", {
@@ -1551,7 +1597,7 @@ UI.emoteList = new("ScrollingFrame", {
     ScrollingDirection = Enum.ScrollingDirection.Y,
     ScrollBarThickness = 3,
     ScrollBarImageColor3 = CFG.Neon2,
-    LayoutOrder = 9,
+    LayoutOrder = 10,
     ZIndex = 6,
 }, UI.tabEMOTE)
 corner(UI.emoteList, 10)
@@ -1563,12 +1609,11 @@ local function refreshEmoteList(resetPage)
     if resetPage then EMOTE_PAGE = 1 end
     local query = string.lower(tostring(UI.emoteSearch.Text or ""))
     local names = {}
-    for name in pairs(EMOTE_CATALOG) do
+    for _, name in ipairs(EMOTE_URUTAN) do
         if query == "" or string.find(string.lower(name), query, 1, true) then
             table.insert(names, name)
         end
     end
-    table.sort(names, function(a, b) return string.lower(a) < string.lower(b) end)
     local totalPages = math.max(1, math.ceil(#names / EMOTE_PAGE_SIZE))
     EMOTE_PAGE = math.clamp(EMOTE_PAGE, 1, totalPages)
     local first = (EMOTE_PAGE - 1) * EMOTE_PAGE_SIZE + 1
@@ -1643,6 +1688,59 @@ local function updateEmoteSyncTargetButton()
         UI.emoteSyncPickBtn.Text = "TARGET SYNC: PILIH"
     end
 end
+updateEmoteSyncButton = function()
+    if UI.emoteSyncBtn then
+        UI.emoteSyncBtn.Text = EMOTE_SYNC_ENABLED and "SYNC: ON" or "SYNC EMOTE"
+        UI.emoteSyncBtn.BackgroundColor3 = EMOTE_SYNC_ENABLED and CFG.Neon2 or CFG.Neon1
+    end
+end
+refreshEmoteSyncPlayerList = function()
+    if not UI.emotePlayerList or not UI.emotePlayerList.Parent then return end
+    for _, child in ipairs(UI.emotePlayerList:GetChildren()) do
+        if child:IsA("TextButton") or child:IsA("TextLabel") then child:Destroy() end
+    end
+    local players = getEmoteSyncPlayers()
+    if #players == 0 then
+        new("TextLabel", {
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, -4, 0, 26),
+            Font = Enum.Font.GothamMedium,
+            Text = "Tidak ada pemain lain di server",
+            TextColor3 = CFG.TXT_DIM,
+            TextSize = 9,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            LayoutOrder = 1,
+            ZIndex = 7,
+        }, UI.emotePlayerList)
+        return
+    end
+    for index, player in ipairs(players) do
+        local selected = player == EMOTE_SYNC_TARGET
+        local button = new("TextButton", {
+            Size = UDim2.new(1, -4, 0, 26),
+            BackgroundColor3 = selected and CFG.Neon2 or CFG.BGCard,
+            BackgroundTransparency = selected and 0.05 or 0.2,
+            BorderSizePixel = 0,
+            Font = Enum.Font.GothamMedium,
+            Text = (selected and "✓  " or "") .. tostring(player.DisplayName) .. "  (@" .. player.Name .. ")",
+            TextColor3 = selected and Color3.fromRGB(16, 12, 24) or CFG.TXT,
+            TextSize = 9,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            AutoButtonColor = true,
+            LayoutOrder = index,
+            ZIndex = 7,
+        }, UI.emotePlayerList)
+        corner(button, 6)
+        button.MouseButton1Click:Connect(function()
+            EMOTE_SYNC_TARGET = player
+            EMOTE_SYNC_LAST_NAME = nil
+            updateEmoteSyncTargetButton()
+            refreshEmoteSyncPlayerList()
+            setEmoteStatus("Target sync dipilih: @" .. player.Name .. " · tekan SYNC EMOTE")
+        end)
+    end
+end
 local function cycleEmoteSyncTarget()
     local players = getEmoteSyncPlayers()
     if #players == 0 then
@@ -1653,7 +1751,9 @@ local function cycleEmoteSyncTarget()
     end
     local currentIndex = table.find(players, EMOTE_SYNC_TARGET) or 0
     EMOTE_SYNC_TARGET = players[(currentIndex % #players) + 1]
+    EMOTE_SYNC_LAST_NAME = nil
     updateEmoteSyncTargetButton()
+    if refreshEmoteSyncPlayerList then refreshEmoteSyncPlayerList() end
     setEmoteStatus("Target sync dipilih: @" .. EMOTE_SYNC_TARGET.Name .. " · tekan SYNC")
 end
 local function findPlayingCatalogEmote(player)
@@ -1690,6 +1790,13 @@ local function findPlayingCatalogEmote(player)
     return bestName, bestTrack
 end
 local function syncEmoteFromSelectedPlayer()
+    if EMOTE_SYNC_ENABLED then
+        EMOTE_SYNC_ENABLED = false
+        EMOTE_SYNC_LAST_NAME = nil
+        if updateEmoteSyncButton then updateEmoteSyncButton() end
+        setEmoteStatus("Sync otomatis OFF; emote lokal tetap berjalan sampai STOP atau bergerak")
+        return
+    end
     local target = EMOTE_SYNC_TARGET
     if not target or target.Parent ~= Players then
         setEmoteStatus("Pilih pemain target terlebih dahulu")
@@ -1697,32 +1804,44 @@ local function syncEmoteFromSelectedPlayer()
     end
     local name, targetTrack = findPlayingCatalogEmote(target)
     if not name or not targetTrack then
-        setEmoteStatus("@" .. target.Name .. " tidak sedang memainkan emote dari katalog ini")
+        setEmoteStatus("@" .. target.Name .. " tidak sedang memainkan emote dari daftar ini")
         return
     end
     local syncData = { timePosition = 0, speed = 1, capturedAt = os.clock() }
     pcall(function() syncData.timePosition = targetTrack.TimePosition end)
     pcall(function() syncData.speed = targetTrack.Speed end)
-    if playSingleEmote(name, syncData) then
-        setEmoteStatus("SYNC @" .. target.Name .. " · " .. name .. " · loop lokal sampai STOP; SYNC ulang jika target ganti")
+    EMOTE_SYNC_ENABLED = true
+    EMOTE_SYNC_LAST_NAME = name
+    if playSingleEmote(name, syncData, "sync") then
+        setEmoteStatus("SYNC LIVE @" .. target.Name .. " · mengikuti emote baru; jika target berhenti, emote lokal tetap loop sampai Anda bergerak atau STOP")
+    else
+        EMOTE_SYNC_ENABLED = false
+        EMOTE_SYNC_LAST_NAME = nil
+        if updateEmoteSyncButton then updateEmoteSyncButton() end
     end
 end
 UI.emoteSyncPickBtn.MouseButton1Click:Connect(cycleEmoteSyncTarget)
 UI.emoteSyncBtn.MouseButton1Click:Connect(syncEmoteFromSelectedPlayer)
+if updateEmoteSyncButton then updateEmoteSyncButton() end
+if refreshEmoteSyncPlayerList then refreshEmoteSyncPlayerList() end
 updateEmoteSyncTargetButton()
 UI.emoteSearch:GetPropertyChangedSignal("Text"):Connect(function()
     refreshEmoteList(true)
 end)
 UI.emoteLoopBtn.MouseButton1Click:Connect(function()
     EMOTE_LOOP = not EMOTE_LOOP
-    UI.emoteLoopBtn.Text = EMOTE_LOOP and "AUTO LOOP · ON" or "AUTO LOOP · OFF"
+    UI.emoteLoopBtn.Text = EMOTE_LOOP and "LOOP PILIHAN · ON" or "LOOP PILIHAN · OFF"
     UI.emoteLoopBtn.BackgroundColor3 = EMOTE_LOOP and CFG.Neon1 or CFG.BGCard
     UI.emoteLoopBtn.TextColor3 = EMOTE_LOOP and Color3.fromRGB(12, 12, 20) or CFG.TXT
     if EMOTE_ACTIVE_TRACK then
-        pcall(function() EMOTE_ACTIVE_TRACK.Looped = EMOTE_ACTIVE_SYNC or EMOTE_LOOP end)
+        pcall(function() EMOTE_ACTIVE_TRACK.Looped = EMOTE_ACTIVE_SYNC or (EMOTE_ACTIVE_SOURCE ~= "auto" and EMOTE_LOOP) end)
     end
 end)
 UI.emoteStopBtn.MouseButton1Click:Connect(function()
+    EMOTE_SYNC_ENABLED = false
+    EMOTE_SYNC_LAST_NAME = nil
+    EMOTE_MANUAL_OVERRIDE = true
+    if updateEmoteSyncButton then updateEmoteSyncButton() end
     stopSingleEmote("dihentikan manual")
 end)
 UI.emotePrev.MouseButton1Click:Connect(function()
@@ -1857,7 +1976,15 @@ end
 function applyLetterbox()
 local modeOn = (S.mode ~= "NONE")
 local on = modeOn and CFG.Letterbox
-local target = on and 62 or 0
+local target = on and 42 or 0
+local color = CFG.FrameColor or Color3.fromRGB(65, 155, 235)
+local light = color:Lerp(Color3.new(1, 1, 1), 0.48)
+UI.lbT.BackgroundColor3 = color
+UI.lbB.BackgroundColor3 = color
+if UI.lbTGradient then UI.lbTGradient.Color = ColorSequence.new(color, light) end
+if UI.lbBGradient then UI.lbBGradient.Color = ColorSequence.new(color, light) end
+if UI.lbTEdge then UI.lbTEdge.BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.72) end
+if UI.lbBEdge then UI.lbBEdge.BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.72) end
 local tw = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 TweenService:Create(UI.lbT, tw, { Size = UDim2.new(1, 0, 0, target) }):Play()
 TweenService:Create(UI.lbB, tw, { Size = UDim2.new(1, 0, 0, target) }):Play()
@@ -2220,7 +2347,8 @@ local MALAM_OUTDOOR = Color3.fromRGB(200, 200, 210)
 local MALAM_BRIGHTNESS = 3
 local function waktuSiang()
 local t = Lighting.ClockTime
-return t >= 6 and t <= 17
+-- [06:00, 18:00) dianggap pagi/siang/sore; tidak mengubah pencahayaan.
+return t >= 6 and t < 18
 end
 local function terapkanMalam()
 if not AUTO_LIGHT_SNAP then
@@ -4060,8 +4188,6 @@ local SHOT_CATEGORIES = {
 { id = "WEDDING", label = "💍 WEDDING" },
 { id = "SANTAI", label = "☁ SANTAI" },
 { id = "ESTETIK", label = "✦ ESTETIK" },
-{ id = "DANSA", label = "♫ DANCE" },
-{ id = "BERPUTAR", label = "⟳ BERPUTAR" },
 { id = "SMOOTH", label = "〰 SMOOTH" },
 { id = "CLOSE", label = "🎯 CLOSE (DEKAT)" },
 { id = "BOTH",  label = "🎬 BOTH (FLEKSIBEL)" },
@@ -4082,6 +4208,14 @@ if isDanceShot(name) then return "DANSA" end
 if def.far then return "FAR" end
 if def.cat == "WIDE" then return "WIDE" end
 return def.cat or "BOTH"
+end
+-- Buang 12 shot kategori Dance dan 5 shot kategori Berputar dari
+-- auto-pool, pemilih manual, serta hitungan jumlah shot.
+for name, def in pairs(SHOTS) do
+local category = getShotCategory(name, def)
+if category == "DANSA" or category == "BERPUTAR" then
+SHOTS[name] = nil
+end
 end
 function toggleManualShot(name)
 if not name or not SHOTS[name] then return end
@@ -4490,7 +4624,7 @@ function setMaster(on)
 S.master = on and true or false
 S.uiHidden = false
 if UI.sub then
-UI.sub.Text = S.master and "v1.0.22 · MASTER ON · 1/2/3 = MODE" or "v1.0.22 · CAPSLOCK OFF — keybind kamera terkunci"
+UI.sub.Text = S.master and "v1.0.23 · MASTER ON · 1/2/3 = MODE" or "v1.0.23 · CAPSLOCK OFF — keybind kamera terkunci"
 end
 if S.master then
 S.gerakMode = nil
@@ -4696,29 +4830,94 @@ end
 applyDof(dt)
 end))
 table.insert(CONNS, RunService.Heartbeat:Connect(function()
-local track = EMOTE_ACTIVE_TRACK
-if not track then return end
+local now = os.clock()
 local hum = getHum(myChar())
-if not hum or hum.Health <= 0 then
-stopSingleEmote("karakter hilang")
-return
-end
-if S.mode == "NONE" and not (BEKU and BEKU.on) and emoteIsMovementState(hum) and not EMOTE_ACTIVE_SYNC then
-stopSingleEmote("karakter bergerak")
+local root = getRoot(myChar())
+local moved = false
+if root then
+    local position = root.Position
+    if not EMOTE_LAST_ROOT_POS then
+        EMOTE_LAST_ROOT_POS = position
+        EMOTE_LAST_ROOT_CHECK = now
+    elseif now - EMOTE_LAST_ROOT_CHECK >= 0.15 then
+        local delta = position - EMOTE_LAST_ROOT_POS
+        moved = Vector3.new(delta.X, 0, delta.Z).Magnitude >= 0.14 or math.abs(delta.Y) >= 0.28
+        EMOTE_LAST_ROOT_POS = position
+        EMOTE_LAST_ROOT_CHECK = now
+    end
 else
-local ok, playing = pcall(function() return track.IsPlaying end)
-if (not ok or not playing) and os.clock() >= EMOTE_STARTING_UNTIL then
-stopSingleEmote("selesai")
+    EMOTE_LAST_ROOT_POS = nil
+    EMOTE_LAST_ROOT_CHECK = now
 end
+if moved then
+    EMOTE_LAST_MOVE_AT = now
+    EMOTE_AUTO_INDEX = 0
+    EMOTE_AUTO_RETRY_AT = 0
+    EMOTE_MANUAL_OVERRIDE = false
+    EMOTE_SYNC_ENABLED = false
+    EMOTE_SYNC_LAST_NAME = nil
+    if updateEmoteSyncButton then updateEmoteSyncButton() end
+    if EMOTE_ACTIVE_TRACK then stopSingleEmote("karakter bergerak") end
+end
+
+-- Sync berkelanjutan: target boleh berganti emote; jika target berhenti,
+-- track lokal yang sedang berjalan tidak dihentikan.
+if EMOTE_SYNC_ENABLED and now >= EMOTE_SYNC_NEXT_CHECK then
+    EMOTE_SYNC_NEXT_CHECK = now + EMOTE_SYNC_CHECK_INTERVAL
+    local target = EMOTE_SYNC_TARGET
+    if not target or target.Parent ~= Players then
+        EMOTE_SYNC_ENABLED = false
+        EMOTE_SYNC_LAST_NAME = nil
+        if updateEmoteSyncButton then updateEmoteSyncButton() end
+    else
+        local targetName, targetTrack = findPlayingCatalogEmote(target)
+        if targetName and targetTrack and targetName ~= EMOTE_SYNC_LAST_NAME then
+            local syncData = { timePosition = 0, speed = 1, capturedAt = os.clock() }
+            pcall(function() syncData.timePosition = targetTrack.TimePosition end)
+            pcall(function() syncData.speed = targetTrack.Speed end)
+            if playSingleEmote(targetName, syncData, "sync") then
+                EMOTE_SYNC_LAST_NAME = targetName
+                setEmoteStatus("SYNC LIVE @" .. target.Name .. " · " .. targetName)
+            end
+        end
+    end
+end
+
+local track = EMOTE_ACTIVE_TRACK
+if track then
+    if not hum or hum.Health <= 0 then
+        stopSingleEmote("karakter hilang")
+    elseif not moved then
+        local ok, playing = pcall(function() return track.IsPlaying end)
+        if (not ok or not playing) and now >= EMOTE_STARTING_UNTIL then
+            local source = EMOTE_ACTIVE_SOURCE
+            stopSingleEmote("selesai")
+            if source == "auto" and not EMOTE_MANUAL_OVERRIDE and not EMOTE_SYNC_ENABLED then
+                task.defer(function()
+                    if not EMOTE_ACTIVE_TRACK and not EMOTE_MANUAL_OVERRIDE and not EMOTE_SYNC_ENABLED then
+                        playNextIdleEmote()
+                    end
+                end)
+            end
+        end
+    end
+end
+
+-- Mulai urutan otomatis sesudah karakter benar-benar diam 10 detik.
+if hum and hum.Health > 0 and not moved and not EMOTE_ACTIVE_TRACK
+    and not EMOTE_MANUAL_OVERRIDE and not EMOTE_SYNC_ENABLED
+    and now - EMOTE_LAST_MOVE_AT >= EMOTE_AUTO_IDLE_SECONDS
+    and now >= EMOTE_AUTO_RETRY_AT then
+    playNextIdleEmote()
 end
 end))
--- ═══════════════ EMOTE VIA CHAT v1.0.22 (/e X.Y) ═══════════════
--- Format: /e 1.1 s/d /e 1.190 = emote urutan ke Y dari tab EMOTE (urut
--- abjad; nomornya tampil di daftar emote UI). Angka depan X bebas — hanya
+-- ═══════════════ EMOTE VIA CHAT v1.0.23 (/e X.Y) ═══════════════
+-- Format: /e 1.1 s/d /e 1.23 = emote urutan ke Y dari daftar kiriman.
+-- Nomor mengikuti urutan daftar yang tampil. Angka depan X bebas — hanya
 -- penanda supaya TIDAK bentrok dengan emote bawaan Roblox (/e 1 s/d /e 8
 -- tanpa titik tetap jalan normal). /e 0.0 = hentikan emote script.
--- Ketik kode yang sama lagi = toggle stop. Emote mengikuti status AUTO
--- LOOP tab EMOTE dan TIDAK diganggu mode kamera (BEKU guard v1.0.18).
+-- Ketik kode yang sama lagi = toggle stop. Emote manual tidak diganti auto
+-- sequence sampai karakter bergerak; input kamera tidak dianggap gerak badan.
 -- ═══════════════ EMOTE SYNC TARGET INDEPENDEN ═══════════════
 local function handleEmoteChat(msg)
     local teks = tostring(msg or "")
@@ -4726,6 +4925,10 @@ local function handleEmoteChat(msg)
     if not x then return end
     x, y = tonumber(x), tonumber(y)
     if y == 0 then
+        EMOTE_SYNC_ENABLED = false
+        EMOTE_SYNC_LAST_NAME = nil
+        EMOTE_MANUAL_OVERRIDE = true
+        if updateEmoteSyncButton then updateEmoteSyncButton() end
         stopSingleEmote("via chat /e 0.0")
         notify("Emote script dihentikan (/e 0.0)")
         return
@@ -4736,6 +4939,10 @@ local function handleEmoteChat(msg)
         return
     end
     if EMOTE_ACTIVE_TRACK and EMOTE_CHAT_KODE == y then
+        EMOTE_SYNC_ENABLED = false
+        EMOTE_SYNC_LAST_NAME = nil
+        EMOTE_MANUAL_OVERRIDE = true
+        if updateEmoteSyncButton then updateEmoteSyncButton() end
         stopSingleEmote("via chat (toggle)")
         notify("Emote dihentikan: " .. namaEmoteChat)
         return
@@ -4760,6 +4967,11 @@ pcall(function()
 end)
 
 -- ═══════════════ RESPAWN & PEMAIN KELUAR ═══════════════
+table.insert(CONNS, Players.PlayerAdded:Connect(function()
+    task.defer(function()
+        if refreshEmoteSyncPlayerList then refreshEmoteSyncPlayerList() end
+    end)
+end))
 table.insert(CONNS, LP.CharacterAdded:Connect(function(c)
 stopSingleEmote("respawn")
 task.wait(0.5)
@@ -4775,9 +4987,13 @@ end))
 table.insert(CONNS, Players.PlayerRemoving:Connect(function(pl)
 if EMOTE_SYNC_TARGET == pl then
 EMOTE_SYNC_TARGET = nil
+EMOTE_SYNC_ENABLED = false
+EMOTE_SYNC_LAST_NAME = nil
 updateEmoteSyncTargetButton()
-if EMOTE_ACTIVE_SYNC then setEmoteStatus("Target keluar; emote lokal tetap berjalan sampai STOP") end
+if updateEmoteSyncButton then updateEmoteSyncButton() end
+if EMOTE_ACTIVE_SYNC then setEmoteStatus("Target keluar; emote lokal tetap berjalan sampai STOP atau bergerak") end
 end
+if refreshEmoteSyncPlayerList then refreshEmoteSyncPlayerList() end
 if S.lockPlayer == pl then
 if S.lockMode == "AUTO" then
 local best = findNearestPlayer()
@@ -4846,7 +5062,7 @@ gui:Destroy()
 end)
 _G.CAMERA_V101_UNLOAD = nil
 _G.SIIILAU_CAM_UNLOAD = nil
-print("[CAMERA v1.0.22] script dihapus — sampai jumpa!")
+print("[CAMERA v1.0.23] script dihapus — sampai jumpa!")
 end
 _G.CAMERA_V101_UNLOAD = unloadAll
 -- ═══════════════ INISIALISASI ═══════════════
