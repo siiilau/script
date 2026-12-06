@@ -1,11 +1,8 @@
 --[[
 ═══════════════════════════════════════════════
-CAMERA · v1.0.28  —  ALL-IN-ONE CINEMATIC CAMERA
-v1.0.28 — LIBRARY SHOT CINEMATIC DIGANTI TOTAL: 15 shot inti + 12 shot
-style (auto-generate). Pemilihan AUTO kini pakai pickAutoShot (bobot per
-konteks idle/walk/run/vehicle). PING-PONG: bila TEPAT 1 shot terpilih, waktu
-jalan maju->mundur->maju sesuai durasi (seperti video diputar bolak-balik),
-tidak restart dari 0.
+CAMERA · v1.0.29  —  ALL-IN-ONE CINEMATIC CAMERA
+v1.0.29 — ATURAN CINE BARU: minimal 2 shot pilihan, pergantian langsung
+CUT, semua timeline shot berjalan maju satu arah, tanpa AUTO dan ping-pong.
 v1.0.27 — SYNC KE AKU (multi-select) + tab dipecah (TAMPILAN/SISTEM).
 CINEMATIC DANCE · FREE/PRO + TARGET LOCK
 ═══════════════════════════════════════════════
@@ -41,6 +38,8 @@ v1.0.20 — kursor titik putih saat kamera aktif · tambah 25 emote dinamis
 (dihapus lagi di v1.0.21 karena tidak terjamin).
 v1.0.15.2 — BEKU BARU: karakter tetap animasi & bisa naik kendaraan
 v1.0.15.1 — MULTI-SELECT SHOT · KLIK SHOT = LANGSUNG MAIN
+v1.0.29 — CINE WAJIB MINIMAL 2 SHOT · GANTI SHOT LANGSUNG CUT ·
+SEMUA SHOT BERJALAN MAJU SATU ARAH · AUTO SEMUA SHOT DIHAPUS
 v1.0.15 — 21 shot cinematic baru · browser emote · total shot dihitung otomatis
 ═══════════════════════════════════════════════
 ]]
@@ -55,7 +54,7 @@ task.wait(0.05)
 local DBGWARN = true
 local function dbg(tag)
 if DBGWARN then
-warn("[CAM v1.0.28] " .. tag)
+warn("[CAM v1.0.29] " .. tag)
 end
 end
 dbg("1: script mulai dijalankan")
@@ -201,7 +200,6 @@ focusDist = 10,
 smCf = nil,
 distK = nil,
 manualShots = {},
-loopTransition = nil,
 },
 foto = {
 dof = false,
@@ -616,7 +614,7 @@ BackgroundTransparency = 1,
 Position = UDim2.new(0, 16, 0, 8),
 Size = UDim2.new(1, -60, 0, 22),
 Font = Enum.Font.GothamBlack,
-Text = "CAMERA<font color=\"#FF2DAA\"> v1.0.28</font>",
+Text = "CAMERA<font color=\"#FF2DAA\"> v1.0.29</font>",
 RichText = true,
 TextColor3 = CFG.TXT,
 TextSize = 16,
@@ -628,7 +626,7 @@ BackgroundTransparency = 1,
 Position = UDim2.new(0, 16, 0, 31),
 Size = UDim2.new(1, -60, 0, 14),
 Font = Enum.Font.GothamMedium,
-Text = "v1.0.28 · CAPSLOCK OFF — keybind kamera terkunci",
+Text = "v1.0.29 · CAPSLOCK OFF — keybind kamera terkunci",
 TextColor3 = CFG.TXT_DIM,
 TextSize = 10,
 TextXAlignment = Enum.TextXAlignment.Left,
@@ -970,6 +968,18 @@ S.proOrbit = state and true or false
 end, 12)
 -- ═══════════════ PILIH SHOT CINE (Multi-Select v1.0.15.1) ═══════════════
 secLabel(UI.tabCAM, "Pilih Shot CINE (Multi-Select)", 13)
+new("TextLabel", {
+BackgroundTransparency = 1,
+Size = UDim2.new(1, 0, 0, 28),
+Font = Enum.Font.GothamMedium,
+Text = "Pilih minimal 2 shot · pergantian langsung CUT · semua shot berjalan maju",
+TextColor3 = CFG.TXT_DIM,
+TextSize = 9,
+TextWrapped = true,
+TextXAlignment = Enum.TextXAlignment.Left,
+LayoutOrder = 14,
+ZIndex = 6,
+}, UI.tabCAM)
 UI.shotList = new("ScrollingFrame", {
 Size = UDim2.new(1, 0, 0, 240),
 BackgroundColor3 = CFG.BGCard,
@@ -3325,12 +3335,9 @@ distK = S.cine.distK or wantK,
 head = pos + Vector3.new(0, 1.6, 0),
 }
 end
--- ═══════════════ LIBRARY SHOT CINEMATIC (v1.0.28 — 15 INTI + 12 STYLE) ═══════════════
--- v1.0.28: library diganti total. 15 shot inti (manual) + 12 shot style
--- (di-generate via makeStyleShot). Pemilihan AUTO memakai pickAutoShot
--- (bobot per konteks idle/walk/run/vehicle). Saat TEPAT 1 shot terpilih
--- (manualShots berisi 1), waktu diputar ping-pong: maju->mundur->maju
--- sesuai durasi, tanpa restart dari 0 (lihat cineUpdate).
+-- ═══════════════ LIBRARY SHOT CINEMATIC (v1.0.29 — PILIHAN MANUAL) ═══════════════
+-- Library terbaru dipakai hanya melalui daftar shot yang dipilih pengguna.
+-- AUTO shot, ping-pong, dan transisi blend antar-shot tidak digunakan.
 local SHOTS = {}
 SHOTS["DOLLY PULL-OUT"] = {
 	cat = "BOTH", weights = { idle = 3, walk = 2.5, run = 2, vehicle = 2.5 },
@@ -3468,22 +3475,6 @@ local function countTotalShots()
 	for _ in pairs(SHOTS) do n = n + 1 end
 	return n
 end
-local function pickAutoShot()
-	local ctx = cineCtx()
-	local pool, total = {}, 0
-	for name, def in pairs(SHOTS) do
-		local w = (def.weights and def.weights[ctx.context]) or 2
-		if name == S.cine.lastName then w = w * 0.1 end
-		if w > 0 then table.insert(pool, { name = name, w = w }); total = total + w end
-	end
-	if #pool == 0 then return "DOLLY PULL-OUT" end
-	local roll = math.random() * total
-	for _, it in ipairs(pool) do
-		roll = roll - it.w
-		if roll <= 0 then return it.name end
-	end
-	return pool[1].name
-end
 function toggleManualShot(name)
 if not name or not SHOTS[name] then return end
 local list = S.cine.manualShots
@@ -3493,6 +3484,11 @@ if n == name then idx = i break end
 end
 local added = false
 if idx then
+-- CINE tidak boleh turun di bawah dua pilihan.
+if #list <= 2 then
+warn("[CAM v1.0.29] CINE membutuhkan minimal 2 shot; pilihan tidak dihapus")
+return
+end
 table.remove(list, idx)
 else
 table.insert(list, name)
@@ -3500,16 +3496,20 @@ added = true
 end
 if refreshShotList then refreshShotList() end
 if added and S.mode == "CINE" then
+-- Shot baru dapat langsung dipakai pada cut berikutnya.
 startShot()
 end
 end
 function clearManualShots()
 S.cine.manualShots = {}
-S.cine.loopTransition = nil
+if S.mode == "CINE" then
+setMode("NONE")
+end
 if refreshShotList then refreshShotList() end
 end
 function isAutoMode()
-return #S.cine.manualShots == 0
+-- Dipertahankan sebagai helper kompatibilitas, tetapi AUTO shot sudah dihapus.
+return false
 end
 function refreshShotList()
 if not UI.shotList then return end
@@ -3518,34 +3518,30 @@ if ch:IsA("TextButton") or ch:IsA("TextLabel") then
 ch:Destroy()
 end
 end
-local auto = isAutoMode()
 local count = #S.cine.manualShots
-local autoBtn = new("TextButton", {
+local info = new("TextLabel", {
 Size = UDim2.new(1, 0, 0, 32),
-BackgroundColor3 = auto and CFG.Neon1 or CFG.BGCard,
-BackgroundTransparency = auto and 0.15 or 0.2,
+BackgroundColor3 = count >= 2 and CFG.Neon1 or CFG.DANGER,
+BackgroundTransparency = 0.15,
 BorderSizePixel = 0,
 Font = Enum.Font.GothamBold,
-Text = "🎲  AUTO (SEMUA " .. tostring((function() local n = 0 for _ in pairs(SHOTS) do n = n + 1 end return n end)()) .. " SHOT) — " .. (auto and "AKTIF ✓" or ("pilihan: " .. count)),
-TextColor3 = auto and Color3.fromRGB(12, 12, 20) or CFG.TXT,
-TextSize = 11,
-AutoButtonColor = true,
+Text = count >= 2 and ("SHOT TERPILIH: " .. count .. " · CINE SIAP") or ("PILIH MINIMAL 2 SHOT · SAAT INI: " .. count),
+TextColor3 = count >= 2 and Color3.fromRGB(12, 12, 20) or Color3.fromRGB(255, 220, 220),
+TextSize = 10,
+TextWrapped = true,
 LayoutOrder = 0,
 ZIndex = 7,
 }, UI.shotList)
-corner(autoBtn, 10)
-stroke(autoBtn, auto and CFG.Neon1 or CFG.Neon2, 1, 0.4)
-autoBtn.MouseButton1Click:Connect(function()
-clearManualShots()
-end)
-if not auto then
+corner(info, 10)
+stroke(info, count >= 2 and CFG.Neon1 or CFG.DANGER, 1, 0.35)
+if count > 0 then
 local clearBtn = new("TextButton", {
 Size = UDim2.new(1, 0, 0, 26),
 BackgroundColor3 = CFG.DANGER,
 BackgroundTransparency = 0.25,
 BorderSizePixel = 0,
 Font = Enum.Font.GothamBold,
-Text = "✕  CLEAR SEMUA PILIHAN (" .. count .. " shot)",
+Text = "✕  HAPUS SEMUA PILIHAN (" .. count .. " shot)",
 TextColor3 = Color3.fromRGB(255, 220, 220),
 TextSize = 10,
 AutoButtonColor = true,
@@ -3558,6 +3554,7 @@ clearBtn.MouseButton1Click:Connect(function()
 clearManualShots()
 end)
 end
+
 local grouped = {}
 for _, cat in ipairs(SHOT_CATEGORIES) do
 grouped[cat.id] = {}
@@ -3617,105 +3614,66 @@ end
 end
 -- ═══════════════ START SHOT (v1.0.15.1 — multi-select + langsung main) ═══════════════
 function startShot()
-S.cine.loopTransition = nil
+-- Tidak ada AUTO. CINE hanya boleh memakai minimal dua shot pilihan.
+if #S.cine.manualShots < 2 then
+S.cine.def = nil
+return
+end
 local ctx = cineCtx()
-local name
-if #S.cine.manualShots > 0 then
--- MULTI-SELECT: pilih acak dari yang dipilih (hindari beruntun sama)
 local list = S.cine.manualShots
 local pool = {}
 for _, n in ipairs(list) do
 if SHOTS[n] and n ~= S.cine.lastName then
-table.insert(pool, n)
+ table.insert(pool, n)
 end
 end
 if #pool == 0 then pool = list end
-name = pool[math.random(1, #pool)]
-else
--- AUTO: pickAutoShot memakai bobot per konteks (idle/walk/run/vehicle)
-name = pickAutoShot()
-end
+local name = pool[math.random(1, #pool)]
 local def = SHOTS[name]
+if not def then
+S.cine.def = nil
+return
+end
 S.cine.name = name
 S.cine.lastName = name
 S.cine.def = def
 S.cine.t = 0
--- v1.0.28 ping-pong: arah waktu. +1 = maju, -1 = mundur. Mulai maju.
-S.cine.tdir = 1
 S.cine.dur = math.clamp(CFG.CineTempo + rr(-1.2, 1.2), 2.5, 10)
 S.cine.char = ctx.char
 local raw = math.min((ctx.distK or 1), 1.8)
 S.cine.P = { dm = 1 + (raw - 1) * (def.dmK or 1) }
 S.cine.lens = nil
-if CFG.LensPool and #S.cine.manualShots == 0 then
-local roll = math.random() * 100
-local lens
-if roll < 20 then
-lens = { fov = rr(28, 40), dm = 0.85 }
-elseif roll < 60 then
-lens = { fov = rr(45, 60), dm = 1 }
-elseif roll < 90 then
-lens = { fov = rr(75, 95), dm = 1.5 }
-else
-lens = { fov = rr(105, 120), dm = 2.1 }
-end
-S.cine.lens = lens
-S.cine.P.dm = math.clamp(S.cine.P.dm * lens.dm, 0.5, 3.2)
-end
+-- Manual shot tidak menggunakan AUTO lens pool agar hasil pilihan tetap konsisten.
 S.cine.smCf = nil
 S.cine.bankYaw = nil
+S.cine.bank = 0
 if def and def.enter then
-def.enter(ctx, S.cine.P)
-end
-local L = S.cine.lens
-if L and S.cine.P and not (S.cine.P.fov0 and S.cine.P.fov1) and not S.cine.P.noLens then
-local f = S.cine.P.fov
-if f then
-S.cine.P.fov = math.clamp(f + (L.fov - f) * 0.8, 26, 120)
+ def.enter(ctx, S.cine.P)
 end
 end
-end
+
 local function cineUpdate(dt)
-if not S.cine.def then
-startShot()
-if not S.cine.def then
+if #S.cine.manualShots < 2 then
+S.cine.def = nil
 return
 end
+if not S.cine.def then
+startShot()
+if not S.cine.def then return end
 end
 local ctx = cineCtx(dt)
-if not ctx.root then
-return
-end
--- v1.0.28 PING-PONG: bila TEPAT 1 shot terpilih (#manualShots==1) dan
--- karakter tidak berganti, waktu dimajukan/dimundurkan bolak-balik sesuai
--- durasi — tidak ada restart dari 0. Untuk AUTO atau multi-select, kelakuan
--- lama dipertahankan: t capai dur -> ganti shot baru (restart t=0).
-local singleLocked = #S.cine.manualShots == 1
-S.cine.tdir = S.cine.tdir or 1
-S.cine.t = (S.cine.t or 0) + dt * S.cine.tdir
-if singleLocked and ctx.char == S.cine.char then
--- pantul waktu di batas 0..dur
-if S.cine.t >= S.cine.dur then
-S.cine.t = S.cine.dur - (S.cine.t - S.cine.dur)
-S.cine.tdir = -1
-elseif S.cine.t <= 0 then
-S.cine.t = -S.cine.t
-S.cine.tdir = 1
-end
-S.cine.t = math.clamp(S.cine.t, 0, S.cine.dur)
-elseif ctx.char ~= S.cine.char or S.cine.t >= S.cine.dur then
-local blendSingleLoop = ctx.char == S.cine.char and S.cine.t >= S.cine.dur and not singleLocked
-local previousCFrame = Camera.CFrame
-local previousFov = Camera.FieldOfView
+if not ctx.root then return end
+S.cine.t = (S.cine.t or 0) + dt
+-- Waktu selalu maju. Tidak ada ping-pong, mundur, atau bolak-balik.
+if ctx.char ~= S.cine.char or S.cine.t >= S.cine.dur then
 startShot()
-if blendSingleLoop and S.cine.def then
-S.cine.loopTransition = {
-from = previousCFrame,
-fromFov = previousFov,
-t = 0,
-dur = math.clamp(S.cine.dur * 0.38, 1.35, 2.5),
-}
-end
+if not S.cine.def then return end
+-- Cut langsung: buang smoothing/roll state dari shot sebelumnya.
+S.cine.smCf = nil
+S.cine.bankYaw = nil
+S.cine.bank = 0
+ctx = cineCtx(dt)
+if not ctx.root then return end
 end
 local cf, fov, dofK = S.cine.def.update(S.cine.P, S.cine.t, dt, ctx)
 fov = fov + math.sin(os.clock() * 1.2) * 1.2
@@ -3726,15 +3684,6 @@ cf = CFrame.new(p) * cf.Rotation
 end
 if S.cine.smCf then
 cf = S.cine.smCf:Lerp(cf, 1 - math.exp(-CFG.CineSoft * dt))
-end
-local loopTransition = S.cine.loopTransition
-if loopTransition then
-loopTransition.t = loopTransition.t + dt
-local a = math.clamp(loopTransition.t / loopTransition.dur, 0, 1)
-local eased = a * a * (3 - 2 * a)
-cf = loopTransition.from:Lerp(cf, eased)
-fov = loopTransition.fromFov + (fov - loopTransition.fromFov) * eased
-if a >= 1 then S.cine.loopTransition = nil end
 end
 S.cine.smCf = cf
 Camera.CFrame = cf
@@ -3754,6 +3703,7 @@ Camera.FieldOfView = math.clamp(fov, CFG.CineFovMin, CFG.CineFovMax)
 S.cine.dofK = dofK or 0
 S.cine.focusDist = (Camera.CFrame.Position - ctx.head).Magnitude
 end
+
 -- ═══════════════ SPACE (TAHAN) = TURBO ═══════════════
 local function bindSpace()
 if boundSpace then return end
@@ -3795,6 +3745,11 @@ end
 end
 function setMode(m)
 if m ~= "NONE" and not S.master then return end
+if m == "CINE" and S.mode ~= "CINE" and #S.cine.manualShots < 2 then
+warn("[CAM v1.0.29] CINE tidak aktif: pilih minimal 2 shot terlebih dahulu")
+if UI.sub then UI.sub.Text = "v1.0.29 · CINE LOCKED — pilih minimal 2 shot" end
+return
+end
 if m ~= "NONE" and S.mode == m then m = "NONE" end
 if m ~= "NONE" then S.lastMode = m end
 if S.mode == "NONE" and m ~= "NONE" then
@@ -3807,7 +3762,6 @@ S.cursorPinned = false
 pcall(function()
 UserInputService.MouseIconEnabled = (m ~= "NONE")
 end)
-S.cine.loopTransition = nil
 lastFreePos = nil
 S.exitGlide = nil
 refreshCamFilter()
@@ -3908,7 +3862,7 @@ function setMaster(on)
 S.master = on and true or false
 S.uiHidden = false
 if UI.sub then
-UI.sub.Text = S.master and "v1.0.28 · MASTER ON · 1/2/3 = MODE" or "v1.0.28 · CAPSLOCK OFF — keybind kamera terkunci"
+UI.sub.Text = S.master and "v1.0.29 · MASTER ON · 1/2/3 = MODE" or "v1.0.29 · CAPSLOCK OFF — keybind kamera terkunci"
 end
 if S.master then
 S.gerakMode = nil
@@ -4379,7 +4333,7 @@ gui:Destroy()
 end)
 _G.CAMERA_V101_UNLOAD = nil
 _G.SIIILAU_CAM_UNLOAD = nil
-print("[CAMERA v1.0.28] script dihapus — sampai jumpa!")
+print("[CAMERA v1.0.29] script dihapus — sampai jumpa!")
 end
 _G.CAMERA_V101_UNLOAD = unloadAll
 -- ═══════════════ INISIALISASI ═══════════════
