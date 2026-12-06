@@ -1256,6 +1256,8 @@ local EMOTE_ACTIVE_TRACK = nil
 local EMOTE_ACTIVE_ANIMATION = nil
 local EMOTE_ACTIVE_SYNC = false
 local EMOTE_ACTIVE_SOURCE = nil
+-- State sumber asli yang harus dibawa saat emote diteruskan ke follower.
+local EMOTE_SOURCE_STATE = nil
 local EMOTE_SYNC_TARGET = nil
 local EMOTE_SYNC_ENABLED = false
 local EMOTE_SYNC_LAST_NAME = nil
@@ -1332,6 +1334,7 @@ local function stopSingleEmote(reason)
     EMOTE_ACTIVE_ANIMATION = nil
     EMOTE_ACTIVE_SYNC = false
     EMOTE_ACTIVE_SOURCE = nil
+    EMOTE_SOURCE_STATE = nil
     EMOTE_STARTING_UNTIL = 0
     EMOTE_CHAT_KODE = nil
     if track then
@@ -1418,6 +1421,18 @@ local function playSingleEmote(name, syncData, source)
             playbackSpeed = math.clamp(requestedSpeed, 0.1, 3)
         end
     end
+    -- Jangan mengganti sumber dengan nama/ID katalog lokal follower.
+    -- Untuk emote hasil sync, animationId ini adalah ID sumber yang diterima.
+    EMOTE_SOURCE_STATE = {
+        animationId = tostring(assetId),
+        sourceAnimationId = tostring(syncData and (syncData.sourceAnimationId or syncData.animationId) or assetId),
+        sourceUserId = tonumber(syncData and syncData.sourceUserId) or (source == "manual" and LP.UserId or nil),
+        sourceName = tostring(syncData and syncData.sourceName or name),
+        timePosition = tonumber(syncData and syncData.timePosition) or 0,
+        speed = playbackSpeed,
+        capturedAt = tonumber(syncData and syncData.capturedAt) or os.clock(),
+        looped = isSync or (source ~= "auto" and EMOTE_LOOP),
+    }
     local okPlay = pcall(function()
         -- Action4 mengalahkan track idle/walk bawaan tanpa mematikan rig R6/R15.
         track.Priority = Enum.AnimationPriority.Action4
@@ -1945,16 +1960,21 @@ local function findPlayingCatalogEmote(player)
             if okAnimation and animation then
                 local id = normalizeAnimationAssetId(animation.AnimationId)
                 local catalogName = id and EMOTE_ID_TO_NAME[tostring(tonumber(id) or id)]
+                local animationName = ""
+                pcall(function() animationName = tostring(animation.Name or "") end)
                 local priority, weight = 0, 0
                 pcall(function() priority = candidate.Priority.Value end)
                 pcall(function() weight = candidate.WeightCurrent end)
-                -- Emote/action tracks usually use Action or higher. Known catalog IDs
-                -- remain eligible at any priority to preserve compatibility.
+                -- Marker hanya menjadi petunjuk tambahan; ID animasi tetap sumber utama.
+                local marked = animationName:sub(1, 13) == "CAMERA_EMOTE_"
+                    or animationName:sub(1, 22) == "CAMERA_SYNCAKU_REPLAY"
                 if id and (catalogName or priority >= Enum.AnimationPriority.Action.Value) then
-                    local score = priority * 10 + weight
-                    if catalogName then score = score + 10000 end
+                    local score = priority * 100 + weight
+                    if marked then score = score + 100000 end
+                    -- Jangan lagi memberi bonus besar pada katalog lokal.
+                    if catalogName then score = score + 1 end
                     if score > bestScore then
-                        bestName = catalogName or ("Animasi target #" .. tostring(id))
+                        bestName = catalogName or (marked and ("Animasi sumber #" .. tostring(id)) or ("Animasi target #" .. tostring(id)))
                         bestTrack = candidate
                         bestAnimationId = id
                         bestScore = score
@@ -1965,6 +1985,7 @@ local function findPlayingCatalogEmote(player)
     end
     return bestName, bestTrack, bestAnimationId
 end
+
 -- ═══════════════ SYNC KE AKU (MULTI-SELECT) — IMPLEMENTASI v1.0.27 ═══════════════
 -- Fitur ini menggantikan mekanisme relay sentinel v1.0.26 yang ternyata tidak
 -- replicate dari client-side executor. Sekarang: pengguna memilih beberapa
@@ -1995,15 +2016,32 @@ local function syncakuGetMyActiveEmote()
                 local id = normalizeAnimationAssetId(anim.AnimationId)
                 if id then
                     local catalogName = EMOTE_ID_TO_NAME[tostring(tonumber(id) or id)]
-                    local priority = 0
+                    local priority, weight = 0, 0
                     pcall(function() priority = tr.Priority.Value end)
-                    -- Hanya emote katalog dikenal atau animasi Action+ (bukan idle/walk)
-                    if catalogName or priority >= Enum.AnimationPriority.Action.Value then
-                        local score = priority * 10
-                        if catalogName then score = score + 10000 end
+                    pcall(function() weight = tr.WeightCurrent end)
+                    local isActive = (tr == EMOTE_ACTIVE_TRACK)
+                    if catalogName or priority >= Enum.AnimationPriority.Action.Value or isActive then
+                        local score = priority * 100 + weight
+                        if isActive then score = score + 100000 end
+                        if catalogName then score = score + 1 end
                         if score > bestScore then
+                            local source = (isActive and EMOTE_SOURCE_STATE) or nil
+                            local position, speed, looped = 0, 1, false
+                            pcall(function() position = tr.TimePosition end)
+                            pcall(function() speed = tr.Speed end)
+                            pcall(function() looped = tr.Looped end)
                             bestScore = score
-                            best = { name = catalogName or ("Animasi #" .. tostring(id)), id = id, track = tr }
+                            best = {
+                                name = (source and source.sourceName) or catalogName or ("Animasi #" .. tostring(id)),
+                                id = id,
+                                sourceAnimationId = (source and source.sourceAnimationId) or id,
+                                sourceUserId = source and source.sourceUserId or LP.UserId,
+                                timePosition = (source and source.timePosition) or position,
+                                speed = (source and source.speed) or speed,
+                                capturedAt = (source and source.capturedAt) or os.clock(),
+                                loop = (source and source.looped) or looped,
+                                track = tr,
+                            }
                         end
                     end
                 end
@@ -2012,6 +2050,7 @@ local function syncakuGetMyActiveEmote()
     end
     return best
 end
+
 
 -- Hapus replay pada satu pemain (stop track lokal yang kita load ke mereka).
 local function syncakuClearOne(player)
@@ -2073,23 +2112,39 @@ syncakuApplyToSelected = function()
         SYNCAKU_LAST_SOURCE = nil
         return
     end
-    local looped = false
-    pcall(function() looped = my.track.Looped end)
-    local source = { name = my.name, id = my.id, loop = looped }
+    local looped = my.loop == true
+    local source = {
+        name = my.name,
+        id = my.sourceAnimationId or my.id,
+        sourceAnimationId = my.sourceAnimationId or my.id,
+        sourceUserId = my.sourceUserId,
+        loop = looped,
+        speed = tonumber(my.speed) or 1,
+        timePosition = tonumber(my.timePosition) or 0,
+        capturedAt = tonumber(my.capturedAt) or os.clock(),
+    }
     local changed = (not SYNCAKU_LAST_SOURCE)
         or (SYNCAKU_LAST_SOURCE.id ~= source.id)
         or (SYNCAKU_LAST_SOURCE.loop ~= source.loop)
+        or (math.abs((SYNCAKU_LAST_SOURCE.speed or 1) - source.speed) > 0.03)
     if not changed then
         -- Mungkin pemain terpilih bertambah/berkurang -> apply hanya yang baru
         for player in pairs(SYNCAKU_SELECTED) do
             if not SYNCAKU_APPLIED[player] and player.Parent == Players and player ~= LP then
-                local track, anim = syncakuLoadToTarget(player, my.id, looped)
+                local track, anim = syncakuLoadToTarget(player, source.id, looped)
                 if track then
                     pcall(function() track.Priority = Enum.AnimationPriority.Action4 end)
                     pcall(function() track.Looped = looped end)
-                    local ok = pcall(function() track:Play(0.12, 1, 1) end)
+                    local ok = pcall(function()
+                        track:Play(0.12, 1, source.speed)
+                        local length = track.Length
+                        local pos = source.timePosition + math.max(0, os.clock() - source.capturedAt) * source.speed
+                        if length and length > 0 then pos = pos % length end
+                        track.TimePosition = pos
+                        track:AdjustSpeed(source.speed)
+                    end)
                     if ok then
-                        SYNCAKU_APPLIED[player] = { track = track, anim = anim }
+                        SYNCAKU_APPLIED[player] = { track = track, anim = anim, source = source }
                     else
                         pcall(function() track:Destroy() end)
                         pcall(function() anim:Destroy() end)
@@ -2104,13 +2159,20 @@ syncakuApplyToSelected = function()
     SYNCAKU_LAST_SOURCE = source
     for player in pairs(SYNCAKU_SELECTED) do
         if player.Parent == Players and player ~= LP then
-            local track, anim = syncakuLoadToTarget(player, my.id, looped)
+            local track, anim = syncakuLoadToTarget(player, source.id, looped)
             if track then
                 pcall(function() track.Priority = Enum.AnimationPriority.Action4 end)
                 pcall(function() track.Looped = looped end)
-                local ok = pcall(function() track:Play(0.12, 1, 1) end)
+                local ok = pcall(function()
+                    track:Play(0.12, 1, source.speed)
+                    local length = track.Length
+                    local pos = source.timePosition + math.max(0, os.clock() - source.capturedAt) * source.speed
+                    if length and length > 0 then pos = pos % length end
+                    track.TimePosition = pos
+                    track:AdjustSpeed(source.speed)
+                end)
                 if ok then
-                    SYNCAKU_APPLIED[player] = { track = track, anim = anim }
+                    SYNCAKU_APPLIED[player] = { track = track, anim = anim, source = source }
                 else
                     pcall(function() track:Destroy() end)
                     pcall(function() anim:Destroy() end)
@@ -2194,7 +2256,15 @@ local function syncEmoteFromSelectedPlayer()
         setEmoteStatus("@" .. target.Name .. " belum memainkan emote/animasi aksi yang bisa disinkronkan")
         return
     end
-    local syncData = { timePosition = 0, speed = 1, capturedAt = os.clock(), animationId = animationId }
+    local syncData = {
+        timePosition = 0,
+        speed = 1,
+        capturedAt = os.clock(),
+        animationId = animationId,
+        sourceAnimationId = animationId,
+        sourceUserId = target.UserId,
+        sourceName = name,
+    }
     pcall(function() syncData.timePosition = targetTrack.TimePosition end)
     pcall(function() syncData.speed = targetTrack.Speed end)
     EMOTE_SYNC_ENABLED = true
