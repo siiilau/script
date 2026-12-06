@@ -1,12 +1,12 @@
 --[[
 ═══════════════════════════════════════════════
-CAMERA · v1.0.27  —  ALL-IN-ONE CINEMATIC CAMERA
-v1.0.27 — FITUR BARU: SYNC KE AKU (multi-select). Pilih beberapa pemain di
-tab EMOTE, tekan tombol, emote yang sedang kamu mainkan di-copy ke mereka
-(visual hanya di layarmu — client-side). Ganti/stop emote → mereka ikut.
-RESTRUKTURISASI: tab SISTEM dipecah → TAMPILAN (bingkai/cahya/lensa/blur) +
-SISTEM (teleport/gerak/auto-emote/reset). Teks info-only dihapus.
-v1.0.26 — IZINKAN ORANG LAIN SYNC (relay sentinel, ditarik di v1.0.27).
+CAMERA · v1.0.28  —  ALL-IN-ONE CINEMATIC CAMERA
+v1.0.28 — LIBRARY SHOT CINEMATIC DIGANTI TOTAL: 15 shot inti + 12 shot
+style (auto-generate). Pemilihan AUTO kini pakai pickAutoShot (bobot per
+konteks idle/walk/run/vehicle). PING-PONG: bila TEPAT 1 shot terpilih, waktu
+jalan maju->mundur->maju sesuai durasi (seperti video diputar bolak-balik),
+tidak restart dari 0.
+v1.0.27 — SYNC KE AKU (multi-select) + tab dipecah (TAMPILAN/SISTEM).
 CINEMATIC DANCE · FREE/PRO + TARGET LOCK
 ═══════════════════════════════════════════════
 1/2/3    = FREE · PRO · CINEMATIC (tekan lagi = mati)
@@ -55,7 +55,7 @@ task.wait(0.05)
 local DBGWARN = true
 local function dbg(tag)
 if DBGWARN then
-warn("[CAM v1.0.27] " .. tag)
+warn("[CAM v1.0.28] " .. tag)
 end
 end
 dbg("1: script mulai dijalankan")
@@ -616,7 +616,7 @@ BackgroundTransparency = 1,
 Position = UDim2.new(0, 16, 0, 8),
 Size = UDim2.new(1, -60, 0, 22),
 Font = Enum.Font.GothamBlack,
-Text = "CAMERA<font color=\"#FF2DAA\"> v1.0.27</font>",
+Text = "CAMERA<font color=\"#FF2DAA\"> v1.0.28</font>",
 RichText = true,
 TextColor3 = CFG.TXT,
 TextSize = 16,
@@ -628,7 +628,7 @@ BackgroundTransparency = 1,
 Position = UDim2.new(0, 16, 0, 31),
 Size = UDim2.new(1, -60, 0, 14),
 Font = Enum.Font.GothamMedium,
-Text = "v1.0.27 · CAPSLOCK OFF — keybind kamera terkunci",
+Text = "v1.0.28 · CAPSLOCK OFF — keybind kamera terkunci",
 TextColor3 = CFG.TXT_DIM,
 TextSize = 10,
 TextXAlignment = Enum.TextXAlignment.Left,
@@ -3325,1292 +3325,164 @@ distK = S.cine.distK or wantK,
 head = pos + Vector3.new(0, 1.6, 0),
 }
 end
--- ═══════════════ LIBRARY SHOT CINEMATIC (21 INTI) ═══════════════
+-- ═══════════════ LIBRARY SHOT CINEMATIC (v1.0.28 — 15 INTI + 12 STYLE) ═══════════════
+-- v1.0.28: library diganti total. 15 shot inti (manual) + 12 shot style
+-- (di-generate via makeStyleShot). Pemilihan AUTO memakai pickAutoShot
+-- (bobot per konteks idle/walk/run/vehicle). Saat TEPAT 1 shot terpilih
+-- (manualShots berisi 1), waktu diputar ping-pong: maju->mundur->maju
+-- sesuai durasi, tanpa restart dari 0 (lihat cineUpdate).
 local SHOTS = {}
-SHOTS["REVEAL SHOT"] = {
-cat = "BOTH",
-face = "BELAKANG",
-weights = { idle = 4, walk = 3, run = 2.5, vehicle = 2.5 },
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.d0 = rr(16, 22) * P.dm
-P.d1 = P.d0 + rr(12, 18) * P.dm
-P.h0 = rr(1, 1.6)
-P.h1 = rr(3.5, 6)
-P.fov = rr(50, 58)
-seedSway(P, 0.7)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 1.6)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local d = P.d0 + (P.d1 - P.d0) * k
-local h = P.h0 + (P.h1 - P.h0) * k
-local p = ctx.pos - dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.14)
-return CFrame.lookAt(p, ctx.head + dir * 4), P.fov - 6 * k, 0
-end,
-}
-SHOTS["WIDE GROUND-LEVEL SHOT"] = {
-cat = "WIDE",
-face = "BELAKANG",
-weights = { idle = 4.5, walk = 3.5, run = 3, vehicle = 3 },
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.d = rr(30, 42) * P.dm
-P.h = rr(0.7, 1.4)
-P.fov = rr(55, 64)
-seedSway(P, 0.6)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 1.4)
-local d = math.max(P.d - t * 0.6, 22 * P.dm)
-local p = ctx.pos - dir * d + Vector3.new(0, P.h, 0) + sway(P, t, 0.12)
-return CFrame.lookAt(p, ctx.head + dir * 8), P.fov, 0
-end,
-}
-SHOTS["SIDE TRACK"] = {
-cat = "BOTH",
-face = "SAMPING",
-weights = { idle = 1, walk = 4, run = 4, vehicle = 3 },
-enter = function(ctx, P)
-P.absd = rr(14, 20) * P.dm
-P.side = (math.random() < 0.5 and -1 or 1) * P.absd
-P.h = rr(1.5, 2.8)
-P.fov = rr(58, 66)
-P.dir = ctx.moveDir
-seedSway(P, 1.1)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 2)
-local perp = Vector3.new(-dir.Z, 0, dir.X) * P.side
-local p = ctx.pos + perp + Vector3.new(0, P.h, 0) + sway(P, t, 0.15)
-return CFrame.lookAt(p, ctx.head), P.fov, closeDof(P.absd, 5)
-end,
-}
-SHOTS["EYE-LEVEL TRACK"] = {
-cat = "CLOSE",
-face = "DEPAN",
-weights = { idle = 1.5, walk = 3.5, run = 3, vehicle = 2.5 },
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.d = rr(10, 14) * P.dm
-P.side = rr(-2.2, 2.2)
-P.h = 1.55
-P.fov = rr(48, 56)
-seedSway(P, 1)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 2.2)
-local perp = Vector3.new(-dir.Z, 0, dir.X)
-local p = ctx.pos + dir * P.d + perp * P.side + Vector3.new(0, P.h, 0) + sway(P, t, 0.1)
-return CFrame.lookAt(p, ctx.head), P.fov, closeDof(P.d, 5)
-end,
-}
-SHOTS["LOW ANGLE HERO"] = {
-cat = "CLOSE",
-face = "DEPAN",
-weights = { idle = 2.5, walk = 2.5, run = 2, vehicle = 1.5 },
-enter = function(ctx, P)
-P.dirMode = "look"
-P.d0 = rr(13, 17) * P.dm
-P.d1 = rr(8, 11) * P.dm
-P.h = rr(0.5, 1.1)
-P.fov = rr(50, 60)
-P.dir = ctx.look
-seedSway(P, 0.9)
-end,
-update = function(P, t, dt, ctx)
-local face = smoothDir(P, ctx, dt, 2.2)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local d = P.d0 + (P.d1 - P.d0) * k
-local p = ctx.pos + face * d + Vector3.new(0, P.h, 0) + sway(P, t, 0.08)
-return CFrame.lookAt(p, ctx.head + Vector3.new(0, 0.4, 0)), P.fov, closeDof(d, 4)
-end,
-}
-SHOTS["LEAD AHEAD"] = {
-cat = "BOTH",
-face = "DEPAN",
-weights = { idle = 1, walk = 3.5, run = 4, vehicle = 3.5 },
-enter = function(ctx, P)
-P.d = rr(18, 26) * P.dm
-P.h = rr(2, 4)
-P.fov = rr(55, 63)
-P.dir = ctx.moveDir
-seedSway(P, 1)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 2.4)
-local p = ctx.pos + dir * P.d + Vector3.new(0, P.h, 0) + sway(P, t, 0.15)
-return CFrame.lookAt(p, ctx.head), P.fov, 0
-end,
-}
-SHOTS["SLOW ORBIT 180"] = {
-cat = "BOTH",
-face = "SAMPING",
-weights = { idle = 3.5, walk = 2, run = 1.5, vehicle = 2 },
-enter = function(ctx, P)
-P.r = rr(13, 19) * P.dm
-P.h = rr(1.6, 3.2)
-P.ang = rr(0, math.pi * 2)
-P.spd = (math.random() < 0.5 and -1 or 1) * math.rad(rr(22, 38))
-P.fov = rr(52, 62)
-seedSway(P, 0.9)
-end,
-update = function(P, t, dt, ctx)
-P.ang = P.ang + P.spd * dt
-local p = ctx.pos + Vector3.new(math.cos(P.ang) * P.r, P.h, math.sin(P.ang) * P.r) + sway(P, t, 0.12)
-return CFrame.lookAt(p, ctx.head), P.fov, closeDof(P.r, 5)
-end,
-}
-SHOTS["FRONT THREE-QUARTER PUSH-IN"] = {
-cat = "CLOSE",
-face = "DEPAN",
-weights = { idle = 3, walk = 2, run = 1.2, vehicle = 1 },
-enter = function(ctx, P)
-P.dirMode = "look"
-P.dir = ctx.look
-P.ang = rr(0.5, 0.95)
-P.side = (math.random() < 0.5 and -1 or 1)
-P.d0 = rr(15, 19) * P.dm
-P.d1 = rr(9, 12) * P.dm
-P.h = rr(1.1, 2)
-P.fov = rr(42, 52)
-seedSway(P, 0.7)
-end,
-update = function(P, t, dt, ctx)
-local face = smoothDir(P, ctx, dt, 2)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local d = P.d0 + (P.d1 - P.d0) * k
-local dir3q = rotY(face, P.ang * P.side)
-local p = ctx.pos + dir3q * d + Vector3.new(0, P.h, 0) + sway(P, t, 0.08)
-return CFrame.lookAt(p, ctx.head), P.fov, closeDof(d, 4)
-end,
-}
-SHOTS["REAR CHASE LOW"] = {
-cat = "CLOSE",
-face = "BELAKANG",
-weights = { idle = 0.6, walk = 3, run = 4, vehicle = 4 },
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.d = rr(11, 15) * P.dm
-P.h = rr(1, 1.8)
-P.fov = rr(56, 64)
-seedSway(P, 1.3)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 2.6)
-local p = ctx.pos - dir * P.d + Vector3.new(0, P.h, 0) + sway(P, t, 0.16)
-return CFrame.lookAt(p, ctx.head + dir * 4), P.fov, closeDof(P.d, 4)
-end,
-}
-SHOTS["RACK FOCUS CLOSE-UP"] = {
-cat = "CLOSE",
-face = "DEPAN",
-weights = { idle = 2.5, walk = 1, run = 0.2, vehicle = 0.2 },
-dmK = 0.45,
-enter = function(ctx, P)
-P.dirMode = "look"
-P.d = rr(5, 7) * P.dm
-P.hOff = rr(0.5, 1.2)
-P.side = rr(-1.6, 1.6)
-P.fov = rr(30, 38)
-seedSway(P, 0.7)
-end,
-update = function(P, t, dt, ctx)
-local face = smoothDir(P, ctx, dt, 3)
-local perp = Vector3.new(-face.Z, 0, face.X)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local p = ctx.pos + face * P.d + perp * P.side * (k - 0.5) + Vector3.new(0, P.hOff, 0) + sway(P, t, 0.05)
-return CFrame.lookAt(p, ctx.head), P.fov, 1
-end,
-}
-SHOTS["FOREGROUND WIPE"] = {
-cat = "BOTH",
-face = "DEPAN",
-weights = { idle = 2.5, walk = 2, run = 1.5, vehicle = 1.5 },
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.dF = rr(7, 10) * P.dm
-P.xs = rr(7, 11) * P.dm
-P.sign = (math.random() < 0.5 and -1 or 1)
-P.h = rr(1.2, 2)
-P.fov = rr(50, 60)
-P.cut = false
-seedSway(P, 0.8)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 2)
-local perp = Vector3.new(-dir.Z, 0, dir.X)
-local k = math.clamp(t / math.max(S.cine.dur, 0.1), 0, 1)
-local lateral = (k * 2 - 1) * P.xs * P.sign
-if not P.cut and math.abs(lateral) > P.xs * 0.92 then
-P.cut = true
-S.cine.dur = math.min(S.cine.dur, S.cine.t + 0.15)
-end
-local p = ctx.pos + dir * P.dF + perp * lateral + Vector3.new(0, P.h, 0) + sway(P, t, 0.06)
-return CFrame.lookAt(p, ctx.head), P.fov, 0.85
-end,
-}
 SHOTS["DOLLY PULL-OUT"] = {
-cat = "BOTH",
-face = "BELAKANG",
-weights = { idle = 3, walk = 2.5, run = 2, vehicle = 2.5 },
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.d0 = rr(9, 13) * P.dm
-P.d1 = P.d0 + rr(16, 26) * P.dm
-P.h0 = 1.4
-P.h1 = rr(2.5, 4.5)
-P.fov0 = rr(44, 52)
-P.fov1 = P.fov0 + rr(8, 14)
-seedSway(P, 0.6)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 1.8)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local d = P.d0 + (P.d1 - P.d0) * k
-local h = P.h0 + (P.h1 - P.h0) * k
-local p = ctx.pos - dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.1)
-return CFrame.lookAt(p, ctx.head), P.fov0 + (P.fov1 - P.fov0) * k, closeDof(d, 5)
-end,
+	cat = "BOTH", weights = { idle = 3, walk = 2.5, run = 2, vehicle = 2.5 },
+	enter = function(ctx, P) P.dir = ctx.moveDir; P.d0 = rr(9, 13) * P.dm; P.d1 = P.d0 + rr(16, 26) * P.dm; P.h0 = 1.4; P.h1 = rr(2.5, 4.5); P.fov0 = rr(44, 52); P.fov1 = P.fov0 + rr(8, 14); seedSway(P, 0.6) end,
+	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 1.8); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local d = P.d0 + (P.d1 - P.d0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos - dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.1), ctx.head), P.fov0 + (P.fov1 - P.fov0) * k, closeDof(d, 5) end,
 }
 SHOTS["CRANE DOWN FRONT"] = {
-cat = "BOTH",
-face = "DEPAN",
-weights = { idle = 2.5, walk = 2.5, run = 1.5, vehicle = 2 },
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.d0 = rr(16, 20) * P.dm
-P.d1 = rr(11, 14) * P.dm
-P.h0 = rr(6, 9)
-P.h1 = rr(1.4, 2)
-P.fov = rr(48, 56)
-seedSway(P, 0.7)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 1.8)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local d = P.d0 + (P.d1 - P.d0) * k
-local h = P.h0 + (P.h1 - P.h0) * k
-local p = ctx.pos + dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.08)
-return CFrame.lookAt(p, ctx.head), P.fov, closeDof(d, 5)
-end,
+	cat = "BOTH", weights = { idle = 2.5, walk = 2.5, run = 1.5, vehicle = 2 },
+	enter = function(ctx, P) P.dir = ctx.moveDir; P.d0 = rr(16, 20) * P.dm; P.d1 = rr(11, 14) * P.dm; P.h0 = rr(6, 9); P.h1 = rr(1.4, 2); P.fov = rr(48, 56); seedSway(P, 0.7) end,
+	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 1.8); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local d = P.d0 + (P.d1 - P.d0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos + dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.08), ctx.head), P.fov, closeDof(d, 5) end,
 }
 SHOTS["CRASH ZOOM PUSH"] = {
-cat = "CLOSE",
-face = "DEPAN",
-weights = { idle = 2, walk = 2.5, run = 1.5, vehicle = 1.5 },
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.side = rr(-2.5, 2.5)
-P.d0 = rr(19, 24) * P.dm
-P.d1 = rr(6.5, 8.5) * P.dm
-P.fov0 = rr(58, 64)
-P.fov1 = rr(42, 48)
-P.h = rr(1.2, 2)
-seedSway(P, 0.9)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 2.4)
-local k = smoothstep(t / math.max(S.cine.dur * 0.55, 0.1))
-local kF = smoothstep(t / math.max(S.cine.dur * 0.8, 0.1))
-local d = P.d0 + (P.d1 - P.d0) * k
-local fov = P.fov0 + (P.fov1 - P.fov0) * kF
-local perp = Vector3.new(-dir.Z, 0, dir.X)
-local p = ctx.pos + dir * d + perp * P.side * (1 - k) + Vector3.new(0, P.h, 0) + sway(P, t, 0.07)
-return CFrame.lookAt(p, ctx.head), fov, closeDof(d, 4)
-end,
-}
-SHOTS["WHIP ARC PASS"] = {
-cat = "BOTH",
-face = "SAMPING",
-weights = { idle = 1.5, walk = 2.5, run = 3, vehicle = 2.5 },
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.sign = (math.random() < 0.5 and -1 or 1)
-P.sideA = rr(8.5, 12) * P.dm
-P.bulge = rr(2, 4)
-P.a0 = rr(-9, -6)
-P.a1 = rr(10, 14)
-P.h = rr(1.4, 2.4)
-P.fov = rr(54, 62)
-seedSway(P, 0.8)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 2.6)
-local perp = Vector3.new(-dir.Z, 0, dir.X)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local along = P.a0 + (P.a1 - P.a0) * k
-local side = P.sign * (P.sideA + math.sin(k * math.pi) * P.bulge)
-local p = ctx.pos + dir * along + perp * side + Vector3.new(0, P.h, 0) + sway(P, t, 0.08)
-return CFrame.lookAt(p, ctx.head), P.fov, closeDof(math.abs(side), 6)
-end,
-}
-SHOTS["FOLLOW CRANE RISE"] = {
-cat = "BOTH",
-face = "BELAKANG",
-weights = { idle = 1.5, walk = 3, run = 3.5, vehicle = 3 },
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.d0 = rr(10, 14) * P.dm
-P.d1 = P.d0 + rr(4, 8) * P.dm
-P.h0 = rr(1.4, 2)
-P.h1 = rr(4.5, 7)
-P.fov = rr(52, 60)
-seedSway(P, 0.8)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 2)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local d = P.d0 + (P.d1 - P.d0) * k
-local h = P.h0 + (P.h1 - P.h0) * k
-local p = ctx.pos - dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.1)
-return CFrame.lookAt(p, ctx.head + dir * 5), P.fov, 0
-end,
-}
-SHOTS["DOLLY ZOOM VERTIGO"] = {
-cat = "CLOSE",
-face = "DEPAN",
-weights = { idle = 2.5, walk = 1.5, run = 0.8, vehicle = 0.8 },
-enter = function(ctx, P)
-P.dirMode = "look"
-P.dir = ctx.look
-P.fov0 = rr(32, 36)
-P.fov1 = rr(56, 62)
-P.kSize = 5.2
-P.hOff = rr(0.8, 1.6)
-P.side = rr(-1.5, 1.5)
-seedSway(P, 0.6)
-end,
-update = function(P, t, dt, ctx)
-local face = smoothDir(P, ctx, dt, 2)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local fov = P.fov0 + (P.fov1 - P.fov0) * k
-local d = P.kSize / math.tan(math.rad(fov * 0.5))
-local perp = Vector3.new(-face.Z, 0, face.X)
-local p = ctx.pos + face * d + perp * P.side + Vector3.new(0, P.hOff, 0) + sway(P, t, 0.05)
-return CFrame.lookAt(p, ctx.head), fov, closeDof(d, 4)
-end,
-}
-SHOTS["SPIRAL ASCEND ORBIT"] = {
-cat = "BOTH",
-face = "SAMPING",
-weights = { idle = 2.5, walk = 2, run = 1.5, vehicle = 1.5 },
-enter = function(ctx, P)
-P.r0 = rr(14, 18) * P.dm
-P.r1 = rr(9, 12) * P.dm
-P.h0 = rr(1, 1.8)
-P.h1 = rr(5, 7.5)
-P.ang = rr(0, math.pi * 2)
-P.spd = (math.random() < 0.5 and -1 or 1) * math.rad(rr(42, 56))
-P.fov = rr(50, 58)
-seedSway(P, 0.8)
-end,
-update = function(P, t, dt, ctx)
-P.ang = P.ang + P.spd * dt
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local r = P.r0 + (P.r1 - P.r0) * k
-local h = P.h0 + (P.h1 - P.h0) * k
-local p = ctx.pos + Vector3.new(math.cos(P.ang) * r, h, math.sin(P.ang) * r) + sway(P, t, 0.09)
-return CFrame.lookAt(p, ctx.head), P.fov - 4 * k, closeDof(r, 5)
-end,
-}
-SHOTS["ORBIT 360 TURBO"] = {
-cat = "BOTH",
-face = "SAMPING",
-weights = { idle = 3, walk = 2, run = 1.5, vehicle = 1.5 },
-enter = function(ctx, P)
-P.r = rr(12, 17) * P.dm
-P.h = rr(1.6, 3)
-P.wav = rr(0.6, 1.2)
-P.ang = rr(0, math.pi * 2)
-P.spd = (math.random() < 0.5 and -1 or 1) * math.rad(rr(52, 68))
-P.fov = rr(52, 60)
-seedSway(P, 0.9)
-end,
-update = function(P, t, dt, ctx)
-P.ang = P.ang + P.spd * dt
-local h = P.h + math.sin(t * 1.3) * P.wav
-local p = ctx.pos + Vector3.new(math.cos(P.ang) * P.r, h, math.sin(P.ang) * P.r) + sway(P, t, 0.1)
-return CFrame.lookAt(p, ctx.head), P.fov, closeDof(P.r, 5)
-end,
+	cat = "CLOSE", weights = { idle = 2, walk = 2.5, run = 1.5, vehicle = 1.5 },
+	enter = function(ctx, P) P.dir = ctx.moveDir; P.side = rr(-2.5, 2.5); P.d0 = rr(19, 24) * P.dm; P.d1 = rr(6.5, 8.5) * P.dm; P.fov0 = rr(58, 64); P.fov1 = rr(42, 48); P.h = rr(1.2, 2); seedSway(P, 0.9) end,
+	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 2.4); local k = smoothstep(t / math.max(S.cine.dur * 0.55, 0.1)); local kF = smoothstep(t / math.max(S.cine.dur * 0.8, 0.1)); local d = P.d0 + (P.d1 - P.d0) * k; local perp = Vector3.new(-dir.Z, 0, dir.X); return CFrame.lookAt(ctx.pos + dir * d + perp * P.side * (1 - k) + Vector3.new(0, P.h, 0) + sway(P, t, 0.07), ctx.head), P.fov0 + (P.fov1 - P.fov0) * kF, closeDof(d, 4) end,
 }
 SHOTS["DUTCH TILT REVEAL"] = {
-cat = "BOTH",
-face = "BELAKANG",
-weights = { idle = 2, walk = 2.5, run = 2.5, vehicle = 2 },
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.d0 = rr(13, 17) * P.dm
-P.d1 = rr(8.5, 11) * P.dm
-P.h0 = rr(1.2, 1.8)
-P.h1 = rr(2.8, 4.2)
-P.roll0 = math.rad(rr(7, 10)) * (math.random() < 0.5 and -1 or 1)
-P.fov = rr(50, 58)
-seedSway(P, 0.8)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 2)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local d = P.d0 + (P.d1 - P.d0) * k
-local h = P.h0 + (P.h1 - P.h0) * k
-local p = ctx.pos - dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.09)
-local cf = CFrame.lookAt(p, ctx.head + dir * 3) * CFrame.Angles(0, 0, P.roll0 * (1 - k))
-return cf, P.fov, 0
-end,
+	cat = "BOTH", weights = { idle = 2, walk = 2.5, run = 2.5, vehicle = 2 },
+	enter = function(ctx, P) P.dir = ctx.moveDir; P.d0 = rr(13, 17) * P.dm; P.d1 = rr(8.5, 11) * P.dm; P.h0 = rr(1.2, 1.8); P.h1 = rr(2.8, 4.2); P.roll0 = math.rad(rr(7, 10)) * (math.random() < 0.5 and -1 or 1); P.fov = rr(50, 58); seedSway(P, 0.8) end,
+	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 2); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local d = P.d0 + (P.d1 - P.d0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos - dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.09), ctx.head + dir * 3) * CFrame.Angles(0, 0, P.roll0 * (1 - k)), P.fov, 0 end,
 }
 SHOTS["S-CURVE FLYBY"] = {
-cat = "BOTH",
-face = "BELAKANG",
-weights = { idle = 0.8, walk = 2, run = 3, vehicle = 3 },
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.sign = (math.random() < 0.5 and -1 or 1)
-P.a0 = rr(14, 18) * P.dm
-P.a1 = -rr(10, 14) * P.dm
-P.sideA = rr(9, 13) * P.dm
-P.bulge = rr(3, 5)
-P.h0 = rr(1.4, 2)
-P.h1 = rr(2.2, 3.2)
-P.fov = rr(54, 62)
-seedSway(P, 0.9)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 2.4)
-local perp = Vector3.new(-dir.Z, 0, dir.X)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local along = P.a0 + (P.a1 - P.a0) * k
-local side = P.sign * (P.sideA - math.sin(k * math.pi) * P.bulge)
-local h = P.h0 + (P.h1 - P.h0) * k
-local p = ctx.pos + dir * along + perp * side + Vector3.new(0, h, 0) + sway(P, t, 0.09)
-return CFrame.lookAt(p, ctx.head), P.fov, closeDof(math.abs(side), 6)
-end,
-}
--- ═══════════════ 8 SHOT BARU v1.0.15 ═══════════════
-SHOTS["OVER THE SHOULDER"] = {
-cat = "CLOSE",
-face = "BELAKANG",
-weights = { idle = 4, walk = 2.5, run = 1.2, vehicle = 1.5 },
-dmK = 0.55,
-enter = function(ctx, P)
-P.dirMode = "look"
-P.dir = ctx.look
-P.d = rr(4.5, 6.5) * P.dm
-P.side = (math.random() < 0.5 and -1 or 1) * rr(1.2, 2)
-P.h = rr(1.8, 2.3)
-P.fov = rr(42, 52)
-P.tilt = math.rad(rr(-3, 3))
-seedSway(P, 0.5)
-end,
-update = function(P, t, dt, ctx)
-local face = smoothDir(P, ctx, dt, 2)
-local perp = Vector3.new(-face.Z, 0, face.X)
-local p = ctx.pos - face * (P.d * 0.3) + perp * P.side + Vector3.new(0, P.h, 0) + sway(P, t, 0.04)
-local cf = CFrame.lookAt(p, ctx.head + face * 3) * CFrame.Angles(0, 0, P.tilt)
-return cf, P.fov, closeDof(P.d * 0.5, 3)
-end,
-}
-SHOTS["POV FIRST PERSON"] = {
-cat = "CLOSE",
-face = "DEPAN",
-weights = { idle = 3, walk = 4, run = 3.5, vehicle = 2 },
-dmK = 0.3,
-enter = function(ctx, P)
-P.dirMode = "look"
-P.dir = ctx.look
-P.d = rr(0.6, 1.2)
-P.h = 1.65
-P.side = rr(-0.15, 0.15)
-P.fov = rr(68, 82)
-P.headBob = rr(0.8, 1.4)
-P.bobAmp = rr(0.04, 0.09)
-seedSway(P, 0.4)
-end,
-update = function(P, t, dt, ctx)
-local face = smoothDir(P, ctx, dt, 3)
-local bob = math.sin(t * math.pi * 2 * P.headBob) * P.bobAmp * (ctx.speed / 15)
-local p = ctx.pos + face * P.d + Vector3.new(0, P.h + bob, 0) + sway(P, t, 0.02)
-return CFrame.lookAt(p, ctx.head + face * 5), P.fov, 0
-end,
-}
-SHOTS["VERTICAL TILT REVEAL"] = {
-cat = "CLOSE",
-face = "SAMPING",
-weights = { idle = 4.5, walk = 2, run = 1, vehicle = 1.5 },
-dmK = 0.6,
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.d = rr(8, 12) * P.dm
-P.side = (math.random() < 0.5 and -1 or 1) * rr(1.5, 2.5)
-P.hStart = rr(0.3, 0.8)
-P.hEnd = rr(2.2, 2.8)
-P.reverse = (math.random() < 0.5)
-P.fov = rr(48, 58)
-seedSway(P, 0.6)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 1.8)
-local perp = Vector3.new(-dir.Z, 0, dir.X)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local kH = P.reverse and (1 - k) or k
-local h = P.hStart + (P.hEnd - P.hStart) * kH
-local p = ctx.pos + dir * P.d + perp * P.side + Vector3.new(0, h, 0) + sway(P, t, 0.06)
-local target = ctx.pos + Vector3.new(0, h, 0)
-return CFrame.lookAt(p, target), P.fov, closeDof(P.d, 5)
-end,
+	cat = "BOTH", weights = { idle = 0.8, walk = 2, run = 3, vehicle = 3 },
+	enter = function(ctx, P) P.dir = ctx.moveDir; P.sign = (math.random() < 0.5 and -1 or 1); P.a0 = rr(14, 18) * P.dm; P.a1 = -rr(10, 14) * P.dm; P.sideA = rr(9, 13) * P.dm; P.bulge = rr(3, 5); P.h0 = rr(1.4, 2); P.h1 = rr(2.2, 3.2); P.fov = rr(54, 62); seedSway(P, 0.9) end,
+	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 2.4); local perp = Vector3.new(-dir.Z, 0, dir.X); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local along = P.a0 + (P.a1 - P.a0) * k; local side = P.sign * (P.sideA - math.sin(k * math.pi) * P.bulge); local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos + dir * along + perp * side + Vector3.new(0, h, 0) + sway(P, t, 0.09), ctx.head), P.fov, closeDof(math.abs(side), 6) end,
 }
 SHOTS["DIVE BOMB DRONE"] = {
-cat = "BOTH",
-face = "ATAS",
-far = true,
-weights = { idle = 2, walk = 2.5, run = 3.5, vehicle = 4 },
-dmK = 0.4,
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.hStart = rr(28, 45)
-P.hEnd = rr(3, 5)
-P.dStart = rr(20, 35)
-P.dEnd = rr(6, 10)
-P.side = rr(-1, 1) * rr(2, 5)
-P.fov0 = rr(55, 65)
-P.fov1 = rr(42, 52)
-seedSway(P, 0.7)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 1.6)
-local perp = Vector3.new(-dir.Z, 0, dir.X)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local d = P.dStart + (P.dEnd - P.dStart) * k
-local h = P.hStart + (P.hEnd - P.hStart) * k
-local side = P.side * (1 - k * 0.6)
-local p = ctx.pos + dir * d + perp * side + Vector3.new(0, h, 0) + sway(P, t, 0.08 * (1 - k))
-local fov = P.fov0 + (P.fov1 - P.fov0) * k
-return CFrame.lookAt(p, ctx.head), fov, closeDof(d, 6)
-end,
-}
-SHOTS["STEDICAM FOLLOW"] = {
-cat = "BOTH",
-face = "BELAKANG",
-weights = { idle = 1.5, walk = 4.5, run = 4, vehicle = 2 },
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.d = rr(5, 7) * P.dm
-P.h = rr(1.5, 1.8)
-P.side = rr(-0.8, 0.8)
-P.fov = rr(52, 60)
-P.bobFreq = rr(1.2, 1.8)
-P.bobAmp = rr(0.08, 0.15)
-seedSway(P, 1.1)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 2.8)
-local bob = math.sin(t * math.pi * 2 * P.bobFreq) * P.bobAmp * (ctx.speed / 12)
-local p = ctx.pos - dir * P.d + Vector3.new(0, P.h + bob, 0) + sway(P, t, 0.12)
-return CFrame.lookAt(p, ctx.head + dir * 3), P.fov, closeDof(P.d, 4)
-end,
-}
-SHOTS["PARALLAX SLIDE"] = {
-cat = "BOTH",
-face = "SAMPING",
-weights = { idle = 3, walk = 3.5, run = 2.5, vehicle = 3 },
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.sign = (math.random() < 0.5 and -1 or 1)
-P.slideStart = rr(-12, -8) * P.dm
-P.slideEnd = rr(8, 12) * P.dm
-P.depth = rr(6, 10) * P.dm
-P.h = rr(1.4, 2.2)
-P.fov = rr(54, 64)
-seedSway(P, 0.7)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 2)
-local perp = Vector3.new(-dir.Z, 0, dir.X)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local slide = P.slideStart + (P.slideEnd - P.slideStart) * k
-local p = ctx.pos + perp * slide * P.sign + dir * P.depth + Vector3.new(0, P.h, 0) + sway(P, t, 0.08)
-return CFrame.lookAt(p, ctx.head), P.fov, closeDof(P.depth, 5)
-end,
-}
-SHOTS["DOLLY IN RACK FOCUS"] = {
-cat = "CLOSE",
-face = "DEPAN",
-weights = { idle = 4, walk = 2.5, run = 1.5, vehicle = 1.5 },
-dmK = 0.5,
-enter = function(ctx, P)
-P.dirMode = "look"
-P.dir = ctx.look
-P.d0 = rr(16, 22) * P.dm
-P.d1 = rr(6, 8) * P.dm
-P.h = rr(1.4, 2)
-P.side = rr(-1, 1)
-P.fov = rr(44, 54)
-P.focusShift = (math.random() < 0.5)
-seedSway(P, 0.6)
-end,
-update = function(P, t, dt, ctx)
-local face = smoothDir(P, ctx, dt, 2.2)
-local perp = Vector3.new(-face.Z, 0, face.X)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local d = P.d0 + (P.d1 - P.d0) * k
-local p = ctx.pos + face * d + perp * P.side + Vector3.new(0, P.h, 0) + sway(P, t, 0.05)
-local dofK = P.focusShift and k or (1 - k)
-return CFrame.lookAt(p, ctx.head), P.fov, dofK
-end,
-}
-SHOTS["SILHOUETTE BACKLIGHT"] = {
-cat = "BOTH",
-face = "BELAKANG",
-weights = { idle = 3.5, walk = 3, run = 2.5, vehicle = 2 },
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.d0 = rr(10, 14) * P.dm
-P.d1 = rr(14, 18) * P.dm
-P.h = rr(1.2, 1.8)
-P.fov = rr(58, 68)
-P.sunOffset = rr(-0.3, 0.3)
-seedSway(P, 0.5)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 1.6)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local d = P.d0 + (P.d1 - P.d0) * k
-local p = ctx.pos - dir * d + Vector3.new(0, P.h, 0) + sway(P, t, 0.08)
-local lookTarget = ctx.head + dir * 20 + Vector3.new(P.sunOffset * 5, 2, 0)
-return CFrame.lookAt(p, lookTarget), P.fov, 0.7
-end,
-}
--- ═══════════════ LIBRARY SHOT DANSA v1.0.14 ═══════════════
-SHOTS["DANCE ORBIT CLOSE"] = {
-cat = "CLOSE",
-face = "SAMPING",
-weights = { idle = 5, walk = 1.2, run = 0.6, vehicle = 0.5 },
-dmK = 0.5,
-enter = function(ctx, P)
-P.r = rr(7.5, 10.5) * P.dm
-P.h = rr(1.4, 2.2)
-P.ang = rr(0, math.pi * 2)
-P.spd = (math.random() < 0.5 and -1 or 1) * math.rad(rr(55, 75))
-P.hz = rr(1.5, 2)
-P.fov = rr(44, 52)
-seedSway(P, 0.8)
-end,
-update = function(P, t, dt, ctx)
-P.ang = P.ang + P.spd * dt
-local h = P.h + math.abs(math.sin(t * math.pi * P.hz)) * 0.35
-local p = ctx.pos + Vector3.new(math.cos(P.ang) * P.r, h, math.sin(P.ang) * P.r) + sway(P, t, 0.06)
-return CFrame.lookAt(p, ctx.head), P.fov, closeDof(P.r, 6)
-end,
-}
-SHOTS["BOUNCE PUSH-IN"] = {
-cat = "CLOSE",
-face = "DEPAN",
-weights = { idle = 4.5, walk = 1, run = 0.5, vehicle = 0.4 },
-dmK = 0.5,
-enter = function(ctx, P)
-P.dirMode = "look"
-P.dir = ctx.look
-P.d0 = rr(12, 15) * P.dm
-P.d1 = rr(6.5, 8.5) * P.dm
-P.h = rr(1.3, 1.9)
-P.hz = rr(1.6, 2.1)
-P.fov = rr(46, 54)
-seedSway(P, 0.7)
-end,
-update = function(P, t, dt, ctx)
-local face = smoothDir(P, ctx, dt, 2.2)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local d = P.d0 + (P.d1 - P.d0) * k
-local bounce = math.abs(math.sin(t * math.pi * P.hz))
-local p = ctx.pos + face * d + Vector3.new(0, P.h + bounce * 0.5, 0) + sway(P, t, 0.05)
-return CFrame.lookAt(p, ctx.head), P.fov - 4 * bounce, closeDof(d, 5)
-end,
+	cat = "BOTH", far = true, weights = { idle = 2, walk = 2.5, run = 3.5, vehicle = 4 }, dmK = 0.4,
+	enter = function(ctx, P) P.dir = ctx.moveDir; P.hStart = rr(28, 45); P.hEnd = rr(3, 5); P.dStart = rr(20, 35); P.dEnd = rr(6, 10); P.side = rr(-1, 1) * rr(2, 5); P.fov0 = rr(55, 65); P.fov1 = rr(42, 52); seedSway(P, 0.7) end,
+	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 1.6); local perp = Vector3.new(-dir.Z, 0, dir.X); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local d = P.dStart + (P.dEnd - P.dStart) * k; local h = P.hStart + (P.hEnd - P.hStart) * k; return CFrame.lookAt(ctx.pos + dir * d + perp * (P.side * (1 - k * 0.6)) + Vector3.new(0, h, 0) + sway(P, t, 0.08 * (1 - k)), ctx.head), P.fov0 + (P.fov1 - P.fov0) * k, closeDof(d, 6) end,
 }
 SHOTS["360 SPIN BASS DROP"] = {
-cat = "BOTH",
-face = "SAMPING",
-weights = { idle = 3.5, walk = 1.5, run = 1, vehicle = 1 },
-dmK = 0.55,
-enter = function(ctx, P)
-P.r0 = rr(13, 16) * P.dm
-P.r1 = rr(8, 10) * P.dm
-P.h0 = rr(2.2, 3)
-P.h1 = rr(1.4, 1.9)
-P.ang = rr(0, math.pi * 2)
-P.spd = (math.random() < 0.5 and -1 or 1) * math.rad(rr(65, 85))
-P.fov0 = rr(56, 62)
-P.fov1 = rr(40, 46)
-seedSway(P, 0.7)
-end,
-update = function(P, t, dt, ctx)
-P.ang = P.ang + P.spd * dt
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local r = P.r0 + (P.r1 - P.r0) * k
-local h = P.h0 + (P.h1 - P.h0) * k
-local fov = P.fov0 + (P.fov1 - P.fov0) * k
-local p = ctx.pos + Vector3.new(math.cos(P.ang) * r, h, math.sin(P.ang) * r) + sway(P, t, 0.07)
-return CFrame.lookAt(p, ctx.head), fov, closeDof(r, 5)
-end,
-}
-SHOTS["LOW HERO BOB"] = {
-cat = "CLOSE",
-face = "DEPAN",
-weights = { idle = 4, walk = 1.2, run = 0.6, vehicle = 0.5 },
-dmK = 0.5,
-enter = function(ctx, P)
-P.dirMode = "look"
-P.dir = ctx.look
-P.d = rr(9, 12) * P.dm
-P.h = rr(0.35, 0.7)
-P.hz = rr(1.5, 2)
-P.roll = math.rad(rr(1.5, 3))
-P.fov = rr(48, 56)
-seedSway(P, 0.6)
-end,
-update = function(P, t, dt, ctx)
-local face = smoothDir(P, ctx, dt, 2.2)
-local bounce = math.abs(math.sin(t * math.pi * P.hz))
-local p = ctx.pos + face * P.d + Vector3.new(0, P.h + bounce * 0.45, 0) + sway(P, t, 0.04)
-local cf = CFrame.lookAt(p, ctx.head + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, 0, math.sin(t * math.pi * P.hz) * P.roll)
-return cf, P.fov, closeDof(P.d, 4)
-end,
+	cat = "BOTH", style = "DANSA", weights = { idle = 3.5, walk = 1.5, run = 1, vehicle = 1 }, dmK = 0.55,
+	enter = function(ctx, P) P.r0 = rr(13, 16) * P.dm; P.r1 = rr(8, 10) * P.dm; P.h0 = rr(2.2, 3); P.h1 = rr(1.4, 1.9); P.ang = rr(0, math.pi * 2); P.spd = (math.random() < 0.5 and -1 or 1) * math.rad(rr(65, 85)); P.fov0 = rr(56, 62); P.fov1 = rr(40, 46); seedSway(P, 0.7) end,
+	update = function(P, t, dt, ctx) P.ang = P.ang + P.spd * dt; local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local r = P.r0 + (P.r1 - P.r0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos + Vector3.new(math.cos(P.ang) * r, h, math.sin(P.ang) * r) + sway(P, t, 0.07), ctx.head), P.fov0 + (P.fov1 - P.fov0) * k, closeDof(r, 5) end,
 }
 SHOTS["WHIP SPIN ORBIT"] = {
-cat = "BOTH",
-face = "SAMPING",
-weights = { idle = 3, walk = 2, run = 1.2, vehicle = 1 },
-dmK = 0.6,
-enter = function(ctx, P)
-P.r = rr(10, 13) * P.dm
-P.h = rr(1.5, 2.4)
-P.ang0 = rr(0, math.pi * 2)
-P.swing = (math.random() < 0.5 and -1 or 1) * math.rad(rr(95, 130))
-P.fov = rr(50, 58)
-seedSway(P, 0.8)
-end,
-update = function(P, t, dt, ctx)
-local k = math.clamp(t / math.max(S.cine.dur, 0.1), 0, 1)
-local ang = P.ang0 + math.sin(k * math.pi) * P.swing
-local p = ctx.pos + Vector3.new(math.cos(ang) * P.r, P.h, math.sin(ang) * P.r) + sway(P, t, 0.06)
-return CFrame.lookAt(p, ctx.head), P.fov, closeDof(P.r, 5)
-end,
-}
-SHOTS["DUTCH DANCE SPIN"] = {
-cat = "CLOSE",
-face = "SAMPING",
-weights = { idle = 3.2, walk = 1.4, run = 0.8, vehicle = 0.6 },
-dmK = 0.55,
-enter = function(ctx, P)
-P.r = rr(9, 12) * P.dm
-P.h = rr(1.6, 2.6)
-P.ang = rr(0, math.pi * 2)
-P.spd = (math.random() < 0.5 and -1 or 1) * math.rad(rr(40, 55))
-P.rollAmp = math.rad(rr(5, 8))
-P.rollHz = rr(0.5, 0.8)
-P.fov = rr(48, 56)
-seedSway(P, 0.8)
-end,
-update = function(P, t, dt, ctx)
-P.ang = P.ang + P.spd * dt
-local roll = math.sin(t * math.pi * P.rollHz * 2) * P.rollAmp
-local p = ctx.pos + Vector3.new(math.cos(P.ang) * P.r, P.h, math.sin(P.ang) * P.r) + sway(P, t, 0.06)
-return CFrame.lookAt(p, ctx.head) * CFrame.Angles(0, 0, roll), P.fov, closeDof(P.r, 5)
-end,
+	cat = "BOTH", style = "DANSA", weights = { idle = 3, walk = 2, run = 1.2, vehicle = 1 }, dmK = 0.6,
+	enter = function(ctx, P) P.r = rr(10, 13) * P.dm; P.h = rr(1.5, 2.4); P.ang0 = rr(0, math.pi * 2); P.swing = (math.random() < 0.5 and -1 or 1) * math.rad(rr(95, 130)); P.fov = rr(50, 58); seedSway(P, 0.8) end,
+	update = function(P, t, dt, ctx) local k = math.clamp(t / math.max(S.cine.dur, 0.1), 0, 1); local ang = P.ang0 + math.sin(k * math.pi) * P.swing; return CFrame.lookAt(ctx.pos + Vector3.new(math.cos(ang) * P.r, P.h, math.sin(ang) * P.r) + sway(P, t, 0.06), ctx.head), P.fov, closeDof(P.r, 5) end,
 }
 SHOTS["PULSE DOLLY LOOP"] = {
-cat = "CLOSE",
-face = "DEPAN",
-weights = { idle = 4.2, walk = 1, run = 0.5, vehicle = 0.4 },
-dmK = 0.5,
-enter = function(ctx, P)
-P.dirMode = "look"
-P.dir = ctx.look
-P.dMid = rr(9.5, 12) * P.dm
-P.dAmp = rr(2.2, 3.2)
-P.hz = rr(0.55, 0.75)
-P.h = rr(1.4, 2)
-P.fov = rr(46, 52)
-seedSway(P, 0.6)
-end,
-update = function(P, t, dt, ctx)
-local face = smoothDir(P, ctx, dt, 2)
-local w = math.sin(t * math.pi * 2 * P.hz)
-local d = P.dMid + w * P.dAmp
-local p = ctx.pos + face * d + Vector3.new(0, P.h, 0) + sway(P, t, 0.05)
-return CFrame.lookAt(p, ctx.head), P.fov - w * 5, closeDof(d, 5)
-end,
-}
-SHOTS["CRANE GROOVE RISE"] = {
-cat = "BOTH",
-face = "SAMPING",
-weights = { idle = 2.8, walk = 1.8, run = 1, vehicle = 1 },
-dmK = 0.65,
-enter = function(ctx, P)
-P.r = rr(11, 14) * P.dm
-P.hLow = rr(1.2, 1.7)
-P.hHigh = rr(3.8, 5)
-P.hz = rr(0.35, 0.5)
-P.ang = rr(0, math.pi * 2)
-P.spd = (math.random() < 0.5 and -1 or 1) * math.rad(rr(28, 40))
-P.fov = rr(50, 58)
-seedSway(P, 0.7)
-end,
-update = function(P, t, dt, ctx)
-P.ang = P.ang + P.spd * dt
-local hMid = (P.hLow + P.hHigh) * 0.5
-local hAmp = (P.hHigh - P.hLow) * 0.5
-local h = hMid + math.sin(t * math.pi * 2 * P.hz) * hAmp
-local p = ctx.pos + Vector3.new(math.cos(P.ang) * P.r, h, math.sin(P.ang) * P.r) + sway(P, t, 0.07)
-return CFrame.lookAt(p, ctx.head), P.fov, closeDof(P.r, 5)
-end,
-}
--- ═══════════════ SHOT JARAK JAUH ═══════════════
-SHOTS["ESTABLISHING DRONE"] = {
-cat = "BOTH",
-face = "DEPAN",
-far = true,
-weights = { idle = 2.2, walk = 1.2, run = 1.6, vehicle = 2.4 },
-dmK = 0.3,
-enter = function(ctx, P)
-P.dir = ctx.look
-P.d = math.clamp(rr(40, 120) * math.max(math.min(P.dm, 1.4), 1), 35, 120)
-P.h = math.clamp(P.d * rr(0.22, 0.42), 12, 55)
-P.side = rr(-1, 1) * math.max(P.d * 0.22, 8)
-P.fov = rr(65, 85)
-P.noLens = true
-seedSway(P, 0.5)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 1.2)
-local perp = Vector3.new(-dir.Z, 0, dir.X)
-local k = t / math.max(S.cine.dur, 0.1)
-local side = P.side * (0.55 + 0.45 * math.sin(k * math.pi))
-local p = ctx.pos + dir * P.d + perp * side + Vector3.new(0, P.h, 0) + sway(P, t, 0.14)
-return CFrame.lookAt(p, ctx.head), P.fov, 0
-end,
+	cat = "CLOSE", style = "DANSA", weights = { idle = 4.2, walk = 1, run = 0.5, vehicle = 0.4 }, dmK = 0.5,
+	enter = function(ctx, P) P.dirMode = "look"; P.dir = ctx.look; P.dMid = rr(9.5, 12) * P.dm; P.dAmp = rr(2.2, 3.2); P.hz = rr(0.55, 0.75); P.h = rr(1.4, 2); P.fov = rr(46, 52); seedSway(P, 0.6) end,
+	update = function(P, t, dt, ctx) local face = smoothDir(P, ctx, dt, 2); local w = math.sin(t * math.pi * 2 * P.hz); local d = P.dMid + w * P.dAmp; return CFrame.lookAt(ctx.pos + face * d + Vector3.new(0, P.h, 0) + sway(P, t, 0.05), ctx.head), P.fov - w * 5, closeDof(d, 5) end,
 }
 SHOTS["AERIAL PULL REVEAL"] = {
-cat = "BOTH",
-face = "BELAKANG",
-far = true,
-weights = { idle = 1.6, walk = 1, run = 1.2, vehicle = 2 },
-dmK = 0.3,
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.d0 = math.clamp(rr(25, 40) * math.max(math.min(P.dm, 1.3), 1), 22, 48)
-P.d1 = math.clamp(P.d0 * rr(2.4, 3.2), 70, 120)
-P.h0 = rr(5, 9)
-P.h1 = math.clamp(P.h0 * rr(3, 5), 24, 60)
-P.fov = rr(58, 72)
-P.noLens = true
-seedSway(P, 0.6)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, 1.5)
-local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-local d = P.d0 + (P.d1 - P.d0) * k
-local h = P.h0 + (P.h1 - P.h0) * k
-local p = ctx.pos - dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.1)
-return CFrame.lookAt(p, ctx.head + dir * 4), P.fov, 0
-end,
+	cat = "BOTH", far = true, weights = { idle = 1.6, walk = 1, run = 1.2, vehicle = 2 }, dmK = 0.3,
+	enter = function(ctx, P) P.dir = ctx.moveDir; P.d0 = math.clamp(rr(25, 40) * math.max(math.min(P.dm, 1.3), 1), 22, 48); P.d1 = math.clamp(P.d0 * rr(2.4, 3.2), 70, 120); P.h0 = rr(5, 9); P.h1 = math.clamp(P.h0 * rr(3, 5), 24, 60); P.fov = rr(58, 72); seedSway(P, 0.6) end,
+	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 1.5); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local d = P.d0 + (P.d1 - P.d0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos - dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.1), ctx.head + dir * 4), P.fov, 0 end,
 }
 SHOTS["TELE SNIPER"] = {
-cat = "CLOSE",
-face = "DEPAN",
-far = true,
-weights = { idle = 2, walk = 1.2, run = 0.8, vehicle = 1.4 },
-dmK = 0.3,
-enter = function(ctx, P)
-P.dir = ctx.look
-P.d = math.clamp(rr(30, 90) * math.max(math.min(P.dm, 1.2), 1), 30, 90)
-P.h = rr(-0.5, 3)
-P.side = rr(-2.5, 2.5)
-P.fov = rr(26, 34)
-P.noLens = true
-seedSway(P, 0.4)
-end,
-update = function(P, t, dt, ctx)
-local face = smoothDir(P, ctx, dt, 1.8)
-local perp = Vector3.new(-face.Z, 0, face.X)
-local p = ctx.pos + face * P.d + perp * P.side + Vector3.new(0, P.h, 0) + sway(P, t, 0.05)
-return CFrame.lookAt(p, ctx.head), P.fov, 0
-end,
+	cat = "CLOSE", far = true, weights = { idle = 2, walk = 1.2, run = 0.8, vehicle = 1.4 }, dmK = 0.3,
+	enter = function(ctx, P) P.dir = ctx.look; P.d = math.clamp(rr(30, 90) * math.max(math.min(P.dm, 1.2), 1), 30, 90); P.h = rr(-0.5, 3); P.side = rr(-2.5, 2.5); P.fov = rr(26, 34); seedSway(P, 0.4) end,
+	update = function(P, t, dt, ctx) local face = smoothDir(P, ctx, dt, 1.8); local perp = Vector3.new(-face.Z, 0, face.X); return CFrame.lookAt(ctx.pos + face * P.d + perp * P.side + Vector3.new(0, P.h, 0) + sway(P, t, 0.05), ctx.head), P.fov, 0 end,
 }
--- ═══════════════ SHOT TAMBAHAN: BALAP / WEDDING / SANTAI / ESTETIK / DANCE / SPIN / SMOOTH ═══════════════
-local function makeStyleShot(spec)
-return {
-cat = spec.cat or "BOTH",
-style = spec.style,
-face = spec.face or "SAMPING",
-weights = spec.weights or { idle = 2.5, walk = 3, run = 3.5, vehicle = 3.5 },
-enter = function(ctx, P)
-P.dir = ctx.moveDir
-P.phase = rr(-math.pi, math.pi)
-P.side = rr(-spec.sideRange, spec.sideRange)
-P.distance = rr(spec.distance[1], spec.distance[2]) * math.clamp(P.dm or 1, 0.75, 2.5)
-P.height = rr(spec.height[1], spec.height[2])
-P.fov = rr(spec.fov[1], spec.fov[2])
-seedSway(P, spec.swaySpeed or 0.55)
-end,
-update = function(P, t, dt, ctx)
-local dir = smoothDir(P, ctx, dt, spec.turnRate or 1.35)
-if dir.Magnitude < 0.05 then dir = Vector3.new(0, 0, -1) end
-local right = Vector3.new(-dir.Z, 0, dir.X)
-local u = math.clamp(t / math.max(S.cine.dur, 0.1), 0, 1)
-local e = smoothstep(u)
-local distance = P.distance * (1 + (spec.dolly or 0) * (e - 0.5))
-local pos
-if spec.path == "front" then
-pos = ctx.pos + dir * distance + right * P.side
-elseif spec.path == "side" then
-pos = ctx.pos + right * distance + dir * P.side
-elseif spec.path == "orbit" then
-local angle = P.phase + (spec.turns or 0.12) * math.pi * 2 * e
-local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
-pos = ctx.pos + radial * distance + dir * P.side
-elseif spec.path == "crane" then
-local angle = P.phase + (spec.turns or 0.12) * math.pi * 2 * e
-local radial = Vector3.new(math.cos(angle), 0, math.sin(angle))
-pos = ctx.pos + radial * distance + right * P.side
-else
-pos = ctx.pos - dir * distance + right * P.side
-end
-local rise = (spec.rise or 0) * (e - 0.5)
-pos = pos + Vector3.new(0, P.height + rise, 0) + sway(P, t, spec.swayAmp or 0.08)
-local lookAt = ctx.head + dir * (spec.lookForward or 0)
-local fov = math.clamp(P.fov + math.sin(e * math.pi) * (spec.fovBreath or 1.5), 26, 100)
-local cf = CFrame.lookAt(pos, lookAt) * CFrame.Angles(0, 0, math.rad(spec.roll or 0) * math.sin(e * math.pi))
-return cf, fov, closeDof(distance, spec.dofRange or 6)
-end,
-}
-end
-local STYLE_SHOTS = {
-{ name = "RACE · LOW CHASE", style = "BALAP", path = "chase", distance = { 7, 10 }, height = { 0.3, 0.8 }, fov = { 48, 55 }, sideRange = 2, dolly = -0.08, swayAmp = 0.04, turnRate = 2.2, fovBreath = 1.2 },
-{ name = "RACE · FRONT TRACK", style = "BALAP", path = "front", distance = { 9, 13 }, height = { 1, 2 }, fov = { 42, 50 }, sideRange = 2, dolly = 0.05, swayAmp = 0.04, turnRate = 2.4, fovBreath = 1 },
-{ name = "RACE · SIDE SLIDER", style = "BALAP", path = "side", distance = { 8, 11 }, height = { 0.8, 1.8 }, fov = { 48, 56 }, sideRange = 6, dolly = -0.04, swayAmp = 0.035, turnRate = 2.5, fovBreath = 1 },
-{ name = "WEDDING · SOFT AISLE DOLLY", style = "WEDDING", path = "dolly", distance = { 13, 18 }, height = { 2, 3 }, fov = { 52, 60 }, sideRange = 1.5, dolly = -0.28, swayAmp = 0.025, turnRate = 0.8, fovBreath = 0.7, lookForward = 0.2 },
-{ name = "WEDDING · SLOW PORTRAIT ORBIT", style = "WEDDING", path = "orbit", distance = { 8, 11 }, height = { 2, 2.8 }, fov = { 48, 55 }, sideRange = 0.8, turns = 0.12, swayAmp = 0.025, turnRate = 0.9, fovBreath = 0.8, dofRange = 8 },
-{ name = "WEDDING · GENTLE CRANE", style = "WEDDING", path = "crane", distance = { 14, 19 }, height = { 2, 3 }, fov = { 54, 62 }, sideRange = 1.2, turns = 0.08, rise = 3, swayAmp = 0.03, turnRate = 0.75, fovBreath = 0.8 },
-{ name = "SANTAI · LAZY ORBIT", style = "SANTAI", path = "orbit", distance = { 9, 13 }, height = { 1.4, 2.4 }, fov = { 52, 62 }, sideRange = 1, turns = 0.09, swayAmp = 0.07, turnRate = 0.8, fovBreath = 1.1 },
-{ name = "SANTAI · SHOULDER GLIDE", style = "SANTAI", path = "side", distance = { 7, 10 }, height = { 1.1, 2 }, fov = { 56, 64 }, sideRange = 3.2, dolly = 0.06, swayAmp = 0.06, turnRate = 1.05, fovBreath = 1 },
-{ name = "SANTAI · EASY PULLBACK", style = "SANTAI", path = "dolly", distance = { 9, 12 }, height = { 1.3, 2.2 }, fov = { 50, 58 }, sideRange = 1.2, dolly = 0.24, swayAmp = 0.05, turnRate = 0.85, fovBreath = 0.8 },
-{ name = "ESTETIK · GOLDEN REVEAL", style = "ESTETIK", path = "chase", distance = { 16, 22 }, height = { 2, 4 }, fov = { 46, 56 }, sideRange = 1.5, dolly = -0.22, rise = 1.2, swayAmp = 0.035, turnRate = 0.9, fovBreath = 1, roll = 1.5 },
-{ name = "ESTETIK · DUTCH DREAM ORBIT", style = "ESTETIK", path = "orbit", distance = { 8, 11 }, height = { 1.8, 2.7 }, fov = { 44, 52 }, sideRange = 0.8, turns = -0.16, swayAmp = 0.035, turnRate = 1, fovBreath = 1.2, roll = 3, dofRange = 8 },
-{ name = "ESTETIK · FLOATING CLOSE-UP", style = "ESTETIK", path = "front", distance = { 6, 8 }, height = { 1.3, 2.2 }, fov = { 34, 42 }, sideRange = 0.7, dolly = -0.12, swayAmp = 0.025, turnRate = 0.9, fovBreath = 0.5, dofRange = 9 },
-{ name = "DANCE · RHYTHM SIDE ARC", style = "DANSA", path = "orbit", distance = { 8, 11 }, height = { 1, 2.2 }, fov = { 44, 54 }, sideRange = 1.5, turns = 0.22, swayAmp = 0.07, turnRate = 1.7, fovBreath = 2 },
-{ name = "DANCE · GROOVE PUSH-IN", style = "DANSA", path = "dolly", distance = { 8, 12 }, height = { 0.8, 1.8 }, fov = { 40, 50 }, sideRange = 1, dolly = -0.22, swayAmp = 0.065, turnRate = 1.5, fovBreath = 2 },
-{ name = "DANCE · LOW ORBIT SWEEP", style = "DANSA", path = "orbit", distance = { 7, 10 }, height = { 0.4, 1.1 }, fov = { 46, 56 }, sideRange = 1.2, turns = 0.28, rise = 0.8, swayAmp = 0.07, turnRate = 1.7, fovBreath = 1.8 },
-{ name = "SPIN · SILK 360 ORBIT", style = "BERPUTAR", path = "orbit", distance = { 10, 13 }, height = { 1.5, 2.4 }, fov = { 48, 58 }, sideRange = 0.8, turns = 0.72, swayAmp = 0.025, turnRate = 1.15, fovBreath = 1, dofRange = 8 },
-{ name = "SPIN · HALF-SPIN REVEAL", style = "BERPUTAR", path = "orbit", distance = { 12, 16 }, height = { 2, 3 }, fov = { 48, 56 }, sideRange = 1, turns = 0.5, dolly = -0.12, rise = 1.2, swayAmp = 0.03, turnRate = 0.9, fovBreath = 1 },
-{ name = "SPIN · SPIRAL CRANE", style = "BERPUTAR", path = "crane", distance = { 12, 17 }, height = { 1, 2 }, fov = { 52, 62 }, sideRange = 1, turns = 0.36, rise = 4, swayAmp = 0.025, turnRate = 1, fovBreath = 1 },
-{ name = "SMOOTH · ULTRA DOLLY IN", style = "SMOOTH", path = "dolly", distance = { 13, 18 }, height = { 1.6, 2.5 }, fov = { 48, 58 }, sideRange = 0.7, dolly = -0.3, swayAmp = 0.018, turnRate = 0.65, fovBreath = 0.6, dofRange = 8 },
-{ name = "SMOOTH · FLOATING CRANE", style = "SMOOTH", path = "crane", distance = { 16, 22 }, height = { 1.5, 2.5 }, fov = { 54, 64 }, sideRange = 1, turns = 0.05, rise = 3.5, swayAmp = 0.02, turnRate = 0.55, fovBreath = 0.7 },
-{ name = "SMOOTH · PARALLAX TRACK", style = "SMOOTH", path = "side", distance = { 9, 13 }, height = { 1.4, 2.4 }, fov = { 50, 60 }, sideRange = 4, dolly = -0.08, swayAmp = 0.02, turnRate = 0.65, fovBreath = 0.8 },
-}
-for _, spec in ipairs(STYLE_SHOTS) do
-SHOTS[spec.name] = makeStyleShot(spec)
-end
-
--- ═══════════════ 5 SHOT TAMBAHAN (ACTION / ANIME / CINEMA / DANCE) ═══════════════
-SHOTS["ACTION · IMPACT SHAKE ZOOM"] = {
-	cat = "CLOSE",
-	style = "BALAP",
-	face = "DEPAN",
-	weights = { idle = 3.5, walk = 2.5, run = 2, vehicle = 1.5 },
-	enter = function(ctx, P)
-		P.dirMode = "look"
-		P.dir = ctx.look
-		P.d0 = rr(16, 20) * P.dm
-		P.d1 = rr(6.5, 8.5) * P.dm
-		P.h = rr(1.1, 1.7)
-		P.fov0 = rr(64, 72)
-		P.fov1 = rr(36, 44)
-		P.shakeAmp = rr(0.35, 0.55)
-		seedSway(P, 1.2)
-	end,
-	update = function(P, t, dt, ctx)
-		local face = smoothDir(P, ctx, dt, 2.5)
-		local k = smoothstep(t / math.max(S.cine.dur * 0.45, 0.1))
-		local decay = math.exp(-t * 3.2)
-		local shake = Vector3.new(
-			math.sin(t * 48) * P.shakeAmp * decay,
-			math.cos(t * 53) * P.shakeAmp * decay,
-			math.sin(t * 41) * P.shakeAmp * 0.5 * decay
-		)
-		local d = P.d0 + (P.d1 - P.d0) * k
-		local fov = P.fov0 + (P.fov1 - P.fov0) * k
-		local p = ctx.pos + face * d + Vector3.new(0, P.h, 0) + shake
-		return CFrame.lookAt(p, ctx.head), fov, closeDof(d, 4)
-	end,
-}
-
 SHOTS["ACTION · BULLET TIME MATRIX"] = {
-	cat = "BOTH",
-	style = "BERPUTAR",
-	face = "SAMPING",
-	weights = { idle = 3.5, walk = 2, run = 1.5, vehicle = 1 },
-	enter = function(ctx, P)
-		P.r = rr(9, 13) * P.dm
-		P.h0 = rr(0.4, 0.8)
-		P.h1 = rr(2.4, 3.2)
-		P.ang0 = rr(0, math.pi * 2)
-		P.swing = (math.random() < 0.5 and -1 or 1) * math.rad(rr(140, 175))
-		P.fov0 = rr(58, 66)
-		P.fov1 = rr(34, 42)
-		seedSway(P, 0.6)
-	end,
-	update = function(P, t, dt, ctx)
-		local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-		local ang = P.ang0 + P.swing * k
-		local h = P.h0 + (P.h1 - P.h0) * k
-		local fov = P.fov0 + (P.fov1 - P.fov0) * k
-		local p = ctx.pos + Vector3.new(math.cos(ang) * P.r, h, math.sin(ang) * P.r) + sway(P, t, 0.05)
-		return CFrame.lookAt(p, ctx.head), fov, closeDof(P.r, 5)
-	end,
+	cat = "BOTH", style = "BERPUTAR", weights = { idle = 3.5, walk = 2, run = 1.5, vehicle = 1 },
+	enter = function(ctx, P) P.r = rr(9, 13) * P.dm; P.h0 = rr(0.4, 0.8); P.h1 = rr(2.4, 3.2); P.ang0 = rr(0, math.pi * 2); P.swing = (math.random() < 0.5 and -1 or 1) * math.rad(rr(140, 175)); P.fov0 = rr(58, 66); P.fov1 = rr(34, 42); seedSway(P, 0.6) end,
+	update = function(P, t, dt, ctx) local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local ang = P.ang0 + P.swing * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos + Vector3.new(math.cos(ang) * P.r, h, math.sin(ang) * P.r) + sway(P, t, 0.05), ctx.head), P.fov0 + (P.fov1 - P.fov0) * k, closeDof(P.r, 5) end,
 }
-
 SHOTS["ANIME · SPEED LINE DASH"] = {
-	cat = "CLOSE",
-	style = "ESTETIK",
-	face = "DEPAN",
-	weights = { idle = 3.5, walk = 2.5, run = 2, vehicle = 1.5 },
-	enter = function(ctx, P)
-		P.dirMode = "look"
-		P.dir = ctx.look
-		P.side = (math.random() < 0.5 and -1 or 1)
-		P.ang0 = math.rad(135) * P.side
-		P.ang1 = math.rad(15) * P.side
-		P.r0 = rr(18, 24) * P.dm
-		P.r1 = rr(5.5, 7.5) * P.dm
-		P.h = rr(1.3, 1.9)
-		P.fov0 = rr(75, 85)
-		P.fov1 = rr(32, 38)
-		seedSway(P, 0.5)
-	end,
-	update = function(P, t, dt, ctx)
-		local face = smoothDir(P, ctx, dt, 2.2)
-		local k = smoothstep(t / math.max(S.cine.dur * 0.65, 0.1))
-		local ang = P.ang0 + (P.ang1 - P.ang0) * k
-		local r = P.r0 + (P.r1 - P.r0) * k
-		local dashDir = rotY(face, ang)
-		local p = ctx.pos + dashDir * r + Vector3.new(0, P.h, 0) + sway(P, t, 0.04)
-		local fov = P.fov0 + (P.fov1 - P.fov0) * k
-		return CFrame.lookAt(p, ctx.head), fov, closeDof(r, 4)
-	end,
+	cat = "CLOSE", style = "ESTETIK", weights = { idle = 3.5, walk = 2.5, run = 2, vehicle = 1.5 },
+	enter = function(ctx, P) P.dirMode = "look"; P.dir = ctx.look; P.side = (math.random() < 0.5 and -1 or 1); P.ang0 = math.rad(135) * P.side; P.ang1 = math.rad(15) * P.side; P.r0 = rr(18, 24) * P.dm; P.r1 = rr(5.5, 7.5) * P.dm; P.h = rr(1.3, 1.9); P.fov0 = rr(75, 85); P.fov1 = rr(32, 38); seedSway(P, 0.5) end,
+	update = function(P, t, dt, ctx) local face = smoothDir(P, ctx, dt, 2.2); local k = smoothstep(t / math.max(S.cine.dur * 0.65, 0.1)); local ang = P.ang0 + (P.ang1 - P.ang0) * k; local r = P.r0 + (P.r1 - P.r0) * k; return CFrame.lookAt(ctx.pos + rotY(face, ang) * r + Vector3.new(0, P.h, 0) + sway(P, t, 0.04), ctx.head), P.fov0 + (P.fov1 - P.fov0) * k, closeDof(r, 4) end,
 }
-
 SHOTS["CINEMA · TOP-DOWN SPIRAL"] = {
-	cat = "BOTH",
-	style = "BERPUTAR",
-	face = "ATAS",
-	weights = { idle = 3, walk = 2, run = 1.5, vehicle = 1.5 },
-	enter = function(ctx, P)
-		P.r0 = rr(4, 6) * P.dm
-		P.r1 = rr(1.5, 2.5) * P.dm
-		P.h0 = rr(16, 22)
-		P.h1 = rr(6, 9)
-		P.ang = rr(0, math.pi * 2)
-		P.spd = (math.random() < 0.5 and -1 or 1) * math.rad(rr(45, 65))
-		P.fov = rr(50, 60)
-		seedSway(P, 0.5)
-	end,
-	update = function(P, t, dt, ctx)
-		P.ang = P.ang + P.spd * dt
-		local k = smoothstep(t / math.max(S.cine.dur, 0.1))
-		local r = P.r0 + (P.r1 - P.r0) * k
-		local h = P.h0 + (P.h1 - P.h0) * k
-		local p = ctx.pos + Vector3.new(math.cos(P.ang) * r, h, math.sin(P.ang) * r)
-		return CFrame.lookAt(p, ctx.head), P.fov, closeDof(h, 6)
-	end,
+	cat = "BOTH", style = "BERPUTAR", weights = { idle = 3, walk = 2, run = 1.5, vehicle = 1.5 },
+	enter = function(ctx, P) P.r0 = rr(4, 6) * P.dm; P.r1 = rr(1.5, 2.5) * P.dm; P.h0 = rr(16, 22); P.h1 = rr(6, 9); P.ang = rr(0, math.pi * 2); P.spd = (math.random() < 0.5 and -1 or 1) * math.rad(rr(45, 65)); P.fov = rr(50, 60); seedSway(P, 0.5) end,
+	update = function(P, t, dt, ctx) P.ang = P.ang + P.spd * dt; local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local r = P.r0 + (P.r1 - P.r0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos + Vector3.new(math.cos(P.ang) * r, h, math.sin(P.ang) * r), ctx.head), P.fov, closeDof(h, 6) end,
 }
-
 SHOTS["DANCE · FIGURE-8 LOOP"] = {
-	cat = "CLOSE",
-	style = "DANSA",
-	face = "DEPAN",
-	weights = { idle = 4.5, walk = 1.5, run = 0.8, vehicle = 0.5 },
-	dmK = 0.55,
-	enter = function(ctx, P)
-		P.dirMode = "look"
-		P.dir = ctx.look
-		P.dMid = rr(8.5, 11) * P.dm
-		P.dAmp = rr(1.8, 2.6)
-		P.wAmp = rr(3.5, 5) * P.dm
-		P.hMid = rr(1.5, 2.1)
-		P.hAmp = rr(0.4, 0.7)
-		P.hz = rr(0.45, 0.65)
-		P.fov = rr(44, 52)
-		seedSway(P, 0.6)
-	end,
-	update = function(P, t, dt, ctx)
-		local face = smoothDir(P, ctx, dt, 2)
-		local perp = Vector3.new(-face.Z, 0, face.X)
-		local ph = t * math.pi * 2 * P.hz
-		local lateral = math.sin(ph) * P.wAmp
-		local depth = P.dMid + math.sin(ph * 2) * P.dAmp
-		local h = P.hMid + math.cos(ph * 2) * P.hAmp
-		local p = ctx.pos + face * depth + perp * lateral + Vector3.new(0, h, 0) + sway(P, t, 0.05)
-		return CFrame.lookAt(p, ctx.head), P.fov, closeDof(depth, 5)
-	end,
+	cat = "CLOSE", style = "DANSA", weights = { idle = 4.5, walk = 1.5, run = 0.8, vehicle = 0.5 }, dmK = 0.55,
+	enter = function(ctx, P) P.dirMode = "look"; P.dir = ctx.look; P.dMid = rr(8.5, 11) * P.dm; P.dAmp = rr(1.8, 2.6); P.wAmp = rr(3.5, 5) * P.dm; P.hMid = rr(1.5, 2.1); P.hAmp = rr(0.4, 0.7); P.hz = rr(0.45, 0.65); P.fov = rr(44, 52); seedSway(P, 0.6) end,
+	update = function(P, t, dt, ctx) local face = smoothDir(P, ctx, dt, 2); local perp = Vector3.new(-face.Z, 0, face.X); local ph = t * math.pi * 2 * P.hz; local lateral = math.sin(ph) * P.wAmp; local depth = P.dMid + math.sin(ph * 2) * P.dAmp; local h = P.hMid + math.cos(ph * 2) * P.hAmp; return CFrame.lookAt(ctx.pos + face * depth + perp * lateral + Vector3.new(0, h, 0) + sway(P, t, 0.05), ctx.head), P.fov, closeDof(depth, 5) end,
 }
-
--- ═══════════════ DETEKSI KERUMUNAN & PEMILIH SHOT ═══════════════
-local function crowdCount(root)
-if not root then
-return 0
+local function makeStyleShot(spec)
+	return {
+		cat = spec.cat or "BOTH", style = spec.style,
+		weights = spec.weights or { idle = 2.5, walk = 3, run = 3.5, vehicle = 3.5 },
+		enter = function(ctx, P)
+			P.dir = ctx.moveDir; P.phase = rr(-math.pi, math.pi); P.side = rr(-spec.sideRange, spec.sideRange)
+			P.distance = rr(spec.distance[1], spec.distance[2]) * math.clamp(P.dm or 1, 0.75, 2.5)
+			P.height = rr(spec.height[1], spec.height[2]); P.fov = rr(spec.fov[1], spec.fov[2])
+			seedSway(P, spec.swaySpeed or 0.55)
+		end,
+		update = function(P, t, dt, ctx)
+			local dir = smoothDir(P, ctx, dt, spec.turnRate or 1.35)
+			if dir.Magnitude < 0.05 then dir = Vector3.new(0, 0, -1) end
+			local right = Vector3.new(-dir.Z, 0, dir.X)
+			local e = smoothstep(math.clamp(t / math.max(S.cine.dur, 0.1), 0, 1))
+			local distance = P.distance * (1 + (spec.dolly or 0) * (e - 0.5))
+			local pos
+			if spec.path == "front" then pos = ctx.pos + dir * distance + right * P.side
+			elseif spec.path == "side" then pos = ctx.pos + right * distance + dir * P.side
+			elseif spec.path == "orbit" then local a = P.phase + (spec.turns or 0.12) * math.pi * 2 * e; pos = ctx.pos + Vector3.new(math.cos(a), 0, math.sin(a)) * distance + dir * P.side
+			elseif spec.path == "crane" then local a = P.phase + (spec.turns or 0.12) * math.pi * 2 * e; pos = ctx.pos + Vector3.new(math.cos(a), 0, math.sin(a)) * distance + right * P.side
+			else pos = ctx.pos - dir * distance + right * P.side end
+			pos = pos + Vector3.new(0, P.height + (spec.rise or 0) * (e - 0.5), 0) + sway(P, t, spec.swayAmp or 0.08)
+			local fov = math.clamp(P.fov + math.sin(e * math.pi) * (spec.fovBreath or 1.5), 26, 100)
+			return CFrame.lookAt(pos, ctx.head + dir * (spec.lookForward or 0)) * CFrame.Angles(0, 0, math.rad(spec.roll or 0) * math.sin(e * math.pi)), fov, closeDof(distance, spec.dofRange or 6)
+		end,
+	}
 end
-local origin = root.Position
-local n = 0
-local seen = {}
-for _, pl in ipairs(Players:GetPlayers()) do
-local c = pl.Character
-if c then
-seen[c] = true
-if pl ~= LP then
-local r = getRoot(c)
-if r and (r.Position - origin).Magnitude <= CFG.CrowdRadius then
-n = n + 1
-end
-end
-end
-end
-for _, obj in ipairs(workspace:GetChildren()) do
-if obj:IsA("Model") and not seen[obj] then
-local hum = obj:FindFirstChildOfClass("Humanoid")
-local r = getRoot(obj)
-if hum and hum.Health > 0 and r and (r.Position - origin).Magnitude <= CFG.CrowdRadius then
-n = n + 1
-end
-end
-end
-return n
-end
-local FACE_W = { DEPAN = 0.55, SAMPING = 0.2, BELAKANG = 0.2, ATAS = 0.05 }
-local FACE_ORDER = { "DEPAN", "SAMPING", "BELAKANG", "ATAS" }
-local function pickFaceShot(lib, bobotFn, last, W, ORDER)
-W = W or FACE_W
-ORDER = ORDER or FACE_ORDER
-local groups, gtot = {}, {}
-for _, g in ipairs(ORDER) do
-groups[g] = {}
-gtot[g] = 0
-end
-for name, def in pairs(lib) do
-local w = bobotFn(name, def) or 0
-if w > 0 and name ~= last then
-local g = def.face or ORDER[1]
-if not groups[g] then
-g = ORDER[1]
-end
-table.insert(groups[g], { name = name, w = w })
-gtot[g] = gtot[g] + w
-end
-end
-local avail, atot = {}, 0
-for _, g in ipairs(ORDER) do
-if gtot[g] > 0 then
-avail[g] = W[g]
-atot = atot + W[g]
-end
-end
-if atot <= 0 then
-return nil
-end
-local roll = math.random() * atot
-local chosen = nil
-for _, g in ipairs(ORDER) do
-if avail[g] then
-roll = roll - avail[g]
-if roll <= 0 then
-chosen = g
-break
-end
-end
-end
-chosen = chosen or ORDER[1]
-local pool, total = groups[chosen], gtot[chosen]
-if #pool == 0 or total <= 0 then
-return nil
-end
-local r2 = math.random() * total
-for _, it in ipairs(pool) do
-r2 = r2 - it.w
-if r2 <= 0 then
-return it.name
-end
-end
-return pool[1].name
-end
-local function pickShot(cat)
-local ctx = cineCtx()
-local name = pickFaceShot(SHOTS, function(n, def)
-if not (def.cat == cat or def.cat == "BOTH") then
-return 0
-end
-if def.far and not CFG.FarShots then
-return 0
-end
-return def.weights[ctx.context] or 0
-end, S.cine.lastName, FACE_W, FACE_ORDER)
-if name then
-return name
-end
-local pool, total = {}, 0
-for name2, def in pairs(SHOTS) do
-local w = (def.cat == cat or def.cat == "BOTH") and (def.weights[ctx.context] or 0) or 0
-if def.far and not CFG.FarShots then
-w = 0
-end
-if w > 0 then
-table.insert(pool, { name = name2, w = w })
-total = total + w
-end
-end
-if #pool == 0 then
-return "SLOW ORBIT 180"
-end
-local roll = math.random() * total
-for _, it in ipairs(pool) do
-roll = roll - it.w
-if roll <= 0 then
-return it.name
-end
-end
-return pool[1].name
-end
--- ═══════════════ PILIH SHOT MANUAL MULTI-SELECT (v1.0.15.1) ═══════════════
+local SELECTED_STYLE_SPECS = {
+	{ name = "SANTAI · LAZY ORBIT", style = "SANTAI", path = "orbit", distance = { 9, 13 }, height = { 1.4, 2.4 }, fov = { 52, 62 }, sideRange = 1, turns = 0.09, swayAmp = 0.07, turnRate = 0.8, fovBreath = 1.1 },
+	{ name = "SANTAI · SHOULDER GLIDE", style = "SANTAI", path = "side", distance = { 7, 10 }, height = { 1.1, 2 }, fov = { 56, 64 }, sideRange = 3.2, dolly = 0.06, swayAmp = 0.06, turnRate = 1.05, fovBreath = 1 },
+	{ name = "SPIN · SILK 360 ORBIT", style = "BERPUTAR", path = "orbit", distance = { 10, 13 }, height = { 1.5, 2.4 }, fov = { 48, 58 }, sideRange = 0.8, turns = 0.72, swayAmp = 0.025, turnRate = 1.15, fovBreath = 1, dofRange = 8 },
+	{ name = "SMOOTH · FLOATING CRANE", style = "SMOOTH", path = "crane", distance = { 16, 22 }, height = { 1.5, 2.5 }, fov = { 54, 64 }, sideRange = 1, turns = 0.05, rise = 3.5, swayAmp = 0.02, turnRate = 0.55, fovBreath = 0.7 },
+	{ name = "ACTION · KNEE SLIDE TRACK", style = "BALAP", path = "side", distance = { 5, 7 }, height = { 0.2, 0.5 }, fov = { 55, 65 }, sideRange = 5, dolly = -0.15, swayAmp = 0.08, turnRate = 2.8, roll = -4 },
+	{ name = "ACTION · OVERHEAD HELICOPTER", style = "BALAP", path = "orbit", distance = { 18, 25 }, height = { 10, 15 }, fov = { 50, 60 }, sideRange = 2, turns = 0.45, swayAmp = 0.09, turnRate = 1.5 },
+	{ name = "HORROR · SHADOW PEEK", style = "HORROR", path = "orbit", distance = { 7, 10 }, height = { 0.5, 1.0 }, fov = { 36, 44 }, sideRange = 1.8, turns = -0.14, swayAmp = 0.04, turnRate = 0.8 },
+	{ name = "ANIME · SKY DROP LANDING", style = "ANIME", path = "crane", distance = { 8, 12 }, height = { 6, 9 }, fov = { 52, 62 }, sideRange = 1.2, turns = 0.1, rise = -5.5, swayAmp = 0.06, turnRate = 2.2 },
+	{ name = "HERO · STATUE LOW ORBIT", style = "ANIME", path = "orbit", distance = { 7, 9 }, height = { 0.3, 0.7 }, fov = { 44, 52 }, sideRange = 0.6, turns = 0.25, swayAmp = 0.02, turnRate = 1.1 },
+	{ name = "WEDDING · SUNSET SILHOUETTE ARC", style = "WEDDING", path = "orbit", distance = { 14, 18 }, height = { 1.2, 1.8 }, fov = { 54, 62 }, sideRange = 1.5, turns = -0.2, swayAmp = 0.025, turnRate = 0.7 },
+	{ name = "SMOOTH · PENDULUM SWING", style = "SMOOTH", path = "orbit", distance = { 10, 14 }, height = { 1.8, 2.5 }, fov = { 48, 56 }, sideRange = 1.0, turns = -0.22, swayAmp = 0.02, turnRate = 0.75 },
+	{ name = "SMOOTH · ZENITH DESCEND", style = "SMOOTH", path = "crane", distance = { 11, 15 }, height = { 7.0, 9.5 }, fov = { 52, 60 }, sideRange = 0.8, turns = 0.15, rise = -4.5, swayAmp = 0.015, turnRate = 0.65 },
+}
+for _, spec in ipairs(SELECTED_STYLE_SPECS) do SHOTS[spec.name] = makeStyleShot(spec) end
 local SHOT_CATEGORIES = {
-{ id = "BALAP", label = "🏁 BALAP" },
-{ id = "WEDDING", label = "💍 WEDDING" },
-{ id = "SANTAI", label = "☁ SANTAI" },
-{ id = "ESTETIK", label = "✦ ESTETIK" },
-{ id = "SMOOTH", label = "〰 SMOOTH" },
-{ id = "CLOSE", label = "🎯 CLOSE (DEKAT)" },
-{ id = "BOTH",  label = "🎬 BOTH (FLEKSIBEL)" },
-{ id = "WIDE",  label = "🌄 WIDE (JAUH)" },
-{ id = "FAR",   label = "🛰️ FAR (DRONE/TELE)" },
+	{ id = "BALAP", label = "🏁 BALAP & ACTION" }, { id = "HORROR", label = "👻 HORROR" },
+	{ id = "ANIME", label = "⚡ ANIME & HERO" }, { id = "DANSA", label = "💃 DANSA" },
+	{ id = "BERPUTAR", label = "🔄 BERPUTAR" }, { id = "WEDDING", label = "💍 WEDDING" },
+	{ id = "SANTAI", label = "☁ SANTAI" }, { id = "ESTETIK", label = "✦ ESTETIK" },
+	{ id = "SMOOTH", label = "〰 SMOOTH" }, { id = "CLOSE", label = "🎯 CLOSE (DEKAT)" },
+	{ id = "BOTH", label = "🎬 BOTH (FLEKSIBEL)" }, { id = "FAR", label = "🛰️ FAR (DRONE/TELE)" },
 }
-local function isDanceShot(name)
-return name and (
-name == "DANCE ORBIT CLOSE" or name == "BOUNCE PUSH-IN" or
-name == "360 SPIN BASS DROP" or name == "LOW HERO BOB" or
-name == "WHIP SPIN ORBIT" or name == "DUTCH DANCE SPIN" or
-name == "PULSE DOLLY LOOP" or name == "CRANE GROOVE RISE"
-)
-end
 local function getShotCategory(name, def)
-if def.style then return def.style end
-if isDanceShot(name) then return "DANSA" end
-if def.far then return "FAR" end
-if def.cat == "WIDE" then return "WIDE" end
-return def.cat or "BOTH"
+	if def.style then return def.style end
+	if def.far then return "FAR" end
+	return def.cat or "BOTH"
 end
--- Buang 12 shot kategori Dance dan 5 shot kategori Berputar dari
--- auto-pool, pemilih manual, serta hitungan jumlah shot.
-for name, def in pairs(SHOTS) do
-local category = getShotCategory(name, def)
-if category == "DANSA" or category == "BERPUTAR" then
-SHOTS[name] = nil
+local function countTotalShots()
+	local n = 0
+	for _ in pairs(SHOTS) do n = n + 1 end
+	return n
 end
+local function pickAutoShot()
+	local ctx = cineCtx()
+	local pool, total = {}, 0
+	for name, def in pairs(SHOTS) do
+		local w = (def.weights and def.weights[ctx.context]) or 2
+		if name == S.cine.lastName then w = w * 0.1 end
+		if w > 0 then table.insert(pool, { name = name, w = w }); total = total + w end
+	end
+	if #pool == 0 then return "DOLLY PULL-OUT" end
+	local roll = math.random() * total
+	for _, it in ipairs(pool) do
+		roll = roll - it.w
+		if roll <= 0 then return it.name end
+	end
+	return pool[1].name
 end
 function toggleManualShot(name)
 if not name or not SHOTS[name] then return end
@@ -4749,6 +3621,7 @@ S.cine.loopTransition = nil
 local ctx = cineCtx()
 local name
 if #S.cine.manualShots > 0 then
+-- MULTI-SELECT: pilih acak dari yang dipilih (hindari beruntun sama)
 local list = S.cine.manualShots
 local pool = {}
 for _, n in ipairs(list) do
@@ -4759,20 +3632,20 @@ end
 if #pool == 0 then pool = list end
 name = pool[math.random(1, #pool)]
 else
-local crowd = crowdCount(ctx.root)
-local cat = (crowd >= 2) and "WIDE" or "CLOSE"
-name = pickShot(cat)
+-- AUTO: pickAutoShot memakai bobot per konteks (idle/walk/run/vehicle)
+name = pickAutoShot()
 end
 local def = SHOTS[name]
 S.cine.name = name
 S.cine.lastName = name
 S.cine.def = def
 S.cine.t = 0
+-- v1.0.28 ping-pong: arah waktu. +1 = maju, -1 = mundur. Mulai maju.
+S.cine.tdir = 1
 S.cine.dur = math.clamp(CFG.CineTempo + rr(-1.2, 1.2), 2.5, 10)
 S.cine.char = ctx.char
-S.cine.crowd = crowdCount(ctx.root)
-local raw = math.min((ctx.distK or 1) * (1 + math.min(S.cine.crowd, 6) * 0.12), 2.1)
-S.cine.P = { crowd = S.cine.crowd, dm = 1 + (raw - 1) * (def.dmK or 1), wide = false }
+local raw = math.min((ctx.distK or 1), 1.8)
+S.cine.P = { dm = 1 + (raw - 1) * (def.dmK or 1) }
 S.cine.lens = nil
 if CFG.LensPool and #S.cine.manualShots == 0 then
 local roll = math.random() * 100
@@ -4813,9 +3686,25 @@ local ctx = cineCtx(dt)
 if not ctx.root then
 return
 end
-S.cine.t = S.cine.t + dt
-if ctx.char ~= S.cine.char or S.cine.t >= S.cine.dur then
-local blendSingleLoop = ctx.char == S.cine.char and S.cine.t >= S.cine.dur and #S.cine.manualShots == 1
+-- v1.0.28 PING-PONG: bila TEPAT 1 shot terpilih (#manualShots==1) dan
+-- karakter tidak berganti, waktu dimajukan/dimundurkan bolak-balik sesuai
+-- durasi — tidak ada restart dari 0. Untuk AUTO atau multi-select, kelakuan
+-- lama dipertahankan: t capai dur -> ganti shot baru (restart t=0).
+local singleLocked = #S.cine.manualShots == 1
+S.cine.tdir = S.cine.tdir or 1
+S.cine.t = (S.cine.t or 0) + dt * S.cine.tdir
+if singleLocked and ctx.char == S.cine.char then
+-- pantul waktu di batas 0..dur
+if S.cine.t >= S.cine.dur then
+S.cine.t = S.cine.dur - (S.cine.t - S.cine.dur)
+S.cine.tdir = -1
+elseif S.cine.t <= 0 then
+S.cine.t = -S.cine.t
+S.cine.tdir = 1
+end
+S.cine.t = math.clamp(S.cine.t, 0, S.cine.dur)
+elseif ctx.char ~= S.cine.char or S.cine.t >= S.cine.dur then
+local blendSingleLoop = ctx.char == S.cine.char and S.cine.t >= S.cine.dur and not singleLocked
 local previousCFrame = Camera.CFrame
 local previousFov = Camera.FieldOfView
 startShot()
@@ -5019,7 +3908,7 @@ function setMaster(on)
 S.master = on and true or false
 S.uiHidden = false
 if UI.sub then
-UI.sub.Text = S.master and "v1.0.27 · MASTER ON · 1/2/3 = MODE" or "v1.0.27 · CAPSLOCK OFF — keybind kamera terkunci"
+UI.sub.Text = S.master and "v1.0.28 · MASTER ON · 1/2/3 = MODE" or "v1.0.28 · CAPSLOCK OFF — keybind kamera terkunci"
 end
 if S.master then
 S.gerakMode = nil
@@ -5490,7 +4379,7 @@ gui:Destroy()
 end)
 _G.CAMERA_V101_UNLOAD = nil
 _G.SIIILAU_CAM_UNLOAD = nil
-print("[CAMERA v1.0.27] script dihapus — sampai jumpa!")
+print("[CAMERA v1.0.28] script dihapus — sampai jumpa!")
 end
 _G.CAMERA_V101_UNLOAD = unloadAll
 -- ═══════════════ INISIALISASI ═══════════════
