@@ -1,6 +1,6 @@
 --[[
 ═══════════════════════════════════════════════
-CAMERA · v1.1.0  —  ALL-IN-ONE CINEMATIC CAMERA
+CAMERA · v1.2.0  —  ALL-IN-ONE CINEMATIC CAMERA
 v1.0.29 — ATURAN CINE BARU: minimal 2 shot pilihan, pergantian langsung
 CUT, semua timeline shot berjalan maju satu arah, tanpa AUTO dan ping-pong.
 v1.0.27 — SYNC KE AKU (multi-select) + tab dipecah (TAMPILAN/SISTEM).
@@ -81,8 +81,10 @@ CrowdRadius = 24,
 Letterbox = true,
 	AutoIdleEmote = false,
 	AutoIdleEmoteNames = {},
-	OverlayMode = "OFF",
+	OverlayMode = "WATER",
 	OverlayColorName = "Biru",
+	Watermark = false,
+	WatermarkText = "Shot by : SILAU",
 FrameColor = Color3.fromRGB(65, 155, 235),
 FrameColorName = "Biru",
 AntiClip  = true,
@@ -101,8 +103,8 @@ SlowMult      = 0.25,
 ModeBlend     = 0.5,
 ExitBlend     = 0.45,
 LensPool      = true,
-CineFovMin    = 30,
-CineFovMax    = 70,
+CineFovMin    = 70,
+CineFovMax    = 90,
 FarShots      = true,
 MouseSens     = 0.25,
 SelfFlyDist   = 8,
@@ -203,7 +205,7 @@ dofK = 0,
 focusDist = 10,
 smCf = nil,
 distK = nil,
-manualShots = {},
+manualShots = { "WEDDING · SUNSET SILHOUETTE ARC" },
 },
 foto = {
 dof = false,
@@ -556,6 +558,7 @@ ZIndex = 100,
 }, gui)
 corner(UI.cursorDot, 999)
 stroke(UI.cursorDot, Color3.new(1, 1, 1), 1, 0.05)
+UI.watermark = new("TextLabel", { AnchorPoint=Vector2.new(0,1), Position=UDim2.new(0,18,1,-16), Size=UDim2.new(0,220,0,24), BackgroundTransparency=1, Text=CFG.WatermarkText, TextColor3=Color3.fromRGB(240,245,255), TextTransparency=0.12, TextStrokeColor3=Color3.new(0,0,0), TextStrokeTransparency=0.35, Font=Enum.Font.GothamMedium, TextSize=13, TextXAlignment=Enum.TextXAlignment.Left, Visible=false, ZIndex=50 }, gui)
 
 local function updateCameraCursor()
 if not UI.cursorDot or not UI.cursorDot.Parent then return end
@@ -724,6 +727,10 @@ BackgroundTransparency = 1,
 Visible = false,
 LayoutOrder = 5,
 ZIndex = 6,
+}, UI.body)
+UI.tabSYNC = new("Frame", {
+Size = UDim2.new(1, -20, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+BackgroundTransparency = 1, Visible = false, LayoutOrder = 6, ZIndex = 6,
 }, UI.body)
 UI.tabEFEK = new("Frame", {
 Size = UDim2.new(1, -20, 0, 0),
@@ -1102,7 +1109,7 @@ dangerBtn:FindFirstChildOfClass("UIStroke").Color = CFG.DANGER
 new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, UI.tabTAMPILAN)
 pad(UI.tabTAMPILAN, 2, 8, 0, 0)
 secLabel(UI.tabTAMPILAN, "Bingkai & Cahaya", 1)
-UI.tg.Letterbox = makeToggle(UI.tabTAMPILAN, "BINGKAI SCI-FI ATAS/BAWAH (SEMUA MODE)", CFG.Letterbox, function(state)
+UI.tg.Letterbox = makeToggle(UI.tabTAMPILAN, "OVERLAY AIR ANIMASI (SEMUA MODE)", CFG.Letterbox, function(state)
 CFG.Letterbox = state
 applyLetterbox()
 end, 2)
@@ -1124,7 +1131,7 @@ UI.frameColorLabel = new("TextLabel", {
     BackgroundTransparency = 1,
     Size = UDim2.new(1, 0, 0, 22),
     Font = Enum.Font.GothamMedium,
-    Text = "BINGKAI SCI-FI · " .. CFG.FrameColorName,
+    Text = "AIR · " .. CFG.FrameColorName,
     TextColor3 = CFG.TXT,
     TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1225,8 +1232,10 @@ pad(UI.tabEFEK, 2, 8, 0, 0)
 secLabel(UI.tabEFEK, "Cinematic Overlay", 1)
 UI.overlayStatus = new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), Font = Enum.Font.GothamMedium, Text = "Pilih efek API atau AIR", TextColor3 = CFG.TXT_DIM, TextSize = 10, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, ZIndex = 6 }, UI.tabEFEK)
 UI.overlayOffBtn = makePill(UI.tabEFEK, "OVERLAY · OFF", 32, 3, function() CFG.OverlayMode = "OFF"; applyLetterbox(); end)
-UI.overlayFireBtn = makePill(UI.tabEFEK, "OVERLAY · API", 32, 4, function() CFG.OverlayMode = "FIRE"; applyLetterbox(); end)
-UI.overlayWaterBtn = makePill(UI.tabEFEK, "OVERLAY · AIR", 32, 5, function() CFG.OverlayMode = "WATER"; applyLetterbox(); end)
+UI.overlayFireBtn = makePill(UI.tabEFEK, "OVERLAY · API (NONAKTIF)", 32, 4, function() CFG.OverlayMode = "WATER"; applyLetterbox(); end)
+UI.overlayFireBtn.Visible = false
+UI.overlayWaterBtn = makePill(UI.tabEFEK, "AIR · ON/OFF", 32, 5, function() CFG.OverlayMode = (CFG.OverlayMode == "WATER") and "OFF" or "WATER"; applyLetterbox(); end)
+UI.watermarkToggle = makeToggle(UI.tabEFEK, "WATERMARK · Shot by : SILAU", CFG.Watermark, function(state) CFG.Watermark = state end, 6)
 secLabel(UI.tabEFEK, "24 Warna Overlay", 6)
 local OVERLAY_COLORS = {
  {name="Merah", color=Color3.fromRGB(235,55,65)}, {name="Jingga", color=Color3.fromRGB(245,115,30)}, {name="Kuning", color=Color3.fromRGB(245,205,45)}, {name="Emas", color=Color3.fromRGB(220,155,35)},
@@ -1629,7 +1638,7 @@ UI.emoteSyncControls = new("Frame", {
     Size = UDim2.new(1, 0, 0, 30),
     LayoutOrder = 5,
     ZIndex = 6,
-}, UI.tabEMOTE)
+}, UI.tabSYNC)
 UI.emoteSyncPickBtn = new("TextButton", {
     Size = UDim2.new(0.62, -3, 1, 0),
     BackgroundColor3 = CFG.BGCard,
@@ -1666,7 +1675,7 @@ UI.emotePlayerList = new("ScrollingFrame", {
     ScrollBarImageColor3 = CFG.Neon2,
     LayoutOrder = 6,
     ZIndex = 6,
-}, UI.tabEMOTE)
+}, UI.tabSYNC)
 corner(UI.emotePlayerList, 8)
 stroke(UI.emotePlayerList, CFG.Neon2, 1, 0.7)
 pad(UI.emotePlayerList, 4, 4, 4, 4)
@@ -1685,7 +1694,9 @@ UI.emoteNow = new("TextLabel", {
 }, UI.tabEMOTE)
 -- v1.0.27: SYNC KE AKU (multi-select) — pilih beberapa pemain, tekan tombol,
 -- emote yang sedang kamu mainkan akan di-copy ke mereka (visual di layarmu).
-secLabel(UI.tabEMOTE, "SYNC KE AKU (Multi-Select)", 81)
+new("UIListLayout", { Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder }, UI.tabSYNC)
+pad(UI.tabSYNC, 2, 8, 0, 0)
+secLabel(UI.tabSYNC, "SYNC KE AKU (Multi-Select)", 1)
 UI.syncakuList = new("ScrollingFrame", {
     BackgroundColor3 = CFG.BGCard,
     BackgroundTransparency = 0.45,
@@ -1698,12 +1709,12 @@ UI.syncakuList = new("ScrollingFrame", {
     ScrollBarImageColor3 = CFG.Neon2,
     LayoutOrder = 82,
     ZIndex = 6,
-}, UI.tabEMOTE)
+}, UI.tabSYNC)
 corner(UI.syncakuList, 8)
 stroke(UI.syncakuList, CFG.Neon2, 1, 0.7)
 pad(UI.syncakuList, 4, 4, 4, 4)
 new("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, UI.syncakuList)
-UI.syncakuApplyBtn = makePill(UI.tabEMOTE, "SYNC KE AKU  ·  0 TERPILIH", 34, 83, function()
+UI.syncakuApplyBtn = makePill(UI.tabSYNC, "SYNC KE AKU  ·  0 TERPILIH", 34, 83, function()
     if UI_syncakuApplyToggle then UI_syncakuApplyToggle() end
 end)
 syncakuRefreshList = function()
@@ -2374,6 +2385,7 @@ local tabDefs = {
 { id = "CAM",      f = UI.tabCAM },
 { id = "TARGET",   f = UI.tabTARGET },
 { id = "EMOTE",    f = UI.tabEMOTE },
+	{ id = "SYNC",     f = UI.tabSYNC },
 { id = "TAMPILAN", f = UI.tabTAMPILAN },
 { id = "SISTEM",   f = UI.tabSISTEM },
 	{ id = "EFEK",     f = UI.tabEFEK },
@@ -2401,12 +2413,13 @@ local shortLabel = ({
     CAM = "CAM",
     TARGET = "TARGET",
     EMOTE = "EMOTE",
+    SYNC = "SYNC",
     TAMPILAN = "TAMPIL",
     SISTEM = "SISTEM",
     EFEK = "EFEK",
 })[td.id] or td.id
 local b = new("TextButton", {
-Size = UDim2.new(1/6, -3, 0, 28),
+Size = UDim2.new(1/7, -3, 0, 28),
 BackgroundColor3 = CFG.BGCard,
 BackgroundTransparency = 0.2,
 BorderSizePixel = 0,
@@ -2516,20 +2529,22 @@ TweenService:Create(UI.flash, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.Ea
 end
 function applyLetterbox()
 local modeOn = (S.mode ~= "NONE")
-local on = modeOn and CFG.Letterbox
+local on = modeOn and CFG.Letterbox and CFG.OverlayMode == "WATER"
 local target = on and 58 or 0
 local color = CFG.FrameColor or Color3.fromRGB(65, 155, 235)
 if UI.overlayStatus then UI.overlayStatus.Text = "Efek: " .. tostring(CFG.OverlayMode) .. " · Warna: " .. tostring(CFG.OverlayColorName) .. " · api/air bergerak saat kamera aktif" end
 local light = color:Lerp(Color3.new(1, 1, 1), 0.48)
-local railDark = Color3.fromRGB(8, 19, 33)
-local railLight = Color3.fromRGB(22, 46, 70)
+local railDark = color:Lerp(Color3.fromRGB(8, 19, 33), 0.38)
+local railLight = color:Lerp(Color3.new(1, 1, 1), 0.30)
 UI.lbT.BackgroundColor3 = railDark
 UI.lbB.BackgroundColor3 = railDark
 if UI.lbTGradient then UI.lbTGradient.Color = ColorSequence.new(railDark, railLight) end
 if UI.lbBGradient then UI.lbBGradient.Color = ColorSequence.new(railDark, railLight) end
 for _, accent in ipairs(UI.frameAccents or {}) do
-    if accent and accent.Parent then accent.BackgroundColor3 = color end
+    if accent and accent.Parent then accent.Visible = false end
 end
+if UI.lbTEdge then UI.lbTEdge.BackgroundTransparency = 1 end
+if UI.lbBEdge then UI.lbBEdge.BackgroundTransparency = 1 end
 if UI.lbTEdge then UI.lbTEdge.BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.72) end
 if UI.lbBEdge then UI.lbBEdge.BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.72) end
 local tw = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -3039,10 +3054,10 @@ CFG.TeleDist = 7
 if UI.speedSlider then UI.speedSlider.Set(45) end
 if UI.fovSlider then UI.fovSlider.Set(70) end
 if UI.teleSlider then UI.teleSlider.Set(7) end
-CFG.CineFovMin = 30
-CFG.CineFovMax = 70
-if UI.fovMinSlider then UI.fovMinSlider.Set(30) end
-if UI.fovMaxSlider then UI.fovMaxSlider.Set(70) end
+CFG.CineFovMin = 70
+CFG.CineFovMax = 90
+if UI.fovMinSlider then UI.fovMinSlider.Set(70) end
+if UI.fovMaxSlider then UI.fovMaxSlider.Set(90) end
 CFG.CineTempo = 5.5
 if UI.tempoSlider then UI.tempoSlider.Set(5.5) end
 if UI.tg.Stab then UI.tg.Stab.Set(true) end
@@ -3647,7 +3662,7 @@ local function countTotalShots()
 	for _ in pairs(SHOTS) do n = n + 1 end
 	return n
 end
-local CINE_CORE_SHOTS = { "DOLLY PULL-OUT", "CRANE DOWN FRONT", "CRASH ZOOM PUSH", "360 SPIN BASS DROP", "AERIAL PULL REVEAL" }
+local CINE_CORE_SHOTS = { "DOLLY PULL-OUT", "CRANE DOWN FRONT", "CRASH ZOOM PUSH", "360 SPIN BASS DROP", "WEDDING · SUNSET SILHOUETTE ARC" }
 local CINE_CORE_SET = {}; for _, n in ipairs(CINE_CORE_SHOTS) do CINE_CORE_SET[n] = true end
 function toggleManualShot(name)
 if not name or not SHOTS[name] then return end
@@ -3695,19 +3710,19 @@ end
 local count = #S.cine.manualShots
 local info = new("TextLabel", {
 Size = UDim2.new(1, 0, 0, 32),
-BackgroundColor3 = count >= 2 and CFG.Neon1 or CFG.DANGER,
+BackgroundColor3 = count >= 1 and CFG.Neon1 or CFG.Neon2,
 BackgroundTransparency = 0.15,
 BorderSizePixel = 0,
 Font = Enum.Font.GothamBold,
-Text = count >= 2 and ("SHOT TERPILIH: " .. count .. " · CINE SIAP") or ("PILIH MINIMAL 2 SHOT · SAAT INI: " .. count),
-TextColor3 = count >= 2 and Color3.fromRGB(12, 12, 20) or Color3.fromRGB(255, 220, 220),
+Text = count >= 1 and ("SHOT TERPILIH: " .. count .. " · CINE SIAP") or "TIDAK ADA PILIHAN · DEFAULT WEDDING SUNSET AKAN DIPAKAI",
+TextColor3 = count >= 1 and Color3.fromRGB(12, 12, 20) or CFG.TXT,
 TextSize = 10,
 TextWrapped = true,
 LayoutOrder = 0,
 ZIndex = 7,
 }, UI.shotList)
 corner(info, 10)
-stroke(info, count >= 2 and CFG.Neon1 or CFG.DANGER, 1, 0.35)
+stroke(info, count >= 1 and CFG.Neon1 or CFG.Neon2, 1, 0.35)
 if count > 0 then
 local clearBtn = new("TextButton", {
 Size = UDim2.new(1, 0, 0, 26),
@@ -3788,13 +3803,9 @@ end
 end
 -- ═══════════════ START SHOT (v1.0.15.1 — multi-select + langsung main) ═══════════════
 function startShot()
--- Tidak ada AUTO. CINE hanya boleh memakai minimal dua shot pilihan.
-if #S.cine.manualShots < 2 then
-S.cine.def = nil
-return
-end
 local ctx = cineCtx()
 local list = S.cine.manualShots
+if #list == 0 then list = { "WEDDING · SUNSET SILHOUETTE ARC" } end
 local pool = {}
 for _, n in ipairs(list) do
 if SHOTS[n] and n ~= S.cine.lastName then
@@ -3812,7 +3823,7 @@ S.cine.name = name
 S.cine.lastName = name
 S.cine.def = def
 S.cine.t = 0
-S.cine.dur = math.clamp(CFG.CineTempo + rr(-1.2, 1.2), 2.5, 10)
+S.cine.dur = (#list == 1) and 10 or math.clamp(CFG.CineTempo + rr(-1.2, 1.2), 2.5, 10)
 S.cine.char = ctx.char
 local raw = math.min((ctx.distK or 1), 1.8)
 S.cine.P = { dm = 1 + (raw - 1) * (def.dmK or 1) }
@@ -3827,10 +3838,6 @@ end
 end
 
 local function cineUpdate(dt)
-if #S.cine.manualShots < 2 then
-S.cine.def = nil
-return
-end
 if not S.cine.def then
 startShot()
 if not S.cine.def then return end
@@ -3919,11 +3926,6 @@ end
 end
 function setMode(m)
 if m ~= "NONE" and not S.master then return end
-if m == "CINE" and S.mode ~= "CINE" and #S.cine.manualShots < 2 then
-warn("[CAM v1.0.29] CINE tidak aktif: pilih minimal 2 shot terlebih dahulu")
-if UI.sub then UI.sub.Text = "v1.0.29 · CINE LOCKED — pilih minimal 2 shot" end
-return
-end
 if m ~= "NONE" and S.mode == m then m = "NONE" end
 if m ~= "NONE" then S.lastMode = m end
 if S.mode == "NONE" and m ~= "NONE" then
@@ -4185,6 +4187,7 @@ local lockCheck = 0
 local camFilterCheck = 0
 table.insert(CONNS, RunService.RenderStepped:Connect(function(dt)
 	updateAnimatedOverlay(os.clock())
+	if UI.watermark then UI.watermark.Visible = CFG.Watermark and S.mode ~= "NONE" end
 dt = math.min(dt, 0.066)
 Camera = workspace.CurrentCamera
 updateCameraCursor()
