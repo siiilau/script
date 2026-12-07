@@ -1,6 +1,6 @@
 --[[
 ═══════════════════════════════════════════════
-CAMERA · v1.2.0  —  ALL-IN-ONE CINEMATIC CAMERA
+CAMERA · v1.2.1  —  ALL-IN-ONE CINEMATIC CAMERA
 v1.0.29 — ATURAN CINE BARU: minimal 2 shot pilihan, pergantian langsung
 CUT, semua timeline shot berjalan maju satu arah, tanpa AUTO dan ping-pong.
 v1.0.27 — SYNC KE AKU (multi-select) + tab dipecah (TAMPILAN/SISTEM).
@@ -81,7 +81,7 @@ CrowdRadius = 24,
 Letterbox = true,
 	AutoIdleEmote = false,
 	AutoIdleEmoteNames = {},
-	OverlayMode = "WATER",
+	OverlayMode = "OFF",
 	OverlayColorName = "Biru",
 	Watermark = false,
 	WatermarkText = "Shot by : SILAU",
@@ -1109,7 +1109,7 @@ dangerBtn:FindFirstChildOfClass("UIStroke").Color = CFG.DANGER
 new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, UI.tabTAMPILAN)
 pad(UI.tabTAMPILAN, 2, 8, 0, 0)
 secLabel(UI.tabTAMPILAN, "Bingkai & Cahaya", 1)
-UI.tg.Letterbox = makeToggle(UI.tabTAMPILAN, "OVERLAY AIR ANIMASI (SEMUA MODE)", CFG.Letterbox, function(state)
+UI.tg.Letterbox = makeToggle(UI.tabTAMPILAN, "BINGKAI SCI-FI ATAS/BAWAH (SEMUA MODE)", CFG.Letterbox, function(state)
 CFG.Letterbox = state
 applyLetterbox()
 end, 2)
@@ -1131,7 +1131,7 @@ UI.frameColorLabel = new("TextLabel", {
     BackgroundTransparency = 1,
     Size = UDim2.new(1, 0, 0, 22),
     Font = Enum.Font.GothamMedium,
-    Text = "AIR · " .. CFG.FrameColorName,
+    Text = "BINGKAI SCI-FI · " .. CFG.FrameColorName,
     TextColor3 = CFG.TXT,
     TextSize = 10,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1232,9 +1232,9 @@ pad(UI.tabEFEK, 2, 8, 0, 0)
 secLabel(UI.tabEFEK, "Cinematic Overlay", 1)
 UI.overlayStatus = new("TextLabel", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), Font = Enum.Font.GothamMedium, Text = "Pilih efek API atau AIR", TextColor3 = CFG.TXT_DIM, TextSize = 10, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 2, ZIndex = 6 }, UI.tabEFEK)
 UI.overlayOffBtn = makePill(UI.tabEFEK, "OVERLAY · OFF", 32, 3, function() CFG.OverlayMode = "OFF"; applyLetterbox(); end)
-UI.overlayFireBtn = makePill(UI.tabEFEK, "OVERLAY · API (NONAKTIF)", 32, 4, function() CFG.OverlayMode = "WATER"; applyLetterbox(); end)
+UI.overlayFireBtn = makePill(UI.tabEFEK, "OVERLAY · API (NONAKTIF)", 32, 4, function() CFG.OverlayMode = "OFF"; applyLetterbox(); end)
 UI.overlayFireBtn.Visible = false
-UI.overlayWaterBtn = makePill(UI.tabEFEK, "AIR · ON/OFF", 32, 5, function() CFG.OverlayMode = (CFG.OverlayMode == "WATER") and "OFF" or "WATER"; applyLetterbox(); end)
+UI.overlayWaterBtn = makePill(UI.tabEFEK, "BINGKAI SCI-FI · AKTIF", 32, 5, function() CFG.Letterbox = not CFG.Letterbox; applyLetterbox(); end)
 UI.watermarkToggle = makeToggle(UI.tabEFEK, "WATERMARK · Shot by : SILAU", CFG.Watermark, function(state) CFG.Watermark = state end, 6)
 secLabel(UI.tabEFEK, "24 Warna Overlay", 6)
 local OVERLAY_COLORS = {
@@ -2529,51 +2529,31 @@ TweenService:Create(UI.flash, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.Ea
 end
 function applyLetterbox()
 local modeOn = (S.mode ~= "NONE")
-local on = modeOn and CFG.Letterbox and CFG.OverlayMode == "WATER"
+local on = modeOn and CFG.Letterbox
 local target = on and 58 or 0
 local color = CFG.FrameColor or Color3.fromRGB(65, 155, 235)
-if UI.overlayStatus then UI.overlayStatus.Text = "Efek: " .. tostring(CFG.OverlayMode) .. " · Warna: " .. tostring(CFG.OverlayColorName) .. " · api/air bergerak saat kamera aktif" end
+if UI.overlayStatus then UI.overlayStatus.Text = "BINGKAI SCI-FI · Warna: " .. tostring(CFG.FrameColorName) .. " · statis" end
 local light = color:Lerp(Color3.new(1, 1, 1), 0.48)
-local railDark = color:Lerp(Color3.fromRGB(8, 19, 33), 0.38)
-local railLight = color:Lerp(Color3.new(1, 1, 1), 0.30)
+local railDark = Color3.fromRGB(8, 19, 33)
+local railLight = Color3.fromRGB(22, 46, 70)
 UI.lbT.BackgroundColor3 = railDark
 UI.lbB.BackgroundColor3 = railDark
 if UI.lbTGradient then UI.lbTGradient.Color = ColorSequence.new(railDark, railLight) end
 if UI.lbBGradient then UI.lbBGradient.Color = ColorSequence.new(railDark, railLight) end
 for _, accent in ipairs(UI.frameAccents or {}) do
-    if accent and accent.Parent then accent.Visible = false end
+    if accent and accent.Parent then accent.Visible = true; accent.BackgroundColor3 = color end
 end
-if UI.lbTEdge then UI.lbTEdge.BackgroundTransparency = 1 end
-if UI.lbBEdge then UI.lbBEdge.BackgroundTransparency = 1 end
-if UI.lbTEdge then UI.lbTEdge.BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.72) end
-if UI.lbBEdge then UI.lbBEdge.BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.72) end
+if UI.lbTEdge then UI.lbTEdge.BackgroundTransparency = 0.1; UI.lbTEdge.BackgroundColor3 = light end
+if UI.lbBEdge then UI.lbBEdge.BackgroundTransparency = 0.1; UI.lbBEdge.BackgroundColor3 = light end
 local tw = TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 TweenService:Create(UI.lbT, tw, { Size = UDim2.new(1, 0, 0, target) }):Play()
 TweenService:Create(UI.lbB, tw, { Size = UDim2.new(1, 0, 0, target) }):Play()
 end
 local function updateAnimatedOverlay(t)
- local active = (S.mode ~= "NONE" and CFG.Letterbox and CFG.OverlayMode ~= "OFF")
- if not active then
-  UI.lbTFlakes.Text = ""; UI.lbBFlakes.Text = ""; return
- end
- local c = CFG.FrameColor or Color3.fromRGB(65,155,235)
- local glow = c:Lerp(Color3.new(1,1,1), 0.55)
- local mode = CFG.OverlayMode
- if mode == "FIRE" then
-  UI.lbTFlakes.Text = "▲  ✦  ◆  ✦  ▲  ✦  ◆  ✦  ▲"
-  UI.lbBFlakes.Text = "◆  ✦  ▲  ✦  ◆  ✦  ▲  ✦  ◆"
-  UI.lbTFlakes.TextColor3 = glow; UI.lbBFlakes.TextColor3 = c
-  UI.lbTGradient.Rotation = (t*48)%360; UI.lbBGradient.Rotation = (-t*38)%360
-  UI.lbTFlakes.TextTransparency = 0.12 + 0.16*((math.sin(t*7)+1)/2)
-  UI.lbBFlakes.TextTransparency = 0.12 + 0.16*((math.sin(t*8.2+1)+1)/2)
- else
-  UI.lbTFlakes.Text = "≈  ≋  ✧  ≋  ≈  ≋  ✧  ≋  ≈"
-  UI.lbBFlakes.Text = "≋  ≈  ✧  ≈  ≋  ≈  ✧  ≈  ≋"
-  UI.lbTFlakes.TextColor3 = glow; UI.lbBFlakes.TextColor3 = c
-  UI.lbTGradient.Rotation = (t*22)%360; UI.lbBGradient.Rotation = (-t*18)%360
-  UI.lbTFlakes.TextTransparency = 0.2 + 0.1*((math.sin(t*2.2)+1)/2)
-  UI.lbBFlakes.TextTransparency = 0.2 + 0.1*((math.sin(t*2.5+1)+1)/2)
- end
+    -- Bingkai sci-fi bersifat statis; fungsi ini dipertahankan sebagai no-op
+    -- karena masih dipanggil oleh loop kamera lama.
+    UI.lbTFlakes.Text = ""
+    UI.lbBFlakes.Text = ""
 end
 -- ═══════════════ CHIP STATUS ═══════════════
 function updateChip()
