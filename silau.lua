@@ -1,6 +1,7 @@
 --========================================================
 --  SILAU V2.2 — KLOUD 12 KARAKTER • OFFLINE • FILE • THEME PREMIUM
 --  UPDATE: titik kamuflase (warna & transparansi ikut permukaan tempel)
+--          chat server kembali bawaan Roblox (recolor & hide pesan dihapus)
 --  Tab: MOVE/VISUAL • EMOTE • TITIK • SYSTEM
 --  Keybind: G=GUI  LShift=Tengah  F=Moon  R=Hide
 --           T=Cahaya  X=Tangga  L tidak digunakan  K×2=Rejoin
@@ -2869,41 +2870,6 @@ catat(RunService.Heartbeat:Connect(function()
   if (not ok or not playing) and os.clock() >= EMOTE_STARTING_UNTIL then stopAbsoluteEmote("selesai") end
 end))
 catat(LocalPlayer.CharacterAdded:Connect(function() stopAbsoluteEmote("respawn") end))
-
--- Sembunyikan hanya pesan sistem "Emote tidak ada." dari Roblox.
--- Chat biasa tetap terlihat.
-pcall(function()
-  local TextChatService = game:GetService("TextChatService")
-  TextChatService.OnIncomingMessage = function(message)
-    local teks = string.lower(tostring(message.Text or "") .. " " .. tostring(message.PrefixText or ""))
-    if string.find(teks, "emote tidak ada", 1, true)
-      or string.find(teks, "emote tidak tersedia", 1, true)
-      or string.find(teks, "emote not found", 1, true) then
-      local props = Instance.new("TextChatMessageProperties")
-      props.Text = ""
-      props.PrefixText = ""
-      return props
-    end
-    local sumber = message.TextSource
-    if sumber and sumber.UserId and message.PrefixText and message.PrefixText ~= "" then
-      local warnaNama = "#1683FF" -- bukan teman: biru
-      local berteman = false
-      if sumber.UserId == LocalPlayer.UserId then
-        berteman = true
-      else
-        pcall(function() berteman = LocalPlayer:IsFriendsWith(sumber.UserId) end)
-      end
-      if berteman then warnaNama = "#F5B82E" end -- diri sendiri/teman: orange-kuning
-      local prefixBersih = tostring(message.PrefixText)
-        :gsub("<font[^>]*>", "")
-        :gsub("</font>", "")
-      local props = Instance.new("TextChatMessageProperties")
-      props.PrefixText = "<font color='" .. warnaNama .. "'>" .. prefixBersih .. "</font>"
-      return props
-    end
-    return nil
-  end
-end)
 
 -- CHAT COMMAND — /e 1..8 bawaan · /e 9..30 custom
 local function emoteChatSay(s)
