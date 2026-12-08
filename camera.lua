@@ -548,7 +548,7 @@ ZIndex = 60,
 UI.cursorDot = new("Frame", {
 AnchorPoint = Vector2.new(0.5, 0.5),
 Position = UDim2.fromOffset(0, 0),
-Size = UDim2.fromOffset(7, 7),
+Size = UDim2.fromOffset(2, 2),
 BackgroundColor3 = Color3.new(1, 1, 1),
 BackgroundTransparency = 0,
 BorderSizePixel = 0,
@@ -557,7 +557,6 @@ Active = false,
 ZIndex = 100,
 }, gui)
 corner(UI.cursorDot, 999)
-stroke(UI.cursorDot, Color3.new(1, 1, 1), 1, 0.05)
 UI.watermark = new("TextLabel", { AnchorPoint=Vector2.new(0,1), Position=UDim2.new(0,18,1,-16), Size=UDim2.new(0,220,0,24), BackgroundTransparency=1, Text=CFG.WatermarkText, TextColor3=Color3.fromRGB(240,245,255), TextTransparency=0.12, TextStrokeColor3=Color3.new(0,0,0), TextStrokeTransparency=0.35, Font=Enum.Font.GothamMedium, TextSize=13, TextXAlignment=Enum.TextXAlignment.Left, Visible=false, ZIndex=50 }, gui)
 
 local function updateCameraCursor()
@@ -3072,9 +3071,10 @@ DOF.Enabled = true
 local want = S.foto.focus
 -- Fokus ke kepala target bila ada; fallback UpperTorso -> root -> slider
 local subj = getSubjectChar()
-local focusPart = subj and (subj:FindFirstChild("Head") or subj:FindFirstChild("UpperTorso") or getRoot(subj)) or nil
-if focusPart then
-want = (Camera.CFrame.Position - focusPart.Position).Magnitude
+local focusRoot = getRoot(subj)
+if focusRoot then
+local focusPos = focusRoot.Position + Vector3.new(0, -0.45, 0)
+want = (Camera.CFrame.Position - focusPos).Magnitude
 end
 if not S.fotoFocus then S.fotoFocus = want end
 S.fotoFocus = S.fotoFocus + (want - S.fotoFocus) * (1 - math.exp(-(dt or 0.016) * (CFG.DofFocusLerp or 14)))
@@ -3273,7 +3273,7 @@ local c = S.lockPlayer.Character
 local h = c and getHum(c) or nil
 local tr = (c and c.Parent and h and h.Health > 0) and c:FindFirstChild("HumanoidRootPart") or nil
 if tr then
-local tp = tr.Position + Vector3.new(0, 1.5, 0)
+local tp = tr.Position + Vector3.new(0, -0.45, 0)
 if not S.aimY then S.aimY = tp.Y end
 local ay = 1 - math.exp(-dt / CFG.AimYDamp)
 S.aimY = S.aimY + (tp.Y - S.aimY) * ay
@@ -3328,7 +3328,7 @@ S.proPitch = S.proPitch + (S.proPitchT - S.proPitch) * la
 local za = 1 - math.exp(-dt / CFG.ProZoom)
 S.proDist = S.proDist + (S.proDistT - S.proDist) * za
 local vel = root.AssemblyLinearVelocity
-local targetPivot = root.Position + Vector3.new(0, 1.5, 0)
+local targetPivot = root.Position + Vector3.new(0, -0.45, 0)
 if S.proGlide then
 local g = S.proGlide
 g.t = math.min(g.t + dt, g.dur)
@@ -3499,7 +3499,7 @@ look = look,
 seated = seated,
 context = context,
 distK = S.cine.distK or wantK,
-head = pos + Vector3.new(0, 1.6, 0),
+aim = pos + Vector3.new(0, -0.45, 0),
 }
 end
 -- ═══════════════ LIBRARY SHOT CINEMATIC (v1.0.29 — PILIHAN MANUAL) ═══════════════
@@ -3509,77 +3509,77 @@ local SHOTS = {}
 SHOTS["DOLLY PULL-OUT"] = {
 	cat = "BOTH", weights = { idle = 3, walk = 2.5, run = 2, vehicle = 2.5 },
 	enter = function(ctx, P) P.dir = ctx.moveDir; P.d0 = rr(9, 13) * P.dm; P.d1 = P.d0 + rr(16, 26) * P.dm; P.h0 = 1.4; P.h1 = rr(2.5, 4.5); P.fov0 = rr(44, 52); P.fov1 = P.fov0 + rr(8, 14); seedSway(P, 0.6) end,
-	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 1.8); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local d = P.d0 + (P.d1 - P.d0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos - dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.1), ctx.head), P.fov0 + (P.fov1 - P.fov0) * k, closeDof(d, 5) end,
+	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 1.8); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local d = P.d0 + (P.d1 - P.d0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos - dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.1), ctx.aim), P.fov0 + (P.fov1 - P.fov0) * k, closeDof(d, 5) end,
 }
 SHOTS["CRANE DOWN FRONT"] = {
 	cat = "BOTH", weights = { idle = 2.5, walk = 2.5, run = 1.5, vehicle = 2 },
 	enter = function(ctx, P) P.dir = ctx.moveDir; P.d0 = rr(16, 20) * P.dm; P.d1 = rr(11, 14) * P.dm; P.h0 = rr(6, 9); P.h1 = rr(1.4, 2); P.fov = rr(48, 56); seedSway(P, 0.7) end,
-	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 1.8); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local d = P.d0 + (P.d1 - P.d0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos + dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.08), ctx.head), P.fov, closeDof(d, 5) end,
+	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 1.8); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local d = P.d0 + (P.d1 - P.d0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos + dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.08), ctx.aim), P.fov, closeDof(d, 5) end,
 }
 SHOTS["CRASH ZOOM PUSH"] = {
 	cat = "CLOSE", weights = { idle = 2, walk = 2.5, run = 1.5, vehicle = 1.5 },
 	enter = function(ctx, P) P.dir = ctx.moveDir; P.side = rr(-2.5, 2.5); P.d0 = rr(19, 24) * P.dm; P.d1 = rr(6.5, 8.5) * P.dm; P.fov0 = rr(58, 64); P.fov1 = rr(42, 48); P.h = rr(1.2, 2); seedSway(P, 0.9) end,
-	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 2.4); local k = smoothstep(t / math.max(S.cine.dur * 0.55, 0.1)); local kF = smoothstep(t / math.max(S.cine.dur * 0.8, 0.1)); local d = P.d0 + (P.d1 - P.d0) * k; local perp = Vector3.new(-dir.Z, 0, dir.X); return CFrame.lookAt(ctx.pos + dir * d + perp * P.side * (1 - k) + Vector3.new(0, P.h, 0) + sway(P, t, 0.07), ctx.head), P.fov0 + (P.fov1 - P.fov0) * kF, closeDof(d, 4) end,
+	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 2.4); local k = smoothstep(t / math.max(S.cine.dur * 0.55, 0.1)); local kF = smoothstep(t / math.max(S.cine.dur * 0.8, 0.1)); local d = P.d0 + (P.d1 - P.d0) * k; local perp = Vector3.new(-dir.Z, 0, dir.X); return CFrame.lookAt(ctx.pos + dir * d + perp * P.side * (1 - k) + Vector3.new(0, P.h, 0) + sway(P, t, 0.07), ctx.aim), P.fov0 + (P.fov1 - P.fov0) * kF, closeDof(d, 4) end,
 }
 SHOTS["DUTCH TILT REVEAL"] = {
 	cat = "BOTH", weights = { idle = 2, walk = 2.5, run = 2.5, vehicle = 2 },
 	enter = function(ctx, P) P.dir = ctx.moveDir; P.d0 = rr(13, 17) * P.dm; P.d1 = rr(8.5, 11) * P.dm; P.h0 = rr(1.2, 1.8); P.h1 = rr(2.8, 4.2); P.roll0 = math.rad(rr(7, 10)) * (math.random() < 0.5 and -1 or 1); P.fov = rr(50, 58); seedSway(P, 0.8) end,
-	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 2); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local d = P.d0 + (P.d1 - P.d0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos - dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.09), ctx.head + dir * 3) * CFrame.Angles(0, 0, P.roll0 * (1 - k)), P.fov, 0 end,
+	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 2); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local d = P.d0 + (P.d1 - P.d0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos - dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.09), ctx.aim + dir * 3) * CFrame.Angles(0, 0, P.roll0 * (1 - k)), P.fov, 0 end,
 }
 SHOTS["S-CURVE FLYBY"] = {
 	cat = "BOTH", weights = { idle = 0.8, walk = 2, run = 3, vehicle = 3 },
 	enter = function(ctx, P) P.dir = ctx.moveDir; P.sign = (math.random() < 0.5 and -1 or 1); P.a0 = rr(14, 18) * P.dm; P.a1 = -rr(10, 14) * P.dm; P.sideA = rr(9, 13) * P.dm; P.bulge = rr(3, 5); P.h0 = rr(1.4, 2); P.h1 = rr(2.2, 3.2); P.fov = rr(54, 62); seedSway(P, 0.9) end,
-	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 2.4); local perp = Vector3.new(-dir.Z, 0, dir.X); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local along = P.a0 + (P.a1 - P.a0) * k; local side = P.sign * (P.sideA - math.sin(k * math.pi) * P.bulge); local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos + dir * along + perp * side + Vector3.new(0, h, 0) + sway(P, t, 0.09), ctx.head), P.fov, closeDof(math.abs(side), 6) end,
+	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 2.4); local perp = Vector3.new(-dir.Z, 0, dir.X); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local along = P.a0 + (P.a1 - P.a0) * k; local side = P.sign * (P.sideA - math.sin(k * math.pi) * P.bulge); local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos + dir * along + perp * side + Vector3.new(0, h, 0) + sway(P, t, 0.09), ctx.aim), P.fov, closeDof(math.abs(side), 6) end,
 }
 SHOTS["DIVE BOMB DRONE"] = {
 	cat = "BOTH", far = true, weights = { idle = 2, walk = 2.5, run = 3.5, vehicle = 4 }, dmK = 0.4,
 	enter = function(ctx, P) P.dir = ctx.moveDir; P.hStart = rr(28, 45); P.hEnd = rr(3, 5); P.dStart = rr(20, 35); P.dEnd = rr(6, 10); P.side = rr(-1, 1) * rr(2, 5); P.fov0 = rr(55, 65); P.fov1 = rr(42, 52); seedSway(P, 0.7) end,
-	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 1.6); local perp = Vector3.new(-dir.Z, 0, dir.X); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local d = P.dStart + (P.dEnd - P.dStart) * k; local h = P.hStart + (P.hEnd - P.hStart) * k; return CFrame.lookAt(ctx.pos + dir * d + perp * (P.side * (1 - k * 0.6)) + Vector3.new(0, h, 0) + sway(P, t, 0.08 * (1 - k)), ctx.head), P.fov0 + (P.fov1 - P.fov0) * k, closeDof(d, 6) end,
+	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 1.6); local perp = Vector3.new(-dir.Z, 0, dir.X); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local d = P.dStart + (P.dEnd - P.dStart) * k; local h = P.hStart + (P.hEnd - P.hStart) * k; return CFrame.lookAt(ctx.pos + dir * d + perp * (P.side * (1 - k * 0.6)) + Vector3.new(0, h, 0) + sway(P, t, 0.08 * (1 - k)), ctx.aim), P.fov0 + (P.fov1 - P.fov0) * k, closeDof(d, 6) end,
 }
 SHOTS["360 SPIN BASS DROP"] = {
 	cat = "BOTH", style = "DANSA", weights = { idle = 3.5, walk = 1.5, run = 1, vehicle = 1 }, dmK = 0.55,
 	enter = function(ctx, P) P.r0 = rr(13, 16) * P.dm; P.r1 = rr(8, 10) * P.dm; P.h0 = rr(2.2, 3); P.h1 = rr(1.4, 1.9); P.ang = rr(0, math.pi * 2); P.spd = (math.random() < 0.5 and -1 or 1) * math.rad(rr(65, 85)); P.fov0 = rr(56, 62); P.fov1 = rr(40, 46); seedSway(P, 0.7) end,
-	update = function(P, t, dt, ctx) P.ang = P.ang + P.spd * dt; local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local r = P.r0 + (P.r1 - P.r0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos + Vector3.new(math.cos(P.ang) * r, h, math.sin(P.ang) * r) + sway(P, t, 0.07), ctx.head), P.fov0 + (P.fov1 - P.fov0) * k, closeDof(r, 5) end,
+	update = function(P, t, dt, ctx) P.ang = P.ang + P.spd * dt; local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local r = P.r0 + (P.r1 - P.r0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos + Vector3.new(math.cos(P.ang) * r, h, math.sin(P.ang) * r) + sway(P, t, 0.07), ctx.aim), P.fov0 + (P.fov1 - P.fov0) * k, closeDof(r, 5) end,
 }
 SHOTS["WHIP SPIN ORBIT"] = {
 	cat = "BOTH", style = "DANSA", weights = { idle = 3, walk = 2, run = 1.2, vehicle = 1 }, dmK = 0.6,
 	enter = function(ctx, P) P.r = rr(10, 13) * P.dm; P.h = rr(1.5, 2.4); P.ang0 = rr(0, math.pi * 2); P.swing = (math.random() < 0.5 and -1 or 1) * math.rad(rr(95, 130)); P.fov = rr(50, 58); seedSway(P, 0.8) end,
-	update = function(P, t, dt, ctx) local k = math.clamp(t / math.max(S.cine.dur, 0.1), 0, 1); local ang = P.ang0 + math.sin(k * math.pi) * P.swing; return CFrame.lookAt(ctx.pos + Vector3.new(math.cos(ang) * P.r, P.h, math.sin(ang) * P.r) + sway(P, t, 0.06), ctx.head), P.fov, closeDof(P.r, 5) end,
+	update = function(P, t, dt, ctx) local k = math.clamp(t / math.max(S.cine.dur, 0.1), 0, 1); local ang = P.ang0 + math.sin(k * math.pi) * P.swing; return CFrame.lookAt(ctx.pos + Vector3.new(math.cos(ang) * P.r, P.h, math.sin(ang) * P.r) + sway(P, t, 0.06), ctx.aim), P.fov, closeDof(P.r, 5) end,
 }
 SHOTS["PULSE DOLLY LOOP"] = {
 	cat = "CLOSE", style = "DANSA", weights = { idle = 4.2, walk = 1, run = 0.5, vehicle = 0.4 }, dmK = 0.5,
 	enter = function(ctx, P) P.dirMode = "look"; P.dir = ctx.look; P.dMid = rr(9.5, 12) * P.dm; P.dAmp = rr(2.2, 3.2); P.hz = rr(0.55, 0.75); P.h = rr(1.4, 2); P.fov = rr(46, 52); seedSway(P, 0.6) end,
-	update = function(P, t, dt, ctx) local face = smoothDir(P, ctx, dt, 2); local w = math.sin(t * math.pi * 2 * P.hz); local d = P.dMid + w * P.dAmp; return CFrame.lookAt(ctx.pos + face * d + Vector3.new(0, P.h, 0) + sway(P, t, 0.05), ctx.head), P.fov - w * 5, closeDof(d, 5) end,
+	update = function(P, t, dt, ctx) local face = smoothDir(P, ctx, dt, 2); local w = math.sin(t * math.pi * 2 * P.hz); local d = P.dMid + w * P.dAmp; return CFrame.lookAt(ctx.pos + face * d + Vector3.new(0, P.h, 0) + sway(P, t, 0.05), ctx.aim), P.fov - w * 5, closeDof(d, 5) end,
 }
 SHOTS["AERIAL PULL REVEAL"] = {
 	cat = "BOTH", far = true, weights = { idle = 1.6, walk = 1, run = 1.2, vehicle = 2 }, dmK = 0.3,
 	enter = function(ctx, P) P.dir = ctx.moveDir; P.d0 = math.clamp(rr(25, 40) * math.max(math.min(P.dm, 1.3), 1), 22, 48); P.d1 = math.clamp(P.d0 * rr(2.4, 3.2), 70, 120); P.h0 = rr(5, 9); P.h1 = math.clamp(P.h0 * rr(3, 5), 24, 60); P.fov = rr(58, 72); seedSway(P, 0.6) end,
-	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 1.5); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local d = P.d0 + (P.d1 - P.d0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos - dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.1), ctx.head + dir * 4), P.fov, 0 end,
+	update = function(P, t, dt, ctx) local dir = smoothDir(P, ctx, dt, 1.5); local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local d = P.d0 + (P.d1 - P.d0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos - dir * d + Vector3.new(0, h, 0) + sway(P, t, 0.1), ctx.aim + dir * 4), P.fov, 0 end,
 }
 SHOTS["TELE SNIPER"] = {
 	cat = "CLOSE", far = true, weights = { idle = 2, walk = 1.2, run = 0.8, vehicle = 1.4 }, dmK = 0.3,
 	enter = function(ctx, P) P.dir = ctx.look; P.d = math.clamp(rr(30, 90) * math.max(math.min(P.dm, 1.2), 1), 30, 90); P.h = rr(-0.5, 3); P.side = rr(-2.5, 2.5); P.fov = rr(26, 34); seedSway(P, 0.4) end,
-	update = function(P, t, dt, ctx) local face = smoothDir(P, ctx, dt, 1.8); local perp = Vector3.new(-face.Z, 0, face.X); return CFrame.lookAt(ctx.pos + face * P.d + perp * P.side + Vector3.new(0, P.h, 0) + sway(P, t, 0.05), ctx.head), P.fov, 0 end,
+	update = function(P, t, dt, ctx) local face = smoothDir(P, ctx, dt, 1.8); local perp = Vector3.new(-face.Z, 0, face.X); return CFrame.lookAt(ctx.pos + face * P.d + perp * P.side + Vector3.new(0, P.h, 0) + sway(P, t, 0.05), ctx.aim), P.fov, 0 end,
 }
 SHOTS["ACTION · BULLET TIME MATRIX"] = {
 	cat = "BOTH", style = "BERPUTAR", weights = { idle = 3.5, walk = 2, run = 1.5, vehicle = 1 },
 	enter = function(ctx, P) P.r = rr(9, 13) * P.dm; P.h0 = rr(0.4, 0.8); P.h1 = rr(2.4, 3.2); P.ang0 = rr(0, math.pi * 2); P.swing = (math.random() < 0.5 and -1 or 1) * math.rad(rr(140, 175)); P.fov0 = rr(58, 66); P.fov1 = rr(34, 42); seedSway(P, 0.6) end,
-	update = function(P, t, dt, ctx) local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local ang = P.ang0 + P.swing * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos + Vector3.new(math.cos(ang) * P.r, h, math.sin(ang) * P.r) + sway(P, t, 0.05), ctx.head), P.fov0 + (P.fov1 - P.fov0) * k, closeDof(P.r, 5) end,
+	update = function(P, t, dt, ctx) local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local ang = P.ang0 + P.swing * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos + Vector3.new(math.cos(ang) * P.r, h, math.sin(ang) * P.r) + sway(P, t, 0.05), ctx.aim), P.fov0 + (P.fov1 - P.fov0) * k, closeDof(P.r, 5) end,
 }
 SHOTS["ANIME · SPEED LINE DASH"] = {
 	cat = "CLOSE", style = "ESTETIK", weights = { idle = 3.5, walk = 2.5, run = 2, vehicle = 1.5 },
 	enter = function(ctx, P) P.dirMode = "look"; P.dir = ctx.look; P.side = (math.random() < 0.5 and -1 or 1); P.ang0 = math.rad(135) * P.side; P.ang1 = math.rad(15) * P.side; P.r0 = rr(18, 24) * P.dm; P.r1 = rr(5.5, 7.5) * P.dm; P.h = rr(1.3, 1.9); P.fov0 = rr(75, 85); P.fov1 = rr(32, 38); seedSway(P, 0.5) end,
-	update = function(P, t, dt, ctx) local face = smoothDir(P, ctx, dt, 2.2); local k = smoothstep(t / math.max(S.cine.dur * 0.65, 0.1)); local ang = P.ang0 + (P.ang1 - P.ang0) * k; local r = P.r0 + (P.r1 - P.r0) * k; return CFrame.lookAt(ctx.pos + rotY(face, ang) * r + Vector3.new(0, P.h, 0) + sway(P, t, 0.04), ctx.head), P.fov0 + (P.fov1 - P.fov0) * k, closeDof(r, 4) end,
+	update = function(P, t, dt, ctx) local face = smoothDir(P, ctx, dt, 2.2); local k = smoothstep(t / math.max(S.cine.dur * 0.65, 0.1)); local ang = P.ang0 + (P.ang1 - P.ang0) * k; local r = P.r0 + (P.r1 - P.r0) * k; return CFrame.lookAt(ctx.pos + rotY(face, ang) * r + Vector3.new(0, P.h, 0) + sway(P, t, 0.04), ctx.aim), P.fov0 + (P.fov1 - P.fov0) * k, closeDof(r, 4) end,
 }
 SHOTS["CINEMA · TOP-DOWN SPIRAL"] = {
 	cat = "BOTH", style = "BERPUTAR", weights = { idle = 3, walk = 2, run = 1.5, vehicle = 1.5 },
 	enter = function(ctx, P) P.r0 = rr(4, 6) * P.dm; P.r1 = rr(1.5, 2.5) * P.dm; P.h0 = rr(16, 22); P.h1 = rr(6, 9); P.ang = rr(0, math.pi * 2); P.spd = (math.random() < 0.5 and -1 or 1) * math.rad(rr(45, 65)); P.fov = rr(50, 60); seedSway(P, 0.5) end,
-	update = function(P, t, dt, ctx) P.ang = P.ang + P.spd * dt; local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local r = P.r0 + (P.r1 - P.r0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos + Vector3.new(math.cos(P.ang) * r, h, math.sin(P.ang) * r), ctx.head), P.fov, closeDof(h, 6) end,
+	update = function(P, t, dt, ctx) P.ang = P.ang + P.spd * dt; local k = smoothstep(t / math.max(S.cine.dur, 0.1)); local r = P.r0 + (P.r1 - P.r0) * k; local h = P.h0 + (P.h1 - P.h0) * k; return CFrame.lookAt(ctx.pos + Vector3.new(math.cos(P.ang) * r, h, math.sin(P.ang) * r), ctx.aim), P.fov, closeDof(h, 6) end,
 }
 SHOTS["DANCE · FIGURE-8 LOOP"] = {
 	cat = "CLOSE", style = "DANSA", weights = { idle = 4.5, walk = 1.5, run = 0.8, vehicle = 0.5 }, dmK = 0.55,
 	enter = function(ctx, P) P.dirMode = "look"; P.dir = ctx.look; P.dMid = rr(8.5, 11) * P.dm; P.dAmp = rr(1.8, 2.6); P.wAmp = rr(3.5, 5) * P.dm; P.hMid = rr(1.5, 2.1); P.hAmp = rr(0.4, 0.7); P.hz = rr(0.45, 0.65); P.fov = rr(44, 52); seedSway(P, 0.6) end,
-	update = function(P, t, dt, ctx) local face = smoothDir(P, ctx, dt, 2); local perp = Vector3.new(-face.Z, 0, face.X); local ph = t * math.pi * 2 * P.hz; local lateral = math.sin(ph) * P.wAmp; local depth = P.dMid + math.sin(ph * 2) * P.dAmp; local h = P.hMid + math.cos(ph * 2) * P.hAmp; return CFrame.lookAt(ctx.pos + face * depth + perp * lateral + Vector3.new(0, h, 0) + sway(P, t, 0.05), ctx.head), P.fov, closeDof(depth, 5) end,
+	update = function(P, t, dt, ctx) local face = smoothDir(P, ctx, dt, 2); local perp = Vector3.new(-face.Z, 0, face.X); local ph = t * math.pi * 2 * P.hz; local lateral = math.sin(ph) * P.wAmp; local depth = P.dMid + math.sin(ph * 2) * P.dAmp; local h = P.hMid + math.cos(ph * 2) * P.hAmp; return CFrame.lookAt(ctx.pos + face * depth + perp * lateral + Vector3.new(0, h, 0) + sway(P, t, 0.05), ctx.aim), P.fov, closeDof(depth, 5) end,
 }
 local function makeStyleShot(spec)
 	return {
@@ -3605,7 +3605,7 @@ local function makeStyleShot(spec)
 			else pos = ctx.pos - dir * distance + right * P.side end
 			pos = pos + Vector3.new(0, P.height + (spec.rise or 0) * (e - 0.5), 0) + sway(P, t, spec.swayAmp or 0.08)
 			local fov = math.clamp(P.fov + math.sin(e * math.pi) * (spec.fovBreath or 1.5), 26, 100)
-			return CFrame.lookAt(pos, ctx.head + dir * (spec.lookForward or 0)) * CFrame.Angles(0, 0, math.rad(spec.roll or 0) * math.sin(e * math.pi)), fov, closeDof(distance, spec.dofRange or 6)
+			return CFrame.lookAt(pos, ctx.aim + dir * (spec.lookForward or 0)) * CFrame.Angles(0, 0, math.rad(spec.roll or 0) * math.sin(e * math.pi)), fov, closeDof(distance, spec.dofRange or 6)
 		end,
 	}
 end
@@ -3838,7 +3838,7 @@ if not ctx.root then return end
 end
 local cf, fov, dofK = S.cine.def.update(S.cine.P, S.cine.t, dt, ctx)
 fov = fov + math.sin(os.clock() * 1.2) * 1.2
-local p = safeOrbit(ctx.head, cf.Position)
+local p = safeOrbit(ctx.aim, cf.Position)
 p = floorGuard(p)
 if p ~= cf.Position then
 cf = CFrame.new(p) * cf.Rotation
@@ -3862,7 +3862,7 @@ local nafas = math.sin(os.clock() * 0.7) * 1.6
 Camera.CFrame = Camera.CFrame * CFrame.Angles(0, 0, math.rad((S.cine.bank or 0) + nafas))
 Camera.FieldOfView = math.clamp(fov, CFG.CineFovMin, CFG.CineFovMax)
 S.cine.dofK = dofK or 0
-S.cine.focusDist = (Camera.CFrame.Position - ctx.head).Magnitude
+S.cine.focusDist = (Camera.CFrame.Position - ctx.aim).Magnitude
 end
 
 -- ═══════════════ SPACE (TAHAN) = TURBO ═══════════════
@@ -3985,7 +3985,7 @@ S.proYawT = S.proYaw
 S.proPitchT = S.proPitch
 local subjRoot = getRoot(getSubjectChar())
 if subjRoot then
-S.proPivot = subjRoot.Position + Vector3.new(0, 1.5, 0)
+S.proPivot = subjRoot.Position + Vector3.new(0, -0.45, 0)
 S.proDist = math.clamp((camCF.Position - S.proPivot).Magnitude, (CFG.ProMinDist or 2), (CFG.ProMaxDist or 80))
 else
 S.proPivot = nil
