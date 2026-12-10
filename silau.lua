@@ -1427,12 +1427,15 @@ local function titikPreviewBuat(poin, arah, isi)
     dot:SetAttribute("id", tostring(poin.id or ""))
     dot.Shape = Enum.PartType.Ball; dot.Anchored = true
     dot.CanCollide = false; dot.CanTouch = false; dot.CanQuery = false; dot.CastShadow = false
-    -- KAMUFLASE: warna mengikuti permukaan; transparansi ikut permukaan
-    -- tapi dijepit 0.3..0.7 agar pratinjau garis tetap terlihat saat ditarik.
-    dot.Material = Enum.Material.SmoothPlastic
-    local warnaPrev, trPrev = titikWarnaPermukaan(poin.pos + arah * (i * CFG.TITIK_JARAK), normal)
-    dot.Color = warnaPrev
-    dot.Transparency = math.clamp(trPrev, 0.3, 0.7)
+    if TITIK.mode == "Neon Ungu" then
+      dot.Material = Enum.Material.Neon
+      dot.Color = TITIK_NEON_UNGU
+      dot.Transparency = 0.18
+    else
+      dot.Material = Enum.Material.SmoothPlastic
+      dot.Color = Color3.fromRGB(255, 255, 255)
+      dot.Transparency = 1
+    end
     dot.Size = Vector3.new(0.44, 0.44, 0.44)
     dot.CFrame = CFrame.new(poin.pos + normal * 0.02 + arah * (i * CFG.TITIK_JARAK))
     dot.Parent = folder
@@ -1463,11 +1466,16 @@ local function titikDragGerak()
   drag.hitTerakhir = hit
   local normal = hit.Normal.Unit
   drag.part.CFrame = CFrame.new(hit.Position + normal * 0.02)
-  -- KAMUFLASE: warna dot diperbarui live mengikuti permukaan yang
-  -- sedang dilewati saat digeser.
-  local warnaDrag, trDrag = titikWarnaPermukaan(hit.Position, hit.Normal)
-  drag.part.Color = warnaDrag
-  drag.part.Transparency = trDrag
+  -- Tampilan titik saat dipindahkan langsung mengikuti mode aktif.
+  if TITIK.mode == "Neon Ungu" then
+    drag.part.Material = Enum.Material.Neon
+    drag.part.Color = TITIK_NEON_UNGU
+    drag.part.Transparency = 0.18
+  else
+    drag.part.Material = Enum.Material.SmoothPlastic
+    drag.part.Color = Color3.fromRGB(255, 255, 255)
+    drag.part.Transparency = 1
+  end
 end
 
 local function titikDragSelesai()
@@ -2017,7 +2025,7 @@ local function buildUI()
       buat("UICorner", {CornerRadius = UDim.new(0, 6)}, chip)
     end
     local sw = buat("TextButton", {
-      BackgroundColor3 = Warna.Gray,
+      BackgroundColor3 = Warna.Hitam,
       Size = UDim2.new(0, 40, 0, 20),
       Position = UDim2.new(1, -50, 0.5, -10),
       Text = "",
@@ -2032,7 +2040,7 @@ local function buildUI()
     buat("UICorner", {CornerRadius = UDim.new(0, 10)}, knob)
     local api = {}
     function api.set(on)
-      tween(sw, TweenInfo.new(0.15), {BackgroundColor3 = on and Warna.Hijau or Warna.Gray})
+      tween(sw, TweenInfo.new(0.15), {BackgroundColor3 = on and Warna.Hijau or Warna.Hitam})
       tween(knob, TweenInfo.new(0.15), {
         Position = on and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
       })
@@ -2365,6 +2373,8 @@ local function buildUI()
 
   -- init State
   State.IsSwimming = false
+  State.TitikTransparanOn = true
+  State.TitikNeonOn = false
   State.KatakOn = false
   State.AutoLurusOn = false
   State.ItemLightOn = false
@@ -2480,13 +2490,8 @@ local function buildUI()
     namaTitikBox.Text = ""
   end).LayoutOrder = titikNext()
 
-  local modeTampilanTitik = buatActionRow(scrollTitik, "● MODE TITIK: TRANSPARAN", Warna.Ungu2, function()
-    TITIK.mode = (TITIK.mode == "Transparan") and "Neon Ungu" or "Transparan"
-    modeTampilanTitik.Text = "● MODE TITIK: " .. string.upper(TITIK.mode)
-    titikRefreshDot()
-    titikStatusUI("Mode titik: " .. TITIK.mode)
-  end)
-  modeTampilanTitik.LayoutOrder = titikNext()
+  buatToggleRow(scrollTitik, "Titik Transparan", nil, "TitikTransparan")
+  buatToggleRow(scrollTitik, "Titik Neon Ungu", nil, "TitikNeon")
 
   buatActionRow(scrollTitik, "🗑 HAPUS SEMUA TITIK", Warna.Merah, function()
     for _, p in ipairs(TITIK.poin) do TITIK.hapus[#TITIK.hapus + 1] = tostring(p.id or p.name) end
@@ -3125,6 +3130,37 @@ local function initLogic()
     end
   end)
 
+  Setters.TitikTransparan = function(v, silent)
+    if v then
+      State.TitikTransparanOn, State.TitikNeonOn = true, false
+      TITIK.mode = "Transparan"
+      if Switches.TitikNeon then Switches.TitikNeon.set(false) end
+      if Switches.TitikTransparan then Switches.TitikTransparan.set(true) end
+      titikRefreshDot()
+    else
+      State.TitikTransparanOn = true
+      if Switches.TitikTransparan then Switches.TitikTransparan.set(true) end
+    end
+  end
+  Setters.TitikNeon = function(v, silent)
+    if v then
+      State.TitikTransparanOn, State.TitikNeonOn = false, true
+      TITIK.mode = "Neon Ungu"
+      if Switches.TitikTransparan then Switches.TitikTransparan.set(false) end
+      if Switches.TitikNeon then Switches.TitikNeon.set(true) end
+      titikRefreshDot()
+    else
+      State.TitikNeonOn = false
+      if Switches.TitikNeon then Switches.TitikNeon.set(false) end
+      if not State.TitikTransparanOn then
+        State.TitikTransparanOn = true
+        TITIK.mode = "Transparan"
+        if Switches.TitikTransparan then Switches.TitikTransparan.set(true) end
+        titikRefreshDot()
+      end
+    end
+  end
+
   -- MODE KATAK: gaya renang tegak mengikuti arah kamera hanya saat Swimming.
   local function katakUnbind()
     pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_KATAK") end)
@@ -3182,7 +3218,7 @@ local function initLogic()
         local hum, rootPart = cachedHum, cachedHrp
         if not (hum and rootPart and hum.Parent and rootPart.Parent and hum.Health > 0) then hentikanAutoLurus(); return end
         local st = hum:GetState()
-        if hum.Sit or st == Enum.HumanoidStateType.Swimming or st == Enum.HumanoidStateType.Jumping or st == Enum.HumanoidStateType.Freefall then
+        if hum.Sit or st == Enum.HumanoidStateType.Swimming then
           hentikanAutoLurus(); return
         end
         rootPart.CFrame = CFrame.lookAt(rootPart.Position, rootPart.Position + autoLurusArah)
@@ -4145,7 +4181,7 @@ local function initLogic()
   catat(UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if not UserInputService:GetFocusedTextBox() and State.AutoLurusOn and
       (input.KeyCode == Enum.KeyCode.W or input.KeyCode == Enum.KeyCode.A or input.KeyCode == Enum.KeyCode.S
-      or input.KeyCode == Enum.KeyCode.D or input.KeyCode == Enum.KeyCode.Space) then
+      or input.KeyCode == Enum.KeyCode.D) then
       setFeature("AutoLurus", false, true)
       return
     end
@@ -4186,6 +4222,8 @@ local function initLogic()
     end
   end))
 
+  setFeature("ItemLight", true, true)
+  setFeature("Tangga", true, true)
   diagSet("keybind OK — finalisasi...")
 
   setTab(1)
