@@ -3551,6 +3551,8 @@ local function initLogic()
     else
       pulihkanCahayaItem()
     end
+    -- Sinkronkan warna switch: ON hijau, OFF hitam.
+    syncNotify("ItemLight", v, silent, "Hide Cahaya Item")
   end
 
   -- REMOVE CUACA (Atmosphere & Clouds) — Toggle 100% lokal · OFF = REALTIME
@@ -4223,7 +4225,7 @@ local function initLogic()
   end))
 
   setFeature("ItemLight", true, true)
-  setFeature("Tangga", true, true)
+  setFeature("Tangga", false, true)
   diagSet("keybind OK — finalisasi...")
 
   setTab(1)
