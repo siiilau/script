@@ -4,7 +4,7 @@
 --          chat server kembali bawaan Roblox (recolor & hide pesan dihapus)
 --  Tab: MOVE/VISUAL • EMOTE • TITIK • SYSTEM
 --  Keybind: G=GUI  LShift=Tengah  F=Moon  R=Hide
---           T=Cahaya  X=Tangga  L tidak digunakan  K×2=Rejoin
+--           T=Cahaya  X=Tangga  B=Kabut  L tidak digunakan  K×2=Rejoin
 --  Chat: /e 1..8 bawaan · /e 9..30 custom
 --========================================================
 print("[SILAU V1.0] load mulai...")
@@ -3638,7 +3638,7 @@ local function initLogic()
       for _, container in ipairs(CUACA_CONTAINERS) do
         table.insert(weatherConns, container.DescendantAdded:Connect(sembunyikanCuaca))
       end
-      task.delay(120, function()
+      task.delay(55, function()
         if State.CuacaOn and not State.Removed then setFeature("Cuaca", false, true) end
       end)
     else
@@ -4230,6 +4230,8 @@ local function initLogic()
       setFeature("Light", not State.LightOn)
     elseif input.KeyCode == Enum.KeyCode.X then
       setFeature("Tangga", not State.TanggaOn)
+    elseif input.KeyCode == Enum.KeyCode.B then
+      setFeature("Cuaca", not State.CuacaOn)
     elseif input.KeyCode == Enum.KeyCode.K then
       local now = os.clock()
       if now - lastK < 0.45 then
@@ -4255,7 +4257,7 @@ local function initLogic()
     end
   end)
 
-  print("[SILAU " .. VERSI .. "] SIAP ✔ — G = GUI | C = Katak | L = Auto Jalan | K×2 = rejoin")
+  print("[SILAU " .. VERSI .. "] SIAP ✔ — G = GUI | C = Katak | B = Kabut (55s) | K×2 = rejoin")
   diagHapus()
 end
 
