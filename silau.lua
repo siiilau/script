@@ -2377,6 +2377,7 @@ local function buildUI()
   State.TitikNeonOn = false
   State.KatakOn = false
   State.AutoLurusOn = false
+  State.AutoLompatOn = false
   State.ItemLightOn = false
   State.HideOn  = false
   State.LWOn    = false
@@ -3195,10 +3196,12 @@ local function initLogic()
   end
 
   -- AUTO JALAN LURUS: arah dikunci saat L ditekan, input gerak membatalkan.
+  -- Saat aktif, karakter juga spam lompat sampai Space ditekan manual.
   local autoLurusArah
   local function hentikanAutoLurus()
     if not State.AutoLurusOn then return end
     State.AutoLurusOn = false
+    State.AutoLompatOn = false
     autoLurusArah = nil
     pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_AUTOLURUS") end)
     local h = getHum()
@@ -3213,8 +3216,10 @@ local function initLogic()
       if autoLurusArah.Magnitude < 0.01 then return end
       autoLurusArah = autoLurusArah.Unit
       State.AutoLurusOn = true
+      State.AutoLompatOn = true
       h.AutoRotate = false
-      RunService:BindToRenderStep("ABSOLUTE_AUTOLURUS", Enum.RenderPriority.Character.Value + 1, function()
+      local jedaLompat = 0
+      RunService:BindToRenderStep("ABSOLUTE_AUTOLURUS", Enum.RenderPriority.Character.Value + 1, function(dt)
         local hum, rootPart = cachedHum, cachedHrp
         if not (hum and rootPart and hum.Parent and rootPart.Parent and hum.Health > 0) then hentikanAutoLurus(); return end
         local st = hum:GetState()
@@ -3223,6 +3228,15 @@ local function initLogic()
         end
         rootPart.CFrame = CFrame.lookAt(rootPart.Position, rootPart.Position + autoLurusArah)
         hum:Move(autoLurusArah, false)
+        if State.AutoLompatOn then
+          jedaLompat += dt
+          if jedaLompat >= 0.85 then
+            hum.Jump = true
+            jedaLompat = 0
+          end
+        else
+          jedaLompat = 0
+        end
       end)
     else
       hentikanAutoLurus()
@@ -4181,6 +4195,10 @@ local function initLogic()
 
   local lastK = 0
   catat(UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if not UserInputService:GetFocusedTextBox() and State.AutoLurusOn
+      and input.KeyCode == Enum.KeyCode.Space then
+      State.AutoLompatOn = false
+    end
     if not UserInputService:GetFocusedTextBox() and State.AutoLurusOn and
       (input.KeyCode == Enum.KeyCode.W or input.KeyCode == Enum.KeyCode.A or input.KeyCode == Enum.KeyCode.S
       or input.KeyCode == Enum.KeyCode.D) then
