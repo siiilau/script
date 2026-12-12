@@ -3218,7 +3218,10 @@ local function initLogic()
       State.AutoLurusOn = true
       State.AutoLompatOn = true
       h.AutoRotate = false
-      local jedaLompat = 0
+      -- Spam lompat berbasis pendaratan: tidak memakai timer tetap,
+      -- sehingga menyesuaikan JumpPower/JumpHeight dan kondisi karakter.
+      local autoLompatDiUdara = true
+      local autoLompatMenunggu = false
       RunService:BindToRenderStep("ABSOLUTE_AUTOLURUS", Enum.RenderPriority.Character.Value + 1, function(dt)
         local hum, rootPart = cachedHum, cachedHrp
         if not (hum and rootPart and hum.Parent and rootPart.Parent and hum.Health > 0) then hentikanAutoLurus(); return end
@@ -3229,13 +3232,26 @@ local function initLogic()
         rootPart.CFrame = CFrame.lookAt(rootPart.Position, rootPart.Position + autoLurusArah)
         hum:Move(autoLurusArah, false)
         if State.AutoLompatOn then
-          jedaLompat += dt
-          if jedaLompat >= 0.85 then
-            hum.Jump = true
-            jedaLompat = 0
+          local diUdara = st == Enum.HumanoidStateType.Jumping
+            or st == Enum.HumanoidStateType.Freefall
+            or st == Enum.HumanoidStateType.FallingDown
+          if diUdara then
+            autoLompatDiUdara = true
+          elseif autoLompatDiUdara and not autoLompatMenunggu
+            and (st == Enum.HumanoidStateType.Landed or hum.FloorMaterial ~= Enum.Material.Air) then
+            autoLompatMenunggu = true
+            task.delay(0.05, function()
+              if State.AutoLompatOn and not State.Removed
+                and hum.Parent and hum.Health > 0 and cachedHum == hum then
+                hum.Jump = true
+              end
+              autoLompatDiUdara = false
+              autoLompatMenunggu = false
+            end)
           end
         else
-          jedaLompat = 0
+          autoLompatDiUdara = false
+          autoLompatMenunggu = false
         end
       end)
     else
