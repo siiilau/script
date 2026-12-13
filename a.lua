@@ -1,12 +1,11 @@
 --========================================================
---  SILAU V1.2 — KLOUD 12 KARAKTER • OFFLINE • FILE • THEME PREMIUM
---  UPDATE V1.2: LOMPAT +10% (MELAYANG TETAP) — langsung ON saat script aktif.
---               Rumus: JP = JP server × 1,10 · gravitasi = 196,2 × (JP baru / 50).
---               Contoh JP server 50 → JP 55 · g 215,82: durasi udara beku
---               0,5097 dtk (sama seperti PC normal), tinggi lompatan +10%
---               (6,37 → 7,01 stud), jarak horizontal tetap. Kalau server
---               mengubah JP, dasar baru diikuti otomatis. Toggle di tab MOVE;
---               OFF / HAPUS mengembalikan JP & gravitasi semula.
+--  SILAU V1.3 — KLOUD 12 KARAKTER • OFFLINE • FILE • THEME PREMIUM
+--  UPDATE V1.3: LOMPAT +5% (IKUT BOOST SERVER) — langsung ON saat script aktif.
+--               JP = nilai lompat yang ada di server saat itu (termasuk boost
+--               item/efek apa pun) × 1,05. Gravitasi TIDAK diubah sama sekali,
+--               tetap mengikuti bawaan server. Kalau server/item mengubah JP,
+--               dasar baru diikuti otomatis. Toggle di tab MOVE; OFF / HAPUS
+--               mengembalikan JP semula. (Mengganti fitur V1.2 melayang tetap.)
 --  UPDATE V1.1: impor kode T1 (ABSOLUTE-T1:) diperbaiki · kamuflase titik
 --               diaktifkan (warna & transparansi ikut permukaan) · switch
 --               GUI Katak/AutoLurus sinkron · toast konfirmasi Rejoin &
@@ -18,7 +17,7 @@
 --           T=Cahaya  X=Tangga  B=Kabut  L=AutoLurus  K×2=Rejoin
 --  Chat: /e 1..8 bawaan · /e 9..30 custom · /e <nama|ID> · /e stop|loop|last|list
 --========================================================
-print("[SILAU V1.2] load mulai...")
+print("[SILAU V1.3] load mulai...")
 
 -- [0] DIAGNOSTIK -----------------------------------------
 local diagSet, diagHapus
@@ -71,7 +70,7 @@ do
   end
 end
 
-local VERSI = "V1.2"
+local VERSI = "V1.3"
 local __ABSOLUTE_LOAD_OK__ = xpcall(function()
 
 -- [1] PENGAMAN DASAR ------------------------------------
@@ -2110,7 +2109,7 @@ local function buildUI()
   State.KatakOn = false
   State.AutoLurusOn = false
   State.AutoLompatOn = false
-  State.LompatOn = true -- V1.2: Lompat +10% (melayang tetap) langsung aktif saat script jalan
+  State.LompatOn = true -- V1.3: Lompat +5% (ikut boost server) langsung aktif saat script jalan
   State.ItemLightOn = false
   State.HideOn  = false
   State.LWOn    = false
@@ -2132,7 +2131,7 @@ local function buildUI()
   buatToggleRow(scrollMove, "Auto Jalan Lurus", "L", "AutoLurus")
   buatToggleRow(scrollMove, "Shiftlock Tengah", "Shift", "Tengah")
   buatToggleRow(scrollMove, "Moonwalk", "F", "Moon")
-  buatToggleRow(scrollMove, "Lompat +10% (Melayang Tetap)", nil, "Lompat") -- V1.2
+  buatToggleRow(scrollMove, "Lompat +5% (Ikut Boost Server)", nil, "Lompat") -- V1.3
   buatHeader(scrollMove, "Visual")
   buatToggleRow(scrollMove, "Hide Player + Kendaraan", "R", "Hide")
   buatToggleRow(scrollMove, "Hide Cahaya Item", nil, "ItemLight")
@@ -2873,33 +2872,26 @@ local function initLogic()
     end
   end)
 
-  -- LOMPAT +10% (MELAYANG TETAP) — V1.2
-  -- Melayang persis lompatan PC normal (durasi udara beku 0,5097 dtk),
-  -- cuma badan terlebih tinggi 10%. Rumus melayang tetap:
-  --   JP baru   = JP server × 1,10
-  --   gravitasi = 196,2 × (JP baru / 50)
-  -- Contoh JP server 50 → JP 55 · g 215,82 → tinggi 6,37 → 7,01 stud.
-  -- Dasar JP selalu diambil dari nilai server (pola yang sama dengan
-  -- applySpeed): kalau server mengubah JP, dasar baru diikuti otomatis.
-  local GRAV_DASAR, JP_DASAR, LOMPAT_BONUS = 196.2, 50, 1.10
-  local jumpSource, jumpApplied, jumpOriginalOnUnload, gravOriginal
+  -- LOMPAT +5% (IKUT BOOST SERVER) — V1.3
+  -- Dasar lompat diambil dari nilai JumpPower yang ada saat itu di server
+  -- (sudah termasuk boost item atau penyesuaian server apa pun), lalu +5%.
+  -- Gravitasi TIDAK disentuh sama sekali — tetap mengikuti bawaan server.
+  -- Pola deteksi sama dengan applySpeed: kalau nilai sekarang bukan hasil
+  -- pasangan script, berarti server/item mengubah JP → jadi dasar baru.
+  local JP_DASAR, LOMPAT_BONUS = 50, 1.05
+  local jumpSource, jumpApplied, jumpOriginalOnUnload
   local function applyLompat()
     local hum = getHum()
     if not hum then return end
     pcall(function() hum.UseJumpPower = true end)
     local current = tonumber(hum.JumpPower) or JP_DASAR
-    -- Kalau nilai sekarang bukan yang terakhir dipasang script, berarti
-    -- server/item mengubah JP dan nilai itu menjadi dasar baru.
     if jumpApplied == nil or math.abs(current - jumpApplied) > 0.01 then
       jumpSource = current
     end
     if not jumpSource or jumpSource <= 0 then jumpSource = JP_DASAR end
     jumpOriginalOnUnload = jumpSource
-    if gravOriginal == nil then gravOriginal = Workspace.Gravity end
-    local jpBaru = jumpSource * LOMPAT_BONUS
-    hum.JumpPower = jpBaru
-    jumpApplied = jpBaru
-    Workspace.Gravity = GRAV_DASAR * (jpBaru / JP_DASAR)
+    jumpApplied = jumpSource * LOMPAT_BONUS
+    hum.JumpPower = jumpApplied
   end
   Setters.Lompat = function(v, silent)
     if State.LompatOn == v then return end
@@ -2910,24 +2902,21 @@ local function initLogic()
         applyLompat()
       end)
     else
-      -- Pulihkan: JP kembali ke nilai server, gravitasi ke nilai sebelum script.
+      -- Pulihkan: JP kembali ke nilai server/item semula.
       pcall(function()
         local hum = getHum()
         if hum and jumpOriginalOnUnload then hum.JumpPower = jumpOriginalOnUnload end
       end)
-      pcall(function()
-        if gravOriginal ~= nil then Workspace.Gravity = gravOriginal end
-      end)
       jumpSource, jumpApplied = nil, nil
     end
-    syncNotify("Lompat", v, silent, "Lompat +10%")
+    syncNotify("Lompat", v, silent, "Lompat +5%")
   end
   -- Pasang saat script aktif (karakter mungkin belum ada, coba sesudahnya).
   task.spawn(function()
     task.wait(0.6)
     if State.LompatOn and not State.Removed then
       applyLompat()
-      toast("Lompat +10% ON — melayang tetap, tinggi naik", Warna.Hijau)
+      toast("Lompat +5% ON — ikut nilai server/item, gravitasi tak diubah", Warna.Hijau)
     end
   end)
   -- Pasang lagi setiap respawn.
@@ -2935,7 +2924,7 @@ local function initLogic()
     task.wait(0.5)
     if State.LompatOn and not State.Removed then applyLompat() end
   end))
-  -- Jaga nilai: kalau server mengubah JP/gravitasi, sesuaikan otomatis.
+  -- Jaga nilai: kalau server/item mengubah JP (boost masuk/keluar), ikut otomatis.
   task.spawn(function()
     while not State.Removed do
       task.wait(2)
@@ -3877,7 +3866,7 @@ local function initLogic()
     pcall(setFeature, "ItemLight", false, true)
     pcall(setFeature, "Katak", false, true)
     pcall(setFeature, "AutoLurus", false, true)
-    pcall(setFeature, "Lompat", false, true) -- V1.2: pulihkan JP & gravitasi semula
+    pcall(setFeature, "Lompat", false, true) -- V1.3: pulihkan JP semula (gravitasi tak pernah diubah)
     pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_MOONWALK") end)
     pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_TENGAH") end)
     pcall(function()
@@ -4087,7 +4076,7 @@ local function initLogic()
     end
   end)
 
-  print("[SILAU " .. VERSI .. "] SIAP ✔ — G = GUI | C = Katak | L = AutoLurus | B = Kabut (55s) | K×2 = rejoin | Lompat+10% (melayang tetap) ON")
+  print("[SILAU " .. VERSI .. "] SIAP ✔ — G = GUI | C = Katak | L = AutoLurus | B = Kabut (55s) | K×2 = rejoin | Lompat+5% (ikut server) ON")
   diagHapus()
 end
 
