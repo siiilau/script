@@ -1,5 +1,7 @@
 --========================================================
---  SILAU V1.3 — KLOUD 12 KARAKTER • OFFLINE • FILE • THEME PREMIUM
+--  SILAU V1.4 — KLOUD 12 KARAKTER • OFFLINE • FILE • THEME PREMIUM
+--  UPDATE V1.4: keybind V untuk toggle Lompat +5% ON/OFF (chip tombol V
+--               muncul di baris toggle; toast konfirmasi ikut muncul).
 --  UPDATE V1.3: LOMPAT +5% (IKUT BOOST SERVER) — langsung ON saat script aktif.
 --               JP = nilai lompat yang ada di server saat itu (termasuk boost
 --               item/efek apa pun) × 1,05. Gravitasi TIDAK diubah sama sekali,
@@ -14,10 +16,10 @@
 --  UPDATE V1.0: chat server bawaan Roblox (recolor & hide pesan dihapus)
 --  Tab: MOVE/VISUAL • EMOTE • TITIK • SYSTEM
 --  Keybind: G=GUI  LShift=Tengah  F=Moon  R=Hide  C=Katak  H=Ulang Emote
---           T=Cahaya  X=Tangga  B=Kabut  L=AutoLurus  K×2=Rejoin
+--           T=Cahaya  X=Tangga  B=Kabut  L=AutoLurus  K×2=Rejoin  V=Lompat+5%
 --  Chat: /e 1..8 bawaan · /e 9..30 custom · /e <nama|ID> · /e stop|loop|last|list
 --========================================================
-print("[SILAU V1.3] load mulai...")
+print("[SILAU V1.4] load mulai...")
 
 -- [0] DIAGNOSTIK -----------------------------------------
 local diagSet, diagHapus
@@ -70,7 +72,7 @@ do
   end
 end
 
-local VERSI = "V1.3"
+local VERSI = "V1.4"
 local __ABSOLUTE_LOAD_OK__ = xpcall(function()
 
 -- [1] PENGAMAN DASAR ------------------------------------
@@ -2131,7 +2133,7 @@ local function buildUI()
   buatToggleRow(scrollMove, "Auto Jalan Lurus", "L", "AutoLurus")
   buatToggleRow(scrollMove, "Shiftlock Tengah", "Shift", "Tengah")
   buatToggleRow(scrollMove, "Moonwalk", "F", "Moon")
-  buatToggleRow(scrollMove, "Lompat +5% (Ikut Boost Server)", nil, "Lompat") -- V1.3
+  buatToggleRow(scrollMove, "Lompat +5% (Ikut Boost Server)", "V", "Lompat") -- V1.3: keybind V (V1.4)
   buatHeader(scrollMove, "Visual")
   buatToggleRow(scrollMove, "Hide Player + Kendaraan", "R", "Hide")
   buatToggleRow(scrollMove, "Hide Cahaya Item", nil, "ItemLight")
@@ -4051,6 +4053,8 @@ local function initLogic()
       setFeature("Tangga", not State.TanggaOn)
     elseif input.KeyCode == Enum.KeyCode.B then
       setFeature("Cuaca", not State.CuacaOn)
+    elseif input.KeyCode == Enum.KeyCode.V then
+      setFeature("Lompat", not State.LompatOn)
     elseif input.KeyCode == Enum.KeyCode.K then
       local now = os.clock()
       if now - lastK < 0.45 then
@@ -4076,7 +4080,7 @@ local function initLogic()
     end
   end)
 
-  print("[SILAU " .. VERSI .. "] SIAP ✔ — G = GUI | C = Katak | L = AutoLurus | B = Kabut (55s) | K×2 = rejoin | Lompat+5% (ikut server) ON")
+  print("[SILAU " .. VERSI .. "] SIAP ✔ — G = GUI | C = Katak | L = AutoLurus | B = Kabut (55s) | K×2 = rejoin | V = Lompat+5% ON")
   diagHapus()
 end
 
