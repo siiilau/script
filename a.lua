@@ -1069,6 +1069,9 @@ local function buildUI()
     infoUser.Text = infoUser.Text .. "\n🔧 Executor: " .. executorTeks
   end
 
+  table.insert(kontenTabs, kontenSistem)
+end -- akhir buildUI()
+
 buildUI()
 
 -- [17] FOOTER + LED (ringan, tanpa marquee loop) --------
@@ -2156,6 +2159,86 @@ local function initLogic()
 end
 
 initLogic()
+
+-- [RAYFIELD UI] Tema emas-champagne + onyx, menggantikan tampilan custom lama.
+-- Loader resmi Rayfield: https://sirius.menu/rayfield
+local function buatRayfieldUI()
+  local ok, err = pcall(function()
+    local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+    local temaSilau = {
+      TextColor = Color3.fromRGB(248, 246, 241),
+      Background = Color3.fromRGB(10, 10, 14),
+      Topbar = Color3.fromRGB(17, 17, 23),
+      Shadow = Color3.fromRGB(5, 5, 8),
+      NotificationBackground = Color3.fromRGB(17, 17, 23),
+      NotificationActionsBackground = Color3.fromRGB(28, 28, 35),
+      TabBackground = Color3.fromRGB(28, 28, 35),
+      TabStroke = Color3.fromRGB(72, 70, 76),
+      TabBackgroundSelected = Color3.fromRGB(212, 175, 55),
+      TabTextColor = Color3.fromRGB(158, 152, 138),
+      SelectedTabTextColor = Color3.fromRGB(26, 24, 20),
+      ElementBackground = Color3.fromRGB(28, 28, 35),
+      ElementBackgroundHover = Color3.fromRGB(40, 38, 42),
+      SecondaryElementBackground = Color3.fromRGB(17, 17, 23),
+      ElementStroke = Color3.fromRGB(72, 70, 76),
+      SecondaryElementStroke = Color3.fromRGB(50, 48, 54),
+      SliderBackground = Color3.fromRGB(168, 148, 96),
+      SliderProgress = Color3.fromRGB(212, 175, 55),
+      SliderStroke = Color3.fromRGB(236, 205, 122),
+      ToggleBackground = Color3.fromRGB(17, 17, 23),
+      ToggleEnabled = Color3.fromRGB(212, 175, 55),
+      ToggleDisabled = Color3.fromRGB(72, 70, 76),
+      ToggleEnabledStroke = Color3.fromRGB(236, 205, 122),
+      ToggleDisabledStroke = Color3.fromRGB(100, 96, 84),
+      ToggleEnabledOuterStroke = Color3.fromRGB(168, 148, 96),
+      ToggleDisabledOuterStroke = Color3.fromRGB(50, 48, 54),
+      DropdownSelected = Color3.fromRGB(40, 38, 42),
+      DropdownUnselected = Color3.fromRGB(17, 17, 23),
+      InputBackground = Color3.fromRGB(17, 17, 23),
+      InputStroke = Color3.fromRGB(72, 70, 76),
+      PlaceholderColor = Color3.fromRGB(158, 152, 138),
+    }
+    local Window = Rayfield:CreateWindow({
+      Name = "SILAU V1.0",
+      Icon = "sparkles",
+      LoadingTitle = "SILAU",
+      LoadingSubtitle = "Onyx • Champagne Gold",
+      ShowText = "SILAU",
+      Theme = temaSilau,
+      ToggleUIKeybind = "G",
+      DisableRayfieldPrompts = true,
+      DisableBuildWarnings = true,
+      ConfigurationSaving = {Enabled = false},
+      Discord = {Enabled = false},
+      KeySystem = false,
+    })
+
+    local Move = Window:CreateTab("MOVE / VISUAL", "footprints")
+    Move:CreateSection("Player")
+    Move:CreateToggle({Name="Mode Katak (Renang Tegak)", CurrentValue=State.KatakOn, Flag="RF_Katak", Callback=function(v) setFeature("Katak", v) end})
+    Move:CreateToggle({Name="Shiftlock Tengah", CurrentValue=State.TengahOn, Flag="RF_Tengah", Callback=function(v) setFeature("Tengah", v) end})
+    Move:CreateToggle({Name="Moonwalk", CurrentValue=State.MoonOn, Flag="RF_Moon", Callback=function(v) setFeature("Moon", v) end})
+    Move:CreateSection("Visual")
+    Move:CreateToggle({Name="Hide Player + Kendaraan", CurrentValue=State.HideOn, Flag="RF_Hide", Callback=function(v) setFeature("Hide", v) end})
+    Move:CreateToggle({Name="Hide Cahaya Item", CurrentValue=State.ItemLightOn, Flag="RF_ItemLight", Callback=function(v) setFeature("ItemLight", v) end})
+    Move:CreateToggle({Name="Cahaya Auto (siang/malam)", CurrentValue=State.LightOn, Flag="RF_Light", Callback=function(v) setFeature("Light", v) end})
+    Move:CreateToggle({Name="Tangga/Tali/Papan/Batu", CurrentValue=State.TanggaOn, Flag="RF_Tangga", Callback=function(v) setFeature("Tangga", v) end})
+    Move:CreateSlider({Name="Tangga & Tali", Range={0.5, 5}, Increment=0.5, Suffix="%", CurrentValue=State.TanggaThick, Flag="RF_TanggaThick", Callback=function(v) setFeature("TanggaThick", v); setFeature("TaliThick", v * 50 / 3) end})
+
+    local System = Window:CreateTab("SYSTEM", "settings")
+    System:CreateSection("SILAU")
+    System:CreateParagraph({Title="Tema aktif", Content="Onyx pekat dengan aksen emas-champagne. GUI lama disembunyikan; fitur inti tetap memakai logika SILAU."})
+    System:CreateButton({Name="Rejoin Server", Callback=function() rejoin() end})
+    System:CreateButton({Name="Hapus Script", Callback=function() unloadScript() end})
+    Rayfield:Notify({Title="SILAU", Content="Rayfield UI aktif — tekan G untuk tampil/sembunyikan", Duration=4})
+    pcall(function() screenGui.Enabled = false end)
+  end)
+  if not ok then
+    warn("[SILAU] Rayfield gagal dimuat: " .. tostring(err))
+  end
+end
+
+buatRayfieldUI()
 GENVS.ABSOLUTE_API = { Setters = Setters, State = State }
 
 end, function(e)
