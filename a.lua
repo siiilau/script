@@ -1,25 +1,13 @@
 --========================================================
---  SILAU V1.4 — KLOUD 12 KARAKTER • OFFLINE • FILE • THEME PREMIUM
---  UPDATE V1.4: keybind V untuk toggle Lompat +5% ON/OFF (chip tombol V
---               muncul di baris toggle; toast konfirmasi ikut muncul).
---  UPDATE V1.3: LOMPAT +5% (IKUT BOOST SERVER) — langsung ON saat script aktif.
---               JP = nilai lompat yang ada di server saat itu (termasuk boost
---               item/efek apa pun) × 1,05. Gravitasi TIDAK diubah sama sekali,
---               tetap mengikuti bawaan server. Kalau server/item mengubah JP,
---               dasar baru diikuti otomatis. Toggle di tab MOVE; OFF / HAPUS
---               mengembalikan JP semula. (Mengganti fitur V1.2 melayang tetap.)
---  UPDATE V1.1: impor kode T1 (ABSOLUTE-T1:) diperbaiki · kamuflase titik
---               diaktifkan (warna & transparansi ikut permukaan) · switch
---               GUI Katak/AutoLurus sinkron · toast konfirmasi Rejoin &
---               HAPUS muncul · /e <ID animasi> via chat jalan · kode mati
---               dibersihkan · dokumentasi keybind diperbarui
---  UPDATE V1.0: chat server bawaan Roblox (recolor & hide pesan dihapus)
+--  SILAU V1.0 — KLOUD 12 KARAKTER • OFFLINE • FILE • THEME PREMIUM
+--  UPDATE: titik kamuflase (warna & transparansi ikut permukaan tempel)
+--          chat server kembali bawaan Roblox (recolor & hide pesan dihapus)
 --  Tab: MOVE/VISUAL • EMOTE • TITIK • SYSTEM
---  Keybind: G=GUI  LShift=Tengah  F=Moon  R=Hide  C=Katak  H=Ulang Emote
---           T=Cahaya  X=Tangga  B=Kabut  L=AutoLurus  K×2=Rejoin  V=Lompat+5%
---  Chat: /e 1..8 bawaan · /e 9..30 custom · /e <nama|ID> · /e stop|loop|last|list
+--  Keybind: G=GUI  LShift=Tengah  F=Moon  R=Hide
+--           T=Cahaya  X=Tangga  B=Kabut  L tidak digunakan  K×2=Rejoin
+--  Chat: /e 1..8 bawaan · /e 9..30 custom
 --========================================================
-print("[SILAU V1.4] load mulai...")
+print("[SILAU V1.0] load mulai...")
 
 -- [0] DIAGNOSTIK -----------------------------------------
 local diagSet, diagHapus
@@ -72,7 +60,7 @@ do
   end
 end
 
-local VERSI = "V1.4"
+local VERSI = "V1.0"
 local __ABSOLUTE_LOAD_OK__ = xpcall(function()
 
 -- [1] PENGAMAN DASAR ------------------------------------
@@ -119,12 +107,15 @@ local GENVS = (type(getgenv) == "function") and getgenv() or _G
 -- [2] KONFIGURASI ---------------------------------------
 local CFG = {
   TOGGLE_KEY      = Enum.KeyCode.G,
+  LED_TEXT        = "✦ C A H A Y A ✦",
   SOUND_ON        = false,
-  SPEED_MULTIPLIER = 1.0, -- tanpa bonus speed; bonus renang Katak diatur di applySpeed
+  FX_LEVEL        = 1,
+  SPEED_MULTIPLIER = 1.0, -- bonus hanya saat mode katak aktif dan sedang berenang
   MOON_TURN_MAX = 12, MOON_SMOOTH = 10,
   TITIK_MAX_LEN   = 2,     -- kompatibilitas data titik lama; tidak dipakai untuk drag
   TITIK_JARAK     = 3,     -- jarak antar titik dalam garis (stud)
   SLT_WAKTU   = 0.25, SLT_DOT     = 7, SLT_DOT_Y   = 0.60,
+  SWIM_BONUS         = 1.025,
   UI_LEBAR     = 360, UI_TINGGI    = 720,
   UI_SCALE_MIN = 0.45, UI_SCALE_MAX = 1.25,
   SND_PING   = "rbxasset://sounds/electronicpingshort.wav",
@@ -224,6 +215,22 @@ local function tween(obj, info, props)
   return t
 end
 
+local function angkaDari(teks)
+  local v = tostring(teks):gsub(",", ".")
+  return tonumber((v:gsub("[^%d%.]", "")))
+end
+
+local function clamp2(v) return math.floor(v * 100 + 0.5) / 100 end
+
+local function fmtNum(v)
+  v = clamp2(v)
+  if v % 1 == 0 then return tostring(math.floor(v)) end
+  local s = string.format("%.2f", v)
+  s = s:gsub("0+$", "")
+  s = s:gsub("%.$", "")
+  return s
+end
+
 diagSet("dasar OK — siapkan helper GUI...")
 
 -- [5] REGISTRY KONEKSI ----------------------------------
@@ -245,7 +252,7 @@ local tabBtns, kontenTabs, setTab
 local kontenMove, scrollMove
 local kontenTitik, scrollTitik
 local kontenSistem, scrollSistem
-local kontenEmote, scrollEmote, emoteList, emoteSearch, emoteStatus, emotePageLabel, emoteLoopButton
+local kontenEmote, scrollEmote, emoteList, emoteSearch, emoteStatus, emotePageLabel, emotePrev, emoteNext, emoteLoopButton
 
 setFeature = function(name, v, silent)
   local f = Setters[name]
@@ -270,7 +277,7 @@ if LocalPlayer.Character then task.defer(refreshCharCache) end
 
 -- [6] TITIK LOKAL ---------------------------------------
 local TITIK_FILE = "ABSOLUTE_TITIK.json"
-local TITIK = { poin = {}, aktif = false, tampilTitik = true, folder = nil, mode = "Transparan" }
+local TITIK = { poin = {}, hapus = {}, aktif = false, tampilTitik = true, folder = nil, mode = "Transparan" }
 local titikRenderUI = function() end
 local titikStatusUI = function() end
 
@@ -427,12 +434,10 @@ local function titikBuatDot(p, nomor)
       dot.Color = TITIK_NEON_UNGU
       dot.Transparency = 0.18
     else
-      -- KAMUFLASE: warna & transparansi dot mengikuti permukaan tempat dia
-      -- menempel (disample saat dot dibuat / direfresh).
+      -- Mode default: benar-benar tidak terlihat, tetapi tetap dapat diinjak.
       dot.Material = Enum.Material.SmoothPlastic
-      local warnaDot, transDot = titikWarnaPermukaan(posSample, normal)
-      dot.Color = warnaDot or TITIK_WARNA_GAGAL
-      dot.Transparency = math.clamp(transDot or 0.25, 0, 1)
+      dot.Color = Color3.fromRGB(255, 255, 255)
+      dot.Transparency = 1
     end
     dot.Size = Vector3.new(0.44, 0.44, 0.44)
     local ofset = normal * 0.02 -- 0.02: cegah z-fighting di permukaan
@@ -492,6 +497,7 @@ local function titikHapus(nomor)
     local nama = TITIK.poin[nomor].name
     local id = TITIK.poin[nomor].id or nama
     table.remove(TITIK.poin, nomor)
+    TITIK.hapus[#TITIK.hapus + 1] = tostring(id)
     titikSimpan(); pcall(function() if type(toast) == "function" then toast("✓ Titik dihapus", Warna.Hijau) end end); titikRefreshDot(); titikRenderUI()
     titikStatusUI("Titik dihapus: " .. nama)
   end
@@ -1299,12 +1305,6 @@ function titikImporSerba(teks)
   local lower = tostring(teks or ""):lower():gsub("%s", "")
   if lower:find("absolute-t2:", 1, true) then
     return titikImporT2(teks)
-  elseif lower:find("absolute-t1:", 1, true) then
-    -- FIX V1.1: kode T1 dulu jatuh ke decoder SILAU karena pola "absolute:"
-    -- tidak pernah kena format "ABSOLUTE-T1:...".
-    local a, b, err = titikImporKode(teks)
-    if err then return false, err, nil, nil end
-    return true, "selesai", a, b
   elseif lower:find("absolute:", 1, true) then
     local a, b, err = titikImporKode(teks)
     if err then return false, err, nil, nil end
@@ -1408,6 +1408,40 @@ local function titikDariHit(hit)
   return nil
 end
 
+local function titikPreviewHapus()
+  if TITIK.folder then
+    for _, obj in ipairs(TITIK.folder:GetChildren()) do
+      if obj.Name == "Titik_prev" then obj:Destroy() end
+    end
+  end
+end
+
+-- dot pratinjau garis saat menarik (transparan, tembus, tidak bisa diinjak)
+local function titikPreviewBuat(poin, arah, isi)
+  titikPreviewHapus()
+  local folder = titikFolder()
+  local normal = (poin.normal and poin.normal.Magnitude > 0.01) and poin.normal.Unit or Vector3.new(0, 1, 0)
+  for i = 1, isi do
+    local dot = Instance.new("Part")
+    dot.Name = "Titik_prev"
+    dot:SetAttribute("id", tostring(poin.id or ""))
+    dot.Shape = Enum.PartType.Ball; dot.Anchored = true
+    dot.CanCollide = false; dot.CanTouch = false; dot.CanQuery = false; dot.CastShadow = false
+    if TITIK.mode == "Neon Ungu" then
+      dot.Material = Enum.Material.Neon
+      dot.Color = TITIK_NEON_UNGU
+      dot.Transparency = 0.18
+    else
+      dot.Material = Enum.Material.SmoothPlastic
+      dot.Color = Color3.fromRGB(255, 255, 255)
+      dot.Transparency = 1
+    end
+    dot.Size = Vector3.new(0.44, 0.44, 0.44)
+    dot.CFrame = CFrame.new(poin.pos + normal * 0.02 + arah * (i * CFG.TITIK_JARAK))
+    dot.Parent = folder
+  end
+end
+
 local function titikDragMulai(point, part)
   titikDrag = {
     point = point,
@@ -1438,11 +1472,9 @@ local function titikDragGerak()
     drag.part.Color = TITIK_NEON_UNGU
     drag.part.Transparency = 0.18
   else
-    -- KAMUFLASE: warna & transparansi mengikuti permukaan sementara digeser.
     drag.part.Material = Enum.Material.SmoothPlastic
-    local warnaDrag, transDrag = titikWarnaPermukaan(hit.Position, normal)
-    drag.part.Color = warnaDrag or TITIK_WARNA_GAGAL
-    drag.part.Transparency = math.clamp(transDrag or 0.25, 0, 1)
+    drag.part.Color = Color3.fromRGB(255, 255, 255)
+    drag.part.Transparency = 1
   end
 end
 
@@ -1534,6 +1566,18 @@ local function ledSweep(inst, base, bandA, bandB, dur)
   table.insert(effGradients, g)
   table.insert(effTweens, tw)
   return g
+end
+
+local function cycleColor(obj, prop, colors, interval)
+  task.spawn(function()
+    local i = 1
+    while obj.Parent do
+      tween(obj, TweenInfo.new(interval * 0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {[prop] = colors[i]})
+      task.wait(interval)
+      if not obj.Parent then break end
+      i = i % #colors + 1
+    end
+  end)
 end
 
 local function buatDraggable(handle, target, onClickIfClick)
@@ -1904,8 +1948,15 @@ local function buildUI()
   buat("UICorner", {CornerRadius = UDim.new(0, 7)}, emoteSearch)
   buat("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}, emoteSearch)
   local emoteCtl = buat("Frame", {BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), LayoutOrder = 4}, scrollEmote)
-  emotePageLabel = buat("TextLabel", {Size = UDim2.new(1, 0, 1, 0),
+  emotePrev = buat("TextButton", {Size = UDim2.new(0.25, -3, 1, 0), BackgroundColor3 = Warna.AbuItem,
+    BorderSizePixel = 0, FontFace = fnt("bold"), Text = "‹", TextColor3 = Warna.TeksGelap, TextSize = 16}, emoteCtl)
+  buat("UICorner", {CornerRadius = UDim.new(0, 7)}, emotePrev)
+  emotePageLabel = buat("TextLabel", {Position = UDim2.new(0.25, 2, 0, 0), Size = UDim2.new(0.5, -4, 1, 0),
     BackgroundTransparency = 1, FontFace = fnt("med"), Text = "", TextColor3 = Warna.AbuTeks, TextSize = 9}, emoteCtl)
+  emoteNext = buat("TextButton", {AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0),
+    Size = UDim2.new(0.25, -3, 1, 0), BackgroundColor3 = Warna.AbuItem, BorderSizePixel = 0,
+    FontFace = fnt("bold"), Text = "›", TextColor3 = Warna.TeksGelap, TextSize = 16}, emoteCtl)
+  buat("UICorner", {CornerRadius = UDim.new(0, 7)}, emoteNext)
   local emoteStop = buat("TextButton", {Size = UDim2.new(1, 0, 0, 28), BackgroundColor3 = Warna.Merah,
     BorderSizePixel = 0, FontFace = fnt("bold"), Text = "STOP EMOTE", TextColor3 = Warna.Putih, TextSize = 10,
     LayoutOrder = 5}, scrollEmote)
@@ -2087,6 +2138,222 @@ local function buildUI()
     return row
   end
 
+  local function buatToggleSliderRow(parent, labelText, featureName, keyText, minVal, maxVal, defaultVal, onChange)
+    local row = buat("Frame", {
+      BackgroundColor3 = Warna.AbuItem,
+      Size = UDim2.new(1, 0, 0, 44),
+      LayoutOrder = nextOrder(),
+    }, parent)
+    buat("UICorner", {CornerRadius = UDim.new(0, 8)}, row)
+
+    local function fmtPct(v)
+      local s = string.format("%.1f", math.abs(v)):gsub("%.", ",")
+      if minVal < 0 then
+        if v > 0.0001 then return "+" .. s .. "%"
+        elseif v < -0.0001 then return "-" .. s .. "%"
+        else return s .. "%" end
+      else
+        return s .. "%"
+      end
+    end
+
+    local label = buat("TextLabel", {
+      BackgroundTransparency = 1,
+      Position = UDim2.new(0, 10, 0, 3),
+      Size = UDim2.new(1, -20, 0, 15),
+      FontFace = fnt("med"),
+      TextSize = 12,
+      TextColor3 = Warna.TeksGelap,
+      TextXAlignment = Enum.TextXAlignment.Left,
+      Text = labelText,
+    }, row)
+
+    if keyText then
+      local cw = math.max(24, 14 + #keyText * 8)
+      local chip = buat("TextLabel", {
+        BackgroundColor3 = Warna.Card2,
+        Size = UDim2.new(0, cw, 0, 14),
+        Position = UDim2.new(1, -10 - cw, 0, 3),
+        FontFace = fnt("bold"),
+        TextSize = 11,
+        TextColor3 = Warna.AbuGelap,
+        Text = keyText,
+      }, row)
+      buat("UICorner", {CornerRadius = UDim.new(0, 6)}, chip)
+    end
+
+    local track = buat("Frame", {
+      BackgroundColor3 = Warna.Card2,
+      Size = UDim2.new(1, -70, 0, 8),
+      Position = UDim2.new(0, 10, 0, 28),
+      BorderSizePixel = 0,
+    }, row)
+    buat("UICorner", {CornerRadius = UDim.new(1, 0)}, track)
+    local fill = buat("Frame", {
+      BackgroundColor3 = Warna.Ungu,
+      Size = UDim2.new(0, 0, 1, 0),
+      BorderSizePixel = 0,
+    }, track)
+    buat("UICorner", {CornerRadius = UDim.new(1, 0)}, fill)
+    local knob = buat("TextButton", {
+      BackgroundColor3 = Color3.fromRGB(235, 235, 240),
+      Size = UDim2.new(0, 14, 0, 14),
+      AnchorPoint = Vector2.new(0.5, 0.5),
+      Position = UDim2.new(0.5, 0, 0.5, 0),
+      Text = "",
+      AutoButtonColor = false,
+    }, track)
+    buat("UICorner", {CornerRadius = UDim.new(1, 0)}, knob)
+
+    local sw = buat("TextButton", {
+      BackgroundColor3 = Warna.Gray,
+      Size = UDim2.new(0, 40, 0, 20),
+      Position = UDim2.new(1, -50, 0, 22),
+      Text = "",
+      AutoButtonColor = false,
+    }, row)
+    buat("UICorner", {CornerRadius = UDim.new(0, 10)}, sw)
+    local sknob = buat("Frame", {
+      BackgroundColor3 = Color3.fromRGB(235, 235, 240),
+      Size = UDim2.new(0, 14, 0, 14),
+      Position = UDim2.new(0, 3, 0.5, -7),
+    }, sw)
+    buat("UICorner", {CornerRadius = UDim.new(0, 10)}, sknob)
+
+    local val = defaultVal
+    local function valText()
+      return labelText .. ": " .. fmtPct(val)
+    end
+
+    local function applyValue(v)
+      v = math.clamp(v, minVal, maxVal)
+      v = math.floor(v * 10 + 0.5) / 10
+      v = math.clamp(v, minVal, maxVal)
+      val = v
+      local pct = (maxVal == minVal) and 0 or (v - minVal) / (maxVal - minVal)
+      fill.Size = UDim2.new(pct, 0, 1, 0)
+      knob.Position = UDim2.new(pct, 0, 0.5, 0)
+      if State[featureName .. "On"] then
+        label.Text = valText()
+      end
+      onChange(v)
+    end
+
+    local api = {}
+    function api.set(on)
+      tween(sw, TweenInfo.new(0.15), {BackgroundColor3 = on and Warna.Hijau or Warna.Gray})
+      tween(sknob, TweenInfo.new(0.15), {
+        Position = on and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
+      })
+      fill.BackgroundColor3 = on and Warna.Ungu or Warna.Gray
+      label.Text = on and valText() or (labelText .. ": OFF")
+    end
+    Switches[featureName] = api
+
+    local dragging = false
+    local function setFromInput(input)
+      local x = input.Position.X - track.AbsolutePosition.X
+      local w = track.AbsoluteSize.X
+      local pct = math.clamp(x / math.max(w, 1), 0, 1)
+      applyValue(minVal + pct * (maxVal - minVal))
+    end
+    local function onBegin(input)
+      return input.UserInputType == Enum.UserInputType.MouseButton1
+          or input.UserInputType == Enum.UserInputType.Touch
+    end
+    knob.InputBegan:Connect(function(input)
+      if onBegin(input) then dragging = true end
+    end)
+    track.InputBegan:Connect(function(input)
+      if onBegin(input) then setFromInput(input); dragging = true end
+    end)
+    catat(UserInputService.InputChanged:Connect(function(input)
+      if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
+          or input.UserInputType == Enum.UserInputType.Touch) then
+        setFromInput(input)
+      end
+    end))
+    catat(UserInputService.InputEnded:Connect(function(input)
+      if dragging and onBegin(input) then dragging = false end
+    end))
+    sw.MouseButton1Click:Connect(function()
+      setFeature(featureName, not State[featureName .. "On"])
+    end)
+
+    applyValue(defaultVal)
+    api.set(State[featureName .. "On"])
+    return row
+  end
+
+  local function buatStepperRow(parent, labelText, getV, setV)
+    local row = buat("Frame", {
+      BackgroundColor3 = Warna.AbuItem,
+      Size = UDim2.new(1, 0, 0, 30),
+      LayoutOrder = nextOrder(),
+    }, parent)
+    buat("UICorner", {CornerRadius = UDim.new(0, 8)}, row)
+    if labelText then
+      buat("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 10, 0, 0),
+        Size = UDim2.new(0, 100, 1, 0),
+        FontFace = fnt("med"),
+        TextSize = 12,
+        TextColor3 = Warna.TeksGelap,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        Text = labelText,
+      }, row)
+    end
+    local minus = buat("TextButton", {
+      BackgroundColor3 = Warna.Card2,
+      Size = UDim2.new(0, 32, 0, 22),
+      Position = UDim2.new(0, labelText and 110 or 8, 0.5, -11),
+      FontFace = fnt("bold"),
+      TextSize = 16,
+      TextColor3 = Warna.Putih,
+      Text = "-",
+      AutoButtonColor = false,
+    }, row)
+    buat("UICorner", {CornerRadius = UDim.new(0, 6)}, minus)
+    local box = buat("TextBox", {
+      BackgroundColor3 = Warna.Hitam2,
+      Size = UDim2.new(1, labelText and -192 or -92, 0, 22),
+      Position = UDim2.new(0, labelText and 148 or 46, 0.5, -11),
+      FontFace = fnt("reg"),
+      TextSize = 14,
+      TextColor3 = Warna.Putih,
+      Text = fmtNum(getV()),
+      ClearTextOnFocus = false,
+    }, row)
+    buat("UICorner", {CornerRadius = UDim.new(0, 6)}, box)
+    local plus = buat("TextButton", {
+      BackgroundColor3 = Warna.Card2,
+      Size = UDim2.new(0, 32, 0, 22),
+      Position = UDim2.new(1, -40, 0.5, -11),
+      FontFace = fnt("bold"),
+      TextSize = 16,
+      TextColor3 = Warna.Putih,
+      Text = "+",
+      AutoButtonColor = false,
+    }, row)
+    buat("UICorner", {CornerRadius = UDim.new(0, 6)}, plus)
+    local function refresh() box.Text = fmtNum(getV()) end
+    local function notifChange()
+      if labelText then
+        toast(labelText .. ": " .. fmtNum(getV()), Warna.Biru)
+      end
+    end
+    minus.MouseButton1Click:Connect(function() setV(clamp2(getV() - 0.25)); refresh(); notifChange() end)
+    plus.MouseButton1Click:Connect(function() setV(clamp2(getV() + 0.25)); refresh(); notifChange() end)
+    box.FocusLost:Connect(function()
+      local n = angkaDari(box.Text)
+      if n then setV(clamp2(math.clamp(n, 0, 1000))) end
+      refresh()
+      notifChange()
+    end)
+    return refresh
+  end
+
   local function buatActionRow(parent, text, color, callback)
     local btn = buat("TextButton", {
       BackgroundColor3 = color,
@@ -2111,7 +2378,6 @@ local function buildUI()
   State.KatakOn = false
   State.AutoLurusOn = false
   State.AutoLompatOn = false
-  State.LompatOn = true -- V1.3: Lompat +5% (ikut boost server) langsung aktif saat script jalan
   State.ItemLightOn = false
   State.HideOn  = false
   State.LWOn    = false
@@ -2133,7 +2399,6 @@ local function buildUI()
   buatToggleRow(scrollMove, "Auto Jalan Lurus", "L", "AutoLurus")
   buatToggleRow(scrollMove, "Shiftlock Tengah", "Shift", "Tengah")
   buatToggleRow(scrollMove, "Moonwalk", "F", "Moon")
-  buatToggleRow(scrollMove, "Lompat +5% (Ikut Boost Server)", "V", "Lompat") -- V1.3: keybind V (V1.4)
   buatHeader(scrollMove, "Visual")
   buatToggleRow(scrollMove, "Hide Player + Kendaraan", "R", "Hide")
   buatToggleRow(scrollMove, "Hide Cahaya Item", nil, "ItemLight")
@@ -2230,6 +2495,7 @@ local function buildUI()
   buatToggleRow(scrollTitik, "Titik Neon Ungu", nil, "TitikNeon")
 
   buatActionRow(scrollTitik, "🗑 HAPUS SEMUA TITIK", Warna.Merah, function()
+    for _, p in ipairs(TITIK.poin) do TITIK.hapus[#TITIK.hapus + 1] = tostring(p.id or p.name) end
     table.clear(TITIK.poin)
     titikSimpan()
     pcall(function() if type(toast) == "function" then toast("✓ Semua titik dihapus", Warna.Hijau) end end)
@@ -2611,6 +2877,8 @@ function refreshAbsoluteEmotes(reset)
     end
   end
   emotePageLabel.Text = "Emote Custom · 9–30"
+  if emotePrev and emotePrev.Parent then emotePrev.Visible = false end
+  if emoteNext and emoteNext.Parent then emoteNext.Visible = false end
 end
 refreshAbsoluteEmotes(true)
 emoteSearch:GetPropertyChangedSignal("Text"):Connect(function() refreshAbsoluteEmotes(false) end)
@@ -2640,13 +2908,6 @@ local function handleEmoteChat(msg)
       if e then
         playEmoteSlot(n)
         emoteStatusSet("🎭 Emote ada kok: " .. n .. ". " .. e.nama)
-      end
-    else
-      -- FIX V1.1: /e <ID animasi> langsung (dulu tertelan cabang nomor)
-      local idSlot = EMOTE_INDEKS[body]
-      if idSlot then
-        emoteChatSay("/e " .. body .. " = " .. (idSlot + 8) .. ". " .. EMOTE_TERPILIH[idSlot].nama)
-        playEmoteSlot(idSlot + 8)
       end
     end
     return
@@ -2745,13 +3006,9 @@ buat("UIListLayout", {
 local notifCounter = 0
 toast = function(teks, aksen)
   local msg = tostring(teks or "")
-  -- Pemakaian normal tanpa toast. Melewati operasi simpan/ekspor/impor kode
-  -- titik + konfirmasi keamanan (Rejoin K×2, HAPUS SCRIPT, mati/respawn).
-  local l = msg:lower()
-  if not (l:find("kode", 1, true) or l:find("impor", 1, true)
-    or l:find("simpan", 1, true) or l:find("file", 1, true)
-    or l:find("rejoin", 1, true) or l:find("hapus", 1, true)
-    or l:find("tekan", 1, true) or l:find("mati", 1, true)) then return end
+  -- Pemakaian normal tanpa toast. Hanya operasi simpan/ekspor/impor kode titik.
+  if not (msg:lower():find("kode", 1, true) or msg:lower():find("impor", 1, true)
+    or msg:lower():find("simpan", 1, true) or msg:lower():find("file", 1, true)) then return end
   notifCounter += 1
   local t = buat("Frame", {
     Name = "NoFade",
@@ -2852,7 +3109,7 @@ local function initLogic()
     return h ~= nil and (h.SeatPart ~= nil or h.Sit == true)
   end
 
-  -- Speed mengikuti speed aktual server dan bonus item (tanpa bonus tambahan).
+  -- Speed mengikuti speed aktual server dan bonus item, lalu mendapat +0,89%.
   local function speedServerAuto()
     if State.Removed then return end
     local h = getHum()
@@ -2871,66 +3128,6 @@ local function initLogic()
     while not State.Removed do
       task.wait(2)
       speedServerAuto()
-    end
-  end)
-
-  -- LOMPAT +5% (IKUT BOOST SERVER) — V1.3
-  -- Dasar lompat diambil dari nilai JumpPower yang ada saat itu di server
-  -- (sudah termasuk boost item atau penyesuaian server apa pun), lalu +5%.
-  -- Gravitasi TIDAK disentuh sama sekali — tetap mengikuti bawaan server.
-  -- Pola deteksi sama dengan applySpeed: kalau nilai sekarang bukan hasil
-  -- pasangan script, berarti server/item mengubah JP → jadi dasar baru.
-  local JP_DASAR, LOMPAT_BONUS = 50, 1.05
-  local jumpSource, jumpApplied, jumpOriginalOnUnload
-  local function applyLompat()
-    local hum = getHum()
-    if not hum then return end
-    pcall(function() hum.UseJumpPower = true end)
-    local current = tonumber(hum.JumpPower) or JP_DASAR
-    if jumpApplied == nil or math.abs(current - jumpApplied) > 0.01 then
-      jumpSource = current
-    end
-    if not jumpSource or jumpSource <= 0 then jumpSource = JP_DASAR end
-    jumpOriginalOnUnload = jumpSource
-    jumpApplied = jumpSource * LOMPAT_BONUS
-    hum.JumpPower = jumpApplied
-  end
-  Setters.Lompat = function(v, silent)
-    if State.LompatOn == v then return end
-    State.LompatOn = v
-    if v then
-      task.spawn(function()
-        task.wait(0.05)
-        applyLompat()
-      end)
-    else
-      -- Pulihkan: JP kembali ke nilai server/item semula.
-      pcall(function()
-        local hum = getHum()
-        if hum and jumpOriginalOnUnload then hum.JumpPower = jumpOriginalOnUnload end
-      end)
-      jumpSource, jumpApplied = nil, nil
-    end
-    syncNotify("Lompat", v, silent, "Lompat +5%")
-  end
-  -- Pasang saat script aktif (karakter mungkin belum ada, coba sesudahnya).
-  task.spawn(function()
-    task.wait(0.6)
-    if State.LompatOn and not State.Removed then
-      applyLompat()
-      toast("Lompat +5% ON — ikut nilai server/item, gravitasi tak diubah", Warna.Hijau)
-    end
-  end)
-  -- Pasang lagi setiap respawn.
-  catat(LocalPlayer.CharacterAdded:Connect(function()
-    task.wait(0.5)
-    if State.LompatOn and not State.Removed then applyLompat() end
-  end))
-  -- Jaga nilai: kalau server/item mengubah JP (boost masuk/keluar), ikut otomatis.
-  task.spawn(function()
-    while not State.Removed do
-      task.wait(2)
-      if State.LompatOn then applyLompat() end
     end
   end)
 
@@ -2996,7 +3193,6 @@ local function initLogic()
       katakUnbind()
     end
     applySpeed()
-    syncNotify("Katak", v, silent, "Mode Katak") -- FIX V1.1: switch GUI ikut bergerak
   end
 
   -- AUTO JALAN LURUS: arah dikunci saat L ditekan, input gerak membatalkan.
@@ -3061,7 +3257,6 @@ local function initLogic()
     else
       hentikanAutoLurus()
     end
-    syncNotify("AutoLurus", v, silent, "Auto Jalan Lurus") -- FIX V1.1: switch GUI ikut bergerak
   end
 
   Setters.Moon = function(v, silent)
@@ -3868,7 +4063,7 @@ local function initLogic()
     pcall(setFeature, "ItemLight", false, true)
     pcall(setFeature, "Katak", false, true)
     pcall(setFeature, "AutoLurus", false, true)
-    pcall(setFeature, "Lompat", false, true) -- V1.3: pulihkan JP semula (gravitasi tak pernah diubah)
+    pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_SHIFTLOCK") end)
     pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_MOONWALK") end)
     pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_TENGAH") end)
     pcall(function()
@@ -3962,7 +4157,7 @@ local function initLogic()
     end))
     task.wait(0.25)
     if State.Removed then return end
-    applySpeed() -- speed server auto ikut terpasang di karakter baru
+    applySpeed() -- speed server auto +0,89% ikut terpasang di karakter baru
   end
 
   catat(LocalPlayer.CharacterAdded:Connect(initCharacter))
@@ -4053,8 +4248,6 @@ local function initLogic()
       setFeature("Tangga", not State.TanggaOn)
     elseif input.KeyCode == Enum.KeyCode.B then
       setFeature("Cuaca", not State.CuacaOn)
-    elseif input.KeyCode == Enum.KeyCode.V then
-      setFeature("Lompat", not State.LompatOn)
     elseif input.KeyCode == Enum.KeyCode.K then
       local now = os.clock()
       if now - lastK < 0.45 then
@@ -4080,7 +4273,7 @@ local function initLogic()
     end
   end)
 
-  print("[SILAU " .. VERSI .. "] SIAP ✔ — G = GUI | C = Katak | L = AutoLurus | B = Kabut (55s) | K×2 = rejoin | V = Lompat+5% ON")
+  print("[SILAU " .. VERSI .. "] SIAP ✔ — G = GUI | C = Katak | B = Kabut (55s) | K×2 = rejoin")
   diagHapus()
 end
 
