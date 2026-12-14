@@ -1069,6 +1069,8 @@ local function buildUI()
     infoUser.Text = infoUser.Text .. "\n🔧 Executor: " .. executorTeks
   end
 
+buildUI()
+
 -- [17] FOOTER + LED (ringan, tanpa marquee loop) --------
 local function buildFX()
   local footer = buat("Frame", {
