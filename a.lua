@@ -6,7 +6,29 @@
 --           T=Cahaya  X=Tangga  C=Katak  K×2=Rejoin
 --  Chat: /e 1..8 bawaan · /e 9..30 custom
 --========================================================
-print("[SILAU V1.0] load mulai...")
+-- FIX: VERSI sebelumnya tidak pernah didefinisikan -> ".. VERSI .." error
+-- "attempt to concatenate nil" sehingga script mati saat load di executor.
+local VERSI = "V1.0"
+local VERSI_TAG = "[SILAU " .. tostring(VERSI) .. "]"
+print(VERSI_TAG .. " load mulai...")
+
+-- [0b] HELPER HTTP — game:HttpGet utama, fallback request bawaan executor lain
+local function httpGet(url)
+  local ok, res = pcall(function() return game:HttpGet(url) end)
+  if ok and type(res) == "string" and #res > 0 then return res end
+  local req = (type(syn) == "table" and syn.request) or http_request or request
+    or (type(http) == "table" and http.request)
+  if type(req) == "function" then
+    local ok2, res2 = pcall(req, {Url = url, Method = "GET"})
+    if ok2 and type(res2) == "string" and #res2 > 0 then return res2 end
+    if ok2 and type(res2) == "table" and type(res2.Body) == "string" and #res2.Body > 0 then
+      return res2.Body
+    end
+  end
+  return nil
+end
+
+local __ABSOLUTE_LOAD_OK__ = xpcall(function()
 
 -- [1] PENGAMAN DASAR ------------------------------------
 local RunService = game:GetService("RunService")
@@ -27,8 +49,16 @@ local TeleportService  = game:GetService("TeleportService")
 local Lighting         = game:GetService("Lighting")
 local Workspace        = game:GetService("Workspace")
 
--- diagSet("menunggu LocalPlayer...")
-local LocalPlayer = Players.LocalPlayer or Players:WaitForChild("LocalPlayer", 15)
+-- FIX: LocalPlayer adalah PROPERTY Players, bukan child —
+-- WaitForChild("LocalPlayer") tidak pernah ketemu (nunggu 15 detik sia-sia).
+local LocalPlayer = Players.LocalPlayer
+if not LocalPlayer then
+  for _ = 1, 150 do
+    LocalPlayer = Players.LocalPlayer
+    if LocalPlayer then break end
+    task.wait(0.1)
+  end
+end
 if not LocalPlayer then
   warn("[Absolute] GAGAL: LocalPlayer belum ada.")
   -- diagSet("GAGAL: LocalPlayer tidak ada", Color3.fromRGB(239, 68, 68))
@@ -47,7 +77,15 @@ _G.__ABSOLUTE_MAIN__ = true
 
 -- [1b] GLOBAL ENV AMAN — jangan panggil getgenv() langsung,
 -- biar script tidak crash di environment tanpa getgenv (fallback _G)
-local GENVS = (type(getgenv) == "function") and getgenv() or _G
+-- FIX: getgenv() dibungkus pcall — kalau executor error saat memanggilnya,
+-- fallback ke _G alih-alih crash.
+local GENVS = _G
+pcall(function()
+  if type(getgenv) == "function" then
+    local g = getgenv()
+    if type(g) == "table" then GENVS = g end
+  end
+end)
 
 -- [2] KONFIGURASI ---------------------------------------
 local CFG = {
@@ -187,7 +225,8 @@ local State = { Removed = false }
 local Original = {}
 local Setters, Switches = {}, {}
 local effGradients, effTweens = {}, {}
-local setFeature, togglePanel, rejoin, unloadScript
+local setFeature, togglePanel, rejoin, unloadScript, RayfieldUI
+local RFelems = {}  -- elemen toggle/slider Rayfield per fitur (sinkron status)
 local applySpeed
 local lightConn
 local toast
@@ -320,9 +359,17 @@ screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 pcall(function() screenGui.OnTopOfCoreBlur = true end)
 
 local kandidatParent = {}
-pcall(function() if gethui then table.insert(kandidatParent, gethui()) end end)
+pcall(function()
+  if gethui then
+    local hui = gethui()
+    if hui then table.insert(kandidatParent, hui) end
+  end
+end)
 pcall(function() table.insert(kandidatParent, game:GetService("CoreGui")) end)
-pcall(function() table.insert(kandidatParent, LocalPlayer:WaitForChild("PlayerGui", 5)) end)
+pcall(function()
+  local pg = LocalPlayer:WaitForChild("PlayerGui", 5)
+  if pg then table.insert(kandidatParent, pg) end
+end)
 
 for _, t in ipairs(kandidatParent) do
   pcall(function()
@@ -466,7 +513,9 @@ pasangResizeHandle("KiriBawah", Vector2.new(0, 1), UDim2.new(0, 0, 1, 0), -1, 1)
 pasangResizeHandle("KananAtas", Vector2.new(1, 0), UDim2.new(1, 0, 0, 0), 1, -1)
 pasangResizeHandle("KiriAtas", Vector2.new(0, 0), UDim2.new(0, 0, 0, 0), -1, -1)
 catat(UserInputService.InputChanged:Connect(function(input)
-  if not resizeState or input.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+  -- FIX: dukung Touch supaya resize jalan juga di HP (executor mobile)
+  if not resizeState or (input.UserInputType ~= Enum.UserInputType.MouseMovement
+  and input.UserInputType ~= Enum.UserInputType.Touch) then return end
   local d = UserInputService:GetMouseLocation() - resizeState.start
   local w = math.clamp(resizeState.size.X + d.X * resizeState.sx, 280, 620)
   local h = math.clamp(resizeState.size.Y + d.Y * resizeState.sy, 400, 900)
@@ -1131,8 +1180,8 @@ buat("UIListLayout", {
 local notifCounter = 0
 toast = function(teks, aksen)
   local msg = tostring(teks or "")
-  if not (msg:lower():find("kode", 1, true) or msg:lower():find("impor", 1, true)
-    or msg:lower():find("simpan", 1, true) or msg:lower():find("file", 1, true)) then return end
+  -- FIX: filter lama (hanya pesan berisi "kode/impor/simpan/file" yang lolos)
+  -- membuat SEMUA notifikasi fitur & prompt Rejoin (K×2) tidak pernah muncul.
   notifCounter += 1
   local t = buat("Frame", {
     Name = "NoFade",
@@ -1160,7 +1209,7 @@ toast = function(teks, aksen)
     Position = UDim2.new(0, 22, 0, 0),
     Size = UDim2.new(1, -28, 1, 0),
     FontFace = fnt("semi"),
-    Text = teks,
+    Text = msg, -- FIX: pakai msg (sudah tostring) supaya aman dari nil
     TextColor3 = Warna.TeksGelap,
     TextSize = 13,
     TextTransparency = 1,
@@ -1224,6 +1273,11 @@ local function initLogic()
   local function syncNotify(name, v, silent, label)
     local sw = Switches[name]
     if sw then sw.set(v) end
+    -- FIX: sinkronkan juga toggle di UI Rayfield biar status konsisten saat pake keybind
+    local rf = RFelems[name]
+    if rf and type(rf.Set) == "function" then
+      pcall(function() rf:Set(v) end)
+    end
     if not silent then
       toast(label .. ": " .. (v and "ON" or "OFF"), v and Warna.Hijau or Warna.Merah)
     end
@@ -1286,6 +1340,8 @@ local function initLogic()
       katakUnbind()
     end
     applySpeed()
+    -- FIX: sinkronkan switch GUI + notifikasi (fitur lain sudah sync, Katak belum)
+    syncNotify("Katak", v, silent, "Mode Katak")
   end
 
 
@@ -1353,9 +1409,17 @@ local function initLogic()
     buat("UIStroke", {Color = Color3.fromRGB(0, 0, 0), Thickness = 1,
       Transparency = 0.35}, sltDot)
     local kandidat = {}
-    pcall(function() if gethui then table.insert(kandidat, gethui()) end end)
+    pcall(function()
+      if gethui then
+        local hui = gethui()
+        if hui then table.insert(kandidat, hui) end
+      end
+    end)
     pcall(function() table.insert(kandidat, game:GetService("CoreGui")) end)
-    pcall(function() table.insert(kandidat, LocalPlayer:WaitForChild("PlayerGui", 5)) end)
+    pcall(function()
+      local pg = LocalPlayer:WaitForChild("PlayerGui", 5)
+      if pg then table.insert(kandidat, pg) end
+    end)
     for _, t in ipairs(kandidat) do
       pcall(function()
         local lama = t:FindFirstChild("ABSOLUTE_TengahDot")
@@ -1968,9 +2032,15 @@ local function initLogic()
     pcall(setFeature, "Light", false, true)
     pcall(bersihkanCahayaAuto)
     pcall(setFeature, "ItemLight", false, true)
+    pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_KATAK") end)
     pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_SHIFTLOCK") end)
     pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_MOONWALK") end)
     pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_TENGAH") end)
+    -- FIX: UI Rayfield ikut dihancurkan saat "Hapus Script"
+    pcall(function()
+      if RayfieldUI and type(RayfieldUI.Destroy) == "function" then RayfieldUI:Destroy() end
+      RayfieldUI = nil
+    end)
     pcall(function()
       if sltDotGui then sltDotGui:Destroy() end
       sltDotGui, sltDot = nil, nil
@@ -2094,6 +2164,8 @@ local function initLogic()
   end
 
   togglePanel = function()
+    -- FIX: kalau Rayfield aktif (GUI lama disabled), G dibiarkan milik Rayfield
+    if not screenGui.Enabled then return end
     if root.Visible then minimizeGui() else bukaGui() end
   end
 
@@ -2164,7 +2236,14 @@ initLogic()
 -- Loader resmi Rayfield: https://sirius.menu/rayfield
 local function buatRayfieldUI()
   local ok, err = pcall(function()
-    local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+    -- FIX: HttpGet dengan fallback request — executor tanpa game:HttpGet
+    -- sekarang tetap bisa memuat Rayfield, dan kalau gagal fallback ke GUI bawaan.
+    local src = httpGet("https://sirius.menu/rayfield")
+    if type(src) ~= "string" or #src == 0 then
+      error("sumber Rayfield tidak bisa diunduh (HttpGet/request gagal)")
+    end
+    local Rayfield = loadstring(src)()
+    RayfieldUI = Rayfield
     local temaSilau = {
       TextColor = Color3.fromRGB(248, 246, 241),
       Background = Color3.fromRGB(10, 10, 14),
@@ -2215,15 +2294,15 @@ local function buatRayfieldUI()
 
     local Move = Window:CreateTab("MOVE / VISUAL", "footprints")
     Move:CreateSection("Player")
-    Move:CreateToggle({Name="Mode Katak (Renang Tegak)", CurrentValue=State.KatakOn, Flag="RF_Katak", Callback=function(v) setFeature("Katak", v) end})
-    Move:CreateToggle({Name="Shiftlock Tengah", CurrentValue=State.TengahOn, Flag="RF_Tengah", Callback=function(v) setFeature("Tengah", v) end})
-    Move:CreateToggle({Name="Moonwalk", CurrentValue=State.MoonOn, Flag="RF_Moon", Callback=function(v) setFeature("Moon", v) end})
+    RFelems.Katak = Move:CreateToggle({Name="Mode Katak (Renang Tegak)", CurrentValue=State.KatakOn, Flag="RF_Katak", Callback=function(v) setFeature("Katak", v) end})
+    RFelems.Tengah = Move:CreateToggle({Name="Shiftlock Tengah", CurrentValue=State.TengahOn, Flag="RF_Tengah", Callback=function(v) setFeature("Tengah", v) end})
+    RFelems.Moon = Move:CreateToggle({Name="Moonwalk", CurrentValue=State.MoonOn, Flag="RF_Moon", Callback=function(v) setFeature("Moon", v) end})
     Move:CreateSection("Visual")
-    Move:CreateToggle({Name="Hide Player + Kendaraan", CurrentValue=State.HideOn, Flag="RF_Hide", Callback=function(v) setFeature("Hide", v) end})
-    Move:CreateToggle({Name="Hide Cahaya Item", CurrentValue=State.ItemLightOn, Flag="RF_ItemLight", Callback=function(v) setFeature("ItemLight", v) end})
-    Move:CreateToggle({Name="Cahaya Auto (siang/malam)", CurrentValue=State.LightOn, Flag="RF_Light", Callback=function(v) setFeature("Light", v) end})
-    Move:CreateToggle({Name="Tangga/Tali/Papan/Batu", CurrentValue=State.TanggaOn, Flag="RF_Tangga", Callback=function(v) setFeature("Tangga", v) end})
-    Move:CreateSlider({Name="Tangga & Tali", Range={0.5, 5}, Increment=0.5, Suffix="%", CurrentValue=State.TanggaThick, Flag="RF_TanggaThick", Callback=function(v) setFeature("TanggaThick", v); setFeature("TaliThick", v * 50 / 3) end})
+    RFelems.Hide = Move:CreateToggle({Name="Hide Player + Kendaraan", CurrentValue=State.HideOn, Flag="RF_Hide", Callback=function(v) setFeature("Hide", v) end})
+    RFelems.ItemLight = Move:CreateToggle({Name="Hide Cahaya Item", CurrentValue=State.ItemLightOn, Flag="RF_ItemLight", Callback=function(v) setFeature("ItemLight", v) end})
+    RFelems.Light = Move:CreateToggle({Name="Cahaya Auto (siang/malam)", CurrentValue=State.LightOn, Flag="RF_Light", Callback=function(v) setFeature("Light", v) end})
+    RFelems.Tangga = Move:CreateToggle({Name="Tangga/Tali/Papan/Batu", CurrentValue=State.TanggaOn, Flag="RF_Tangga", Callback=function(v) setFeature("Tangga", v) end})
+    RFelems.TanggaThick = Move:CreateSlider({Name="Tangga & Tali", Range={0.5, 5}, Increment=0.5, Suffix="%", CurrentValue=State.TanggaThick, Flag="RF_TanggaThick", Callback=function(v) setFeature("TanggaThick", v); setFeature("TaliThick", v * 50 / 3) end})
 
     local System = Window:CreateTab("SYSTEM", "settings")
     System:CreateSection("SILAU")
@@ -2244,7 +2323,7 @@ GENVS.ABSOLUTE_API = { Setters = Setters, State = State }
 end, function(e)
   local teks = tostring(e)
   print("==================================================")
-  print("[SILAU " .. VERSI .. "] ERROR SAAT LOAD:")
+  print(VERSI_TAG .. " ERROR SAAT LOAD:")
   print(teks)
   pcall(function() print(debug.traceback("", 2)) end)
   print("==================================================")
@@ -2254,5 +2333,5 @@ end, function(e)
 end)
 
 if not __ABSOLUTE_LOAD_OK__ then
-  warn("[SILAU " .. VERSI .. "] Script GAGAL load — banner MERAH di layar berisi errornya.")
+  warn(VERSI_TAG .. " Script GAGAL load — lihat error di console executor (di atas).")
 end
