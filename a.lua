@@ -1,15 +1,20 @@
 --========================================================
---  ICE PIPE STUDIO V2.1.1 — TABUNG • BUNNY HOP LURUS • EDGE JUMP • CLOUD
+--  ICE PIPE STUDIO V2.2 — TABUNG LICIN • BUNNY HOP LURUS • TELEPORT • CLOUD
 --  Tab: MOVE+VISUAL • TABUNG • SISTEM • INFO
 --  Tema: ungu • putih • biru es (UI custom, tanpa Rayfield, tanpa internet saat load)
---  Keybind: G=GUI   L=Bunny Hop Lurus   R=Edge Jump   Ctrl+Klik tarik=Buat/Geser tabung
---           Klik 2x cepat=Hapus tabung   Esc=Batal draft   W/A/S/D=Stop bhop
---           V=Katak  F=Moonwalk (S=stop)  Shift=Tengah  X=Hide  T=Cahaya
---           C=Tangga  K 2x=Rejoin
+--  Keybind: G=GUI   L=Bunny Hop Lurus (arah map TERKUNCI — ganti arah =
+--           matikan dulu)   R=Hide Player   C=Katak   F=Moonwalk (S=stop)
+--           Shift=Tengah   T=Cahaya   X=Tangga/Tali/Papan/Batu   K 2x=Rejoin
+--           Ctrl+Klik tarik=Buat/Geser tabung   Klik 2x cepat=Hapus   Esc=Batal
 --  Tabung: tebal 0,5 stud (terkunci) • bisa diinjak • client-side saja
---  Cloud: kode pendek (mis. es-ab12-cd34) via textdb.dev / jsonblob
+--          • friksi disalin PERSIS dari benda tempelnya — menempel di benda
+--            licin (es) -> tabung ikut licin, arah licin sama persis mengikuti
+--            kemiringan permukaan yang ditarik
+--  Teleport: toggle ON di tab TABUNG -> klik tabung di daftar = teleport ke sana
+--  Cloud: kode default es-prjg-j9me OTOMATIS dimuat saat script jalan;
+--         simpan cloud baru -> kode terakhir diingat executor (writefile)
 --========================================================
-local VERSI = "V2.1.1"
+local VERSI = "V2.2"
 local VERSI_TAG = "[IcePipe " .. tostring(VERSI) .. "]"
 print(VERSI_TAG .. " load mulai...")
 
@@ -73,13 +78,13 @@ local CFG = {
   SWIM_BONUS       = 1.025, -- bonus kecil saat Katak aktif & benar2 berenang
   MOON_TURN_MAX = 12, MOON_SMOOTH = 10,
   SLT_WAKTU = 0.25, SLT_DOT = 7, SLT_DOT_Y = 0.60,
-  -- Edge Jump Presisi (v2.1.1) — ambang LOMPAT SANGAT TIPIS di bibir tepi
-  EJ_COOLDOWN = 0.30, -- jeda minimal antar lompatan tepi (detik)
-  EJ_RAY_UP   = 0.35, -- titik awal ray di atas dasar kaki (stud)
-  EJ_RAY_DOWN = 1.20, -- kedalaman ray di bawah permukaan lantai (stud)
-  EJ_MIN_MOVE = 0.05, -- gerak minimal dianggap "sedang berjalan"
-  EJ_PROBE    = 0.08, -- titik uji DEPAN cuma 0,08 stud (~2 cm) di depan pusat
-  EJ_BACK     = 0.35, -- titik uji BELAKANG: sisa tapak yang masih harus menapak
+  -- Bunny Hop Lurus: arah map dikunci saat L ditekan, hanya lepas jika fitur mati
+  BHOP_MIN_MOVE = 0.05, -- gerak minimal dianggap "sedang berjalan" (fallback kunci arah)
+  -- Tabung licin: friksi permukaan tempel disalin persis ke tabung
+  SLIP_LICIN    = 0.06, -- friksi <= nilai ini dianggap permukaan LICIN (es ~0,02)
+  -- Cloud: kode default langsung terpasang, otomatis dimuat saat script jalan
+  KODE_DEFAULT  = "es-prjg-j9me",  -- kode default (tidak perlu impor manual lagi)
+  KODE_FILE     = "icepipe_kode.txt", -- ingat kode simpanan terakhir (writefile)
   SOUND_ON = false,
   SND_PING = "rbxasset://sounds/electronicpingshort.wav",
 }
@@ -195,16 +200,35 @@ local State = {
   Removed = false,
   TubeOn = false,      -- fitur tabung fleksibel aktif?
   BhopOn = false,      -- auto bunny hop aktif?
+  BhopDir = nil,       -- arah map TERKUNCI (Vector3 dunia) saat bhop lurus aktif
+  TeleportOn = false,  -- teleport ON -> klik tabung di daftar = teleport ke sana
   PipeMode = "neon",   -- "neon" (Neon Lembut) / "transparan"
   SortByDist = false,  -- daftar tabung diurutkan jarak terdekat?
-  CloudCode = nil,     -- kode cloud terakhir (mis. es-ab12-cd34 / jb-123...)
-  CloudKind = nil,     -- "textdb" / "jsonblob"
+  CloudCode = CFG.KODE_DEFAULT, -- kode cloud: default es-prjg-j9me / terakhir disimpan
+  CloudKind = "textdb",         -- "textdb" / "jsonblob"
   -- port SILAU (v2): state fitur movement/visual
   IsSwimming = false,
   TanggaThick = 3, TaliThick = 50, PapanThick = 8, BatuThick = 8,
-  -- Edge Jump Presisi (v2.1)
-  EJumpOn = false,
 }
+
+-- Kode cloud default langsung terpasang ("agar ingat dan tidak ribet"):
+-- jika executor punya writefile, kode simpanan terakhir menimpa default.
+do
+  local ok, isi = pcall(function()
+    if type(isfile) == "function" and type(readfile) == "function"
+    and isfile(CFG.KODE_FILE) then
+      return readfile(CFG.KODE_FILE)
+    end
+  end)
+  if ok and type(isi) == "string" then
+    local c = isi:gsub("%s+", "")
+    c = c:match("[%w%-]+")
+    if c and #c >= 4 and c:find("-", 1, true) then
+      State.CloudCode = c
+      State.CloudKind = (c:sub(1, 3) == "jb-") and "jsonblob" or "textdb"
+    end
+  end
+end
 
 local Setters, Switches = {}, {}
 local setFeature, togglePanel, unloadScript, toast
@@ -887,19 +911,18 @@ local function buildUI()
   buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollMoveVis)
 
   buatHeader(scrollMoveVis, "Player")
-  buatToggleRow(scrollMoveVis, "Mode Katak (Renang Tegak)", "V", "Katak")
+  buatToggleRow(scrollMoveVis, "Mode Katak (Renang Tegak)", "C", "Katak")
   buatToggleRow(scrollMoveVis, "Shiftlock Tengah", "Shift", "Tengah")
   buatToggleRow(scrollMoveVis, "Moonwalk", "F", "Moon")
 
   buatHeader(scrollMoveVis, "Gerak")
   buatToggleRow(scrollMoveVis, "Auto Bunny Hop (Lurus Map)", "L", "Bhop")
-  buatToggleRow(scrollMoveVis, "Edge Jump Presisi", "R", "EJump")
 
   buatHeader(scrollMoveVis, "Visual")
-  buatToggleRow(scrollMoveVis, "Hide Player + Kendaraan", "X", "Hide")
+  buatToggleRow(scrollMoveVis, "Hide Player + Kendaraan", "R", "Hide")
   buatToggleRow(scrollMoveVis, "Hide Cahaya Item", nil, "ItemLight")
   buatToggleRow(scrollMoveVis, "Cahaya Auto (siang/malam)", "T", "Light")
-  buatToggleRow(scrollMoveVis, "Tangga/Tali/Papan/Batu", "C", "Tangga")
+  buatToggleRow(scrollMoveVis, "Tangga/Tali/Papan/Batu", "X", "Tangga")
 
   buatHeader(scrollMoveVis, "Ukuran Part")
   -- slider gabungan Tangga + Tali: nilai = % tangga, tali otomatis x 50/3
@@ -969,6 +992,8 @@ local function buildUI()
     toast("Daftar diurutkan dari jarak terdekat", Warna.Biru)
   end)
 
+  buatToggleRow(scrollTabung, "Teleport ke Tabung", "TP", "Teleport")
+
   listHolder = buat("Frame", {
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
@@ -1021,7 +1046,7 @@ local function buildUI()
     TextColor3 = Warna.Putih,
     PlaceholderText = "kode: es-ab12-cd34 / jb-123... / URL",
     PlaceholderColor3 = Warna.AbuTeks,
-    Text = "",
+    Text = tostring(State.CloudCode or ""),
     ClearTextOnFocus = false,
     TextXAlignment = Enum.TextXAlignment.Left,
     ClipsDescendants = true,
@@ -1031,6 +1056,13 @@ local function buildUI()
   buatActionRow(scrollSistem, "☁️ Simpan Cloud + Salin Kode", Warna.Ungu, function() saveCloud() end)
   buatActionRow(scrollSistem, "📋 Salin Kode", Warna.Biru, function() copyCodeNow(false) end)
   buatActionRow(scrollSistem, "⬇️ Impor Tabung dari Kode", Warna.Hijau2, function() importCloud() end)
+
+  buatHeader(scrollSistem, "Kode Default")
+  buatInfoCard(scrollSistem,
+    "Kode default langsung terpasang: " .. tostring(State.CloudCode or "-") .. "\n"
+    .. "Otomatis dimuat saat script dijalankan — tidak perlu impor manual lagi.\n"
+    .. "Simpan Cloud baru? Kode terakhir otomatis diingat (executor dengan\n"
+    .. "writefile), jadi eksekusi berikutnya langsung memuat kode terbaru itu.")
 
   buatHeader(scrollSistem, "Server")
   buatActionRow(scrollSistem, "🔁 Rejoin Server", Warna.Biru, function()
@@ -1064,22 +1096,22 @@ local function buildUI()
     "🖱 Ctrl + Klik kiri di tanah/dinding lalu TARIK → buat tabung\n"
     .. "🖱 Ctrl + Klik pada tabung lalu TARIK → geser tabung\n"
     .. "🖱🖱 Klik 2× cepat pada tabung → hapus tabung\n"
-    .. "⌨️ L = Bunny Hop lurus (lepas semua tombol gerak = lepas kunci arah) · V = Katak · F = Moonwalk (S stop)\n"
-    .. "⌨️ Shift = Tengah · X = Hide · T = Cahaya · C = Tangga · R = Edge Jump · K 2× = Rejoin\n"
-    .. "⌨️ G = buka/tutup menu   Esc = batal draft")
+    .. "⌨️ L = Bunny Hop Lurus (arah map terkunci) · C = Katak · F = Moonwalk (S stop)\n"
+    .. "⌨️ Shift = Tengah · R = Hide Player · T = Cahaya · X = Tangga/Tali/Papan/Batu\n"
+    .. "⌨️ K 2× = Rejoin · G = buka/tutup menu   Esc = batal draft")
 
   buatHeader(scrollInfo, "Fitur Gerak")
   buatInfoCard(scrollInfo,
-    "⌨️ V = renang tegak mengikuti arah kamera\n"
+    "⌨️ C = Mode Katak: renang tegak mengikuti arah kamera\n"
     .. "⌨️ F = moonwalk (badan menghadap kamera, tekan S untuk stop)\n"
     .. "⌨️ Shift = shiftlock tengah (kursor terkunci di tengah)\n"
-    .. "⌨️ L = bunny hop LURUS sesuai arah map — arah dikunci dunia saat mulai\n"
-    .. "     bergerak; putar kamera sepuasnya, jalur tetap lurus, spam jump tetap\n"
-    .. "     jalan. Lepas semua tombol gerak untuk melepas kunci arah.\n"
-    .. "⌨️ R = edge jump presisi — kaki dipantau tiap frame pakai raycast; lompatan\n"
-    .. "     (Jumping) baru dipicu saat ambang SANGAT TIPIS (±0,08 stud) di bibir\n"
-    .. "     tepi: lantai di depan pusat sudah kosong tapi sisa tapak di belakang\n"
-    .. "     masih menapak — dipicu seketika tanpa jeda di ujung maksimal tepi.\n"
+    .. "⌨️ L = Bunny Hop Lurus — begitu L ditekan, arah jalan DIKUNCI ke arah map\n"
+    .. "     saat itu (ngelok ke timur → jalan terus ke timur). Kamera dan WASD\n"
+    .. "     TIDAK BISA menggeser arahnya; satu-satunya cara ganti arah adalah\n"
+    .. "     mematikan fitur (tekan L lagi), ngelok, lalu nyalakan lagi.\n"
+    .. "     Lompatan otomatis tetap spam saat menapak.\n"
+    .. "⌨️ R = Hide Player — sembunyikan semua pemain lain + kendaraan dekat\n"
+    .. "     (hanya di layar kamu; R lagi untuk mengembalikan)\n"
     .. "⚠️ Tengah & Moonwalk saling menonaktifkan, dan mati otomatis saat mati/respawn")
 
   buatHeader(scrollInfo, "Visual & Part")
@@ -1087,8 +1119,14 @@ local function buildUI()
     "🪜 Tangga = panjangkan tangga/TrussPart · 🪢 Tali = lebarkan rope\n"
     .. "🪵 Papan = lebarkan plank/board/dock · 🪨 Batu = besarkan boulder/iceberg\n"
     .. "Karakter, tubuh avatar & NPC selalu dikecualikan. X OFF mengembalikan ukuran asli.\n"
+    .. "🧊 Tabung ikut LICIN dari benda tempelnya: friksi disalin PERSIS dari\n"
+    .. "     permukaan tempat menempel (menempel di es → tabung licin es), dan\n"
+    .. "     arah licinnya sama persis mengikuti kemiringan permukaan yang kamu\n"
+    .. "     tarik. Tabung licin ditandai di daftar; geser tabung = licin dihitung ulang.\n"
+    .. "⇧ Teleport ke Tabung: nyalakan toggle di tab TABUNG, lalu klik tabung\n"
+    .. "     di daftar untuk langsung pindah ke titik terdekatnya.\n"
     .. "Tabung fleksibel client-side: bisa diinjak, hilang saat ganti server —\n"
-    .. "gunakan Cloud Save di tab SISTEM untuk menyimpan & impor ulang.")
+    .. "kode default es-prjg-j9me otomatis dimuat; Cloud Save menyimpan licinnya juga.")
 
   buatHeader(scrollInfo, "Info")
   do
@@ -1223,6 +1261,33 @@ local function initLogic()
       return Workspace:Raycast(p + n * 1.4, -n * 6, raySnapParams)
     end)
     if okRes then return res end
+    return nil
+  end
+
+  -- Friksi permukaan tempel: disalin PERSIS (custom properties benda, atau
+  -- nilai default materialnya — es ~0,02) supaya tabung licin sama & arah
+  -- licinnya mengikuti kemiringan permukaan yang sama.
+  local function propsDariPermukaan(inst, material)
+    if inst and inst:IsA("BasePart") then
+      local ok, cp = pcall(function() return inst.CustomPhysicalProperties end)
+      if ok and cp then
+        return {
+          friction = cp.Friction, fw = cp.FrictionWeight,
+          ela = cp.Elasticity, ew = cp.ElasticityWeight, den = cp.Density,
+          licin = cp.Friction <= CFG.SLIP_LICIN,
+        }
+      end
+    end
+    if material then
+      local ok, pp = pcall(PhysicalProperties.new, material)
+      if ok and pp then
+        return {
+          friction = pp.Friction, fw = pp.FrictionWeight,
+          ela = pp.Elasticity, ew = pp.ElasticityWeight, den = pp.Density,
+          licin = pp.Friction <= CFG.SLIP_LICIN,
+        }
+      end
+    end
     return nil
   end
 
@@ -1378,6 +1443,14 @@ local function initLogic()
       p.Transparency = m.transparency
       p.Reflectance = m.reflectance
       p.Color = m.colors[(it.ci % 2) + 1]
+      -- LICIN: friksi disalin persis dari benda tempel tabung (es -> licin es)
+      if t.phys then
+        pcall(function()
+          p.CustomPhysicalProperties = PhysicalProperties.new(
+            t.phys.den or 0.7, t.phys.friction, t.phys.ela or 0.5,
+            t.phys.fw or 1, t.phys.ew or 1)
+        end)
+      end
       p.Parent = tubeFolder
       table.insert(t.parts, p)
       t.ciList[#t.ciList + 1] = it.ci
@@ -1495,7 +1568,7 @@ local function initLogic()
     renderPreview(draft.items, draft.ok)
   end
 
-  local function createTubeFromPoints(pts, mode, wallMode, normal)
+  local function createTubeFromPoints(pts, mode, wallMode, normal, phys)
     if #Tubes >= CFG.MAX_TUBES then return nil end
     local t = {
       id = nextTubeId,
@@ -1506,6 +1579,7 @@ local function initLogic()
       mode = (mode == "transparan") and "transparan" or "neon",
       wallMode = wallMode and true or false,
       normal = normal,
+      phys = phys, -- friksi permukaan tempel (licin ikut disalin / disimpan cloud)
     }
     nextTubeId += 1
     renderFinal(t, pathGeometry(pts))
@@ -1552,12 +1626,13 @@ local function initLogic()
       toast("Dibatalkan: permukaan tidak sah (tidak boleh melayang)", Warna.Merah)
       return
     end
-    local t = createTubeFromPoints(d.points, State.PipeMode, d.anchorWall, d.anchorNormal)
+    local t = createTubeFromPoints(d.points, State.PipeMode, d.anchorWall, d.anchorNormal, d.phys)
     if not t then
       toast("Maksimum " .. CFG.MAX_TUBES .. " tabung tercapai", Warna.Merah)
       return
     end
-    toast("✓ " .. t.name .. " — " .. fmt1(d.len or 0) .. " stud", Warna.Hijau)
+    local licinTeks = (t.phys and t.phys.licin) and " · 🧊 licin ikut permukaan" or ""
+    toast("✓ " .. t.name .. " — " .. fmt1(d.len or 0) .. " stud" .. licinTeks, Warna.Hijau)
     refreshList()
   end
 
@@ -1577,6 +1652,16 @@ local function initLogic()
     t.parts = {}
     t.ciList = {}
     t.points = d.points
+    -- licin dihitung ulang dari permukaan BARU tempat tabung dipindah
+    local hitBaru
+    if t.wallMode and t.normal then
+      hitBaru = rayAlong(t.points[1], t.normal)
+    else
+      hitBaru = rayDown(t.points[1].X, t.points[1].Y, t.points[1].Z)
+    end
+    if hitBaru then
+      t.phys = propsDariPermukaan(hitBaru.Instance, hitBaru.Material)
+    end
     renderFinal(t, pathGeometry(d.points))
     refreshList()
     toast("✓ " .. t.name .. " dipindah", Warna.Hijau)
@@ -1609,6 +1694,9 @@ local function initLogic()
           anchorPos = hit.Position,
           anchorNormal = hit.Normal,
           anchorWall = math.abs(hit.Normal.Y) < 0.5,
+          anchorPart = hit.Instance,
+          anchorMat = hit.Material,
+          phys = propsDariPermukaan(hit.Instance, hit.Material),
           lastBuild = 0,
         }
         toast("Mode buat: tarik ke tujuan lalu lepas klik", Warna.Biru)
@@ -1676,11 +1764,52 @@ local function initLogic()
     syncNotify("Tube", v, silent, "Tabung Fleksibel")
   end
 
+  -- Nama arah kompas (utara = -Z, timur = +X) untuk konfirmasi kunci arah
+  local NAMA_ARAH = {"Utara", "Timur Laut", "Timur", "Tenggara", "Selatan", "Barat Daya", "Barat", "Barat Laut"}
+  local function arahKompas(v)
+    local deg = math.deg(math.atan2(v.X, -v.Z))
+    if deg < 0 then deg += 360 end
+    local idx = math.floor((deg + 22.5) / 45) % 8
+    return NAMA_ARAH[idx + 1] or "?"
+  end
+
   Setters.Bhop = function(v, silent)
     if State.BhopOn == v then return end
     State.BhopOn = v
+    State.BhopDir = nil
     pcall(function() RunService:UnbindFromRenderStep("ICE_BHOP") end)
+    local arah = nil
     if v then
+      -- KUNCI ARAH MAP: arah dunia dibaca SEKALI saat L ditekan (kamera ngelok
+      -- ke timur -> terkunci ke timur). Selama fitur ON, kamera & WASD tidak
+      -- bisa menggesernya; satu-satunya cara ganti arah = matikan fitur (L).
+      local cam = Workspace.CurrentCamera
+      if cam then
+        local look = cam.CFrame.LookVector
+        local flat = Vector3.new(look.X, 0, look.Z)
+        if flat.Magnitude > 0.05 then arah = flat.Unit end
+      end
+      if not arah then
+        local hrp = cachedHrp
+        if hrp and hrp.Parent then
+          local look = hrp.CFrame.LookVector
+          local flat = Vector3.new(look.X, 0, look.Z)
+          if flat.Magnitude > 0.05 then arah = flat.Unit end
+        end
+      end
+      if not arah then
+        local h = cachedHum
+        if h and h.Parent and h.MoveDirection.Magnitude > CFG.BHOP_MIN_MOVE then
+          arah = h.MoveDirection
+        end
+      end
+      if not arah then
+        State.BhopOn = false
+        syncNotify("Bhop", false, silent, "Auto Bunny Hop")
+        toast("Arah map tidak terbaca — hadapkan kamera lalu tekan L lagi", Warna.Merah)
+        return
+      end
+      State.BhopDir = arah
       RunService:BindToRenderStep("ICE_BHOP", Enum.RenderPriority.Character.Value + 1, function()
         if not State.BhopOn or State.Removed then return end
         local h, hrp = cachedHum, cachedHrp
@@ -1693,20 +1822,34 @@ local function initLogic()
           return
         end
         if h.SeatPart or h.Sit then return end
-        local cam = Workspace.CurrentCamera
-        if cam then
-          local look = cam.CFrame.LookVector
-          local flat = Vector3.new(look.X, 0, look.Z)
-          if flat.Magnitude > 0.01 then
-            h:Move(flat.Unit, false)
-          end
+        if State.BhopDir then
+          h:Move(State.BhopDir, false) -- arah DUNIA terkunci, tidak ikut kamera
         end
         if h.FloorMaterial ~= Enum.Material.Air then
           h.Jump = true
         end
       end)
     end
-    syncNotify("Bhop", v, silent, "Auto Bunny Hop")
+    -- toast manual (syncNotify dibungkam supaya tidak dobel)
+    if not silent then
+      if v then
+        toast("Bunny Hop ON — arah terkunci " .. arahKompas(arah)
+          .. " · tekan L lagi untuk ganti arah", Warna.Hijau)
+      else
+        toast("Auto Bunny Hop: OFF", Warna.Merah)
+      end
+    end
+    syncNotify("Bhop", v, true, "Auto Bunny Hop")
+  end
+
+  Setters.Teleport = function(v, silent)
+    if State.TeleportOn == v then return end
+    State.TeleportOn = v
+    if refreshList then refreshList() end
+    syncNotify("Teleport", v, silent, "Teleport ke Tabung")
+    if v and not silent then
+      toast("Klik tabung di Daftar Tabung untuk teleport ke sana", Warna.Biru)
+    end
   end
 
   -- [I] CLOUD SAVE / KODE ---------------------------------
@@ -1788,7 +1931,7 @@ local function initLogic()
   end
 
   local function serializeTubes()
-    local out = {v = 1, app = "icepipe", tubes = {}}
+    local out = {v = 2, app = "icepipe", tubes = {}}
     for _, t in ipairs(Tubes) do
       local pts = {}
       for _, p in ipairs(t.points) do
@@ -1798,7 +1941,17 @@ local function initLogic()
       if t.normal then
         n = {round2(t.normal.X), round2(t.normal.Y), round2(t.normal.Z)}
       end
-      table.insert(out.tubes, {m = t.mode, w = t.wallMode and 1 or 0, n = n, p = pts})
+      -- friksi tabung ikut disimpan (v2): f = {friction, frictionWeight, elasticity, elasticityWeight}
+      local f = nil
+      if t.phys then
+        f = {
+          math.floor(t.phys.friction * 1000 + 0.5) / 1000,
+          round2(t.phys.fw or 1),
+          round2(t.phys.ela or 0.5),
+          round2(t.phys.ew or 1),
+        }
+      end
+      table.insert(out.tubes, {m = t.mode, w = t.wallMode and 1 or 0, n = n, f = f, p = pts})
     end
     return HttpService:JSONEncode(out)
   end
@@ -1860,6 +2013,13 @@ local function initLogic()
         State.CloudKind = "textdb"
       end
       if saved then
+        -- "agar ingat": kode terakhir disimpan lokal, jadi eksekusi berikutnya
+        -- otomatis memuat kode ini (menimpa kode default es-prjg-j9me)
+        pcall(function()
+          if type(writefile) == "function" then
+            writefile(CFG.KODE_FILE, tostring(State.CloudCode))
+          end
+        end)
         if codeBox then codeBox.Text = State.CloudCode end
         copyToClipboard(State.CloudCode)
         toast("✓ Tersimpan & kode disalin: " .. State.CloudCode, Warna.Hijau)
@@ -1869,13 +2029,15 @@ local function initLogic()
     end)
   end
 
-  importCloud = function()
-    local code = normalizeCode(codeBox and codeBox.Text or "")
-    if #code < 4 or not code:find("-") then
+  importCloud = function(codeArg, diam)
+    local code = normalizeCode(codeArg or (codeBox and codeBox.Text or ""))
+    if #code < 4 or not code:find("-", 1, true) then
       toast("Isi kode dulu di kolom (mis. es-ab12-cd34)", Warna.Kuning)
       return
     end
-    toast("Mengimpor tabung dari kode " .. code .. "...", Warna.Biru)
+    if not diam then
+      toast("Mengimpor tabung dari kode " .. code .. "...", Warna.Biru)
+    end
     task.spawn(function()
       local body = nil
       if code:sub(1, 3) == "jb-" then
@@ -1891,12 +2053,16 @@ local function initLogic()
         end
       end
       if not body then
-        toast("Kode tidak ditemukan / HTTP GET tidak tersedia", Warna.Merah)
+        if diam then
+          toast("Kode default gagal dimuat (HTTP offline?) — impor manual di tab SISTEM", Warna.Kuning)
+        else
+          toast("Kode tidak ditemukan / HTTP GET tidak tersedia", Warna.Merah)
+        end
         return
       end
       local okD, data = pcall(function() return HttpService:JSONDecode(body) end)
       if not okD or type(data) ~= "table" or type(data.tubes) ~= "table" then
-        toast("Data pada kode tidak valid", Warna.Merah)
+        toast(diam and "Data kode default tidak valid" or "Data pada kode tidak valid", Warna.Merah)
         return
       end
       local n = 0
@@ -1920,16 +2086,30 @@ local function initLogic()
             and type(rt.n[2]) == "number" and type(rt.n[3]) == "number" then
               nrm = Vector3.new(rt.n[1], rt.n[2], rt.n[3])
             end
-            local t = createTubeFromPoints(dedupPts(pts), rt.m, rt.w == 1, nrm)
+            -- friksi tersimpan ikut dimuat ulang (tabung licin tetap licin)
+            local phys = nil
+            if type(rt.f) == "table" and #rt.f >= 4
+            and type(rt.f[1]) == "number" and type(rt.f[2]) == "number"
+            and type(rt.f[3]) == "number" and type(rt.f[4]) == "number" then
+              phys = {
+                friction = rt.f[1], fw = rt.f[2], ela = rt.f[3], ew = rt.f[4],
+                licin = rt.f[1] <= CFG.SLIP_LICIN,
+              }
+            end
+            local t = createTubeFromPoints(dedupPts(pts), rt.m, rt.w == 1, nrm, phys)
             if t then n += 1 end
           end
         end
       end
       if n > 0 then
         refreshList()
-        toast("✓ Impor OK — " .. n .. " tabung dimuat", Warna.Hijau)
+        if diam then
+          toast("Kode default dimuat: " .. code .. " — " .. n .. " tabung ✓", Warna.Hijau)
+        else
+          toast("✓ Impor OK — " .. n .. " tabung dimuat", Warna.Hijau)
+        end
       else
-        toast("Tidak ada tabung valid dalam kode itu", Warna.Merah)
+        toast(diam and "Tidak ada tabung valid dalam kode default" or "Tidak ada tabung valid dalam kode itu", Warna.Merah)
       end
     end)
   end
@@ -1947,10 +2127,29 @@ local function initLogic()
     return best
   end
 
+  -- TELEPORT ke tabung: klik baris di daftar saat toggle Teleport ON
+  local function teleportKeTabung(t)
+    local char = getChar()
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if not (char and hrp and hrp.Parent) then
+      toast("Karakter belum siap untuk teleport", Warna.Merah)
+      return
+    end
+    local best, bd = nil, nil
+    for _, p in ipairs(t.points) do
+      local d = (p - hrp.Position).Magnitude
+      if not bd or d < bd then best, bd = p, d end
+    end
+    best = best or t.points[1]
+    -- naik sedikit supaya mendarat DI ATAS tabung, bukan di dalamnya
+    hrp.CFrame = CFrame.new(best + Vector3.new(0, 4, 0))
+    toast("⇧ Teleport ke " .. t.name, Warna.Hijau)
+  end
+
   refreshList = function()
     if not listHolder then return end
     for _, c in ipairs(listHolder:GetChildren()) do
-      if c:IsA("Frame") then c:Destroy() end
+      if c:IsA("Frame") or c:IsA("TextButton") then c:Destroy() end
     end
     local entries = {}
     for _, t in ipairs(Tubes) do
@@ -1965,13 +2164,22 @@ local function initLogic()
     end
     for idx, e in ipairs(entries) do
       local t = e.t
-      local row = buat("Frame", {
-        BackgroundColor3 = Warna.AbuItem,
+      local row = buat("TextButton", {
+        BackgroundColor3 = State.TeleportOn and Warna.HijauMuda or Warna.AbuItem,
         Size = UDim2.new(1, 0, 0, 38),
         BorderSizePixel = 0,
+        AutoButtonColor = false,
+        Text = "",
         LayoutOrder = idx,
       }, listHolder)
       buat("UICorner", {CornerRadius = UDim.new(0, 8)}, row)
+      row.MouseButton1Click:Connect(function()
+        if State.TeleportOn then
+          teleportKeTabung(t)
+        else
+          toast("Nyalakan toggle 'Teleport ke Tabung' dulu", Warna.Kuning)
+        end
+      end)
       buat("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.new(0, 10, 0, 3),
@@ -1994,6 +2202,10 @@ local function initLogic()
         Text = "jarak " .. distTeks,
       }, row)
       buat("UICorner", {CornerRadius = UDim.new(0, 6)}, chip)
+      local extra = (t.phys and t.phys.licin) and " · 🧊 licin" or ""
+      if State.TeleportOn then
+        extra = extra .. " · klik = ⇧ TP"
+      end
       buat("TextLabel", {
         BackgroundTransparency = 1,
         Position = UDim2.new(0, 10, 0, 20),
@@ -2005,7 +2217,7 @@ local function initLogic()
         TextTruncate = Enum.TextTruncate.AtEnd,
         Text = fmt1(pathLength(t.points)) .. " stud · " .. tostring(#t.points - 1) .. " segmen · "
           .. (t.mode == "neon" and "Neon Lembut" or "Transparan")
-          .. (t.wallMode and " · dinding" or " · tanah"),
+          .. (t.wallMode and " · dinding" or " · tanah") .. extra,
       }, row)
     end
     if countLabel then
@@ -2034,14 +2246,9 @@ local function initLogic()
 
   catat(UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if State.Removed then return end
-    local kc = input.KeyCode
-    if (kc == Enum.KeyCode.W or kc == Enum.KeyCode.A or kc == Enum.KeyCode.S or kc == Enum.KeyCode.D)
-    and not UserInputService:GetFocusedTextBox() and State.BhopOn then
-      setFeature("Bhop", false)
-      return
-    end
     if gameProcessed then return end
     if UserInputService:GetFocusedTextBox() then return end
+    local kc = input.KeyCode
     if kc == CFG.TOGGLE_KEY then
       togglePanel()
     elseif kc == CFG.BHOP_KEY then
@@ -2098,14 +2305,24 @@ local function initLogic()
   for key, fn in pairs(ModeDots) do fn(key == State.PipeMode) end
   refreshList()
   setTab(1)
+  -- KODE DEFAULT (es-prjg-j9me): otomatis dimuat — "agar ingat dan tidak ribet".
+  -- Kode simpanan terakhir (writefile) sudah menimpa default di State.CloudCode.
+  if #Tubes == 0 and State.CloudCode and State.CloudCode ~= "" then
+    task.delay(1.0, function()
+      if not State.Removed and #Tubes == 0 then
+        importCloud(State.CloudCode, true)
+      end
+    end)
+  end
   task.delay(0.15, function()
     local okG, errG = pcall(bukaGui)
     if not okG then
       warn("[IcePipe] bukaGui error: " .. tostring(errG))
     end
   end)
-  toast("Ice Pipe Studio siap — aktifkan Tabung di tab SYSTEM", Warna.Ungu)
-  print(VERSI_TAG .. " SIAP ✔ — G=GUI | L=BunnyHop | Ctrl+Klik=Tabung")
+  toast("Ice Pipe Studio siap — kode default " .. tostring(State.CloudCode)
+    .. " dimuat otomatis", Warna.Ungu)
+  print(VERSI_TAG .. " SIAP ✔ — G=GUI | L=BhopLurus(kunci arah map) | R=Hide | C=Katak | Ctrl+Klik=Tabung")
 end
 
 initLogic()
@@ -2947,7 +3164,7 @@ local function initSilau()
     end
   end)
 
-  -- [S12] KEYBIND SILAU: V/F/Shift/X/T/C/K2/S -------------
+  -- [S12] KEYBIND SILAU: C/F/Shift/R/T/X/K2/S -------------
   local lastK = 0
   catat(UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if State.Removed then return end
@@ -2959,17 +3176,17 @@ local function initSilau()
     if gameProcessed then return end
     if UserInputService:GetFocusedTextBox() then return end
     local kc = input.KeyCode
-    if kc == Enum.KeyCode.V then
+    if kc == Enum.KeyCode.C then
       setFeature("Katak", not State.KatakOn)
     elseif kc == Enum.KeyCode.F then
       setFeature("Moon", not State.MoonOn)
     elseif kc == Enum.KeyCode.LeftShift or kc == Enum.KeyCode.RightShift then
       setFeature("Tengah", not State.TengahOn)
-    elseif kc == Enum.KeyCode.X then
+    elseif kc == Enum.KeyCode.R then
       setFeature("Hide", not State.HideOn)
     elseif kc == Enum.KeyCode.T then
       setFeature("Light", not State.LightOn)
-    elseif kc == Enum.KeyCode.C then
+    elseif kc == Enum.KeyCode.X then
       setFeature("Tangga", not State.TanggaOn)
     elseif kc == Enum.KeyCode.K then
       local now = os.clock()
@@ -2986,140 +3203,10 @@ local function initSilau()
   -- [S13] INISIALISASI ------------------------------------
   setFeature("ItemLight", true, true)
   setFeature("Tangga", false, true)
-  print(VERSI_TAG .. " fitur SILAU ✔ — V=Katak | F=Moon | Shift=Tengah | X=Hide | T=Cahaya | C=Tangga | K×2=Rejoin")
+  print(VERSI_TAG .. " fitur SILAU ✔ — C=Katak | F=Moon | Shift=Tengah | R=Hide | T=Cahaya | X=Tangga | K×2=Rejoin")
 end
 
 initSilau()
-
-
--- [35] EDGE JUMP PRESISI (client-side, v2.1.1) -----------
--- Saat aktif (R) dan karakter BERJALAN menuju tepi obstacle/jurang, kaki
--- dipantau real-time tiap frame (Heartbeat) dengan raycast presisi tinggi.
--- Ambang lompatan dibuat SANGAT TIPIS di bibir tepi:
---   Ray [1] (depan): ke bawah pada titik EJ_PROBE (0,08 stud ~ 2 cm) DI
---        DEPAN pusat hitbox searah gerak -> harus KOSONG (bibir tepi sudah
---        melewati ambang terluar, lantai depan mulai kosong).
---   Ray [2] (belakang): ke bawah pada titik EJ_BACK (0,35 stud) DI BELAKANG
---        pusat -> harus MASIH ADA (sisa tapak kaki masih menapak sangat
---        tipis di bibir tepi, jadi lompatan masih sah).
--- Hanya saat kombinasi "depan kosong + belakang menapak tipis" terpenuhi,
--- Humanoid:ChangeState(Enum.HumanoidStateType.Jumping) dipicu SEKETIKA
--- (frame ini juga, tanpa jeda) -> lompatan keluar tepat di ujung maksimal
--- sebelum gravitasi menarik karakter jatuh.
-local function initEdgeJump()
-  local ejCooldown = 0
-  local ejParams = RaycastParams.new()
-  ejParams.FilterType = Enum.RaycastFilterType.Exclude
-  ejParams.FilterDescendantsInstances = {LocalPlayer.Character}
-  catat(LocalPlayer.CharacterAdded:Connect(function(c)
-    ejParams.FilterDescendantsInstances = {c}
-  end))
-
-  local function ejRay(bottomY, x, z, hip)
-    local origin = Vector3.new(x, bottomY + CFG.EJ_RAY_UP, z)
-    return Workspace:Raycast(origin, Vector3.new(0, -(hip + CFG.EJ_RAY_DOWN), 0), ejParams)
-  end
-
-  local function lompatTepi()
-    if not State.EJumpOn or State.Removed then return end
-    local h, hrp = cachedHum, cachedHrp
-    if not (h and h.Parent and hrp and hrp.Parent) then
-      refreshCharCache()
-      h, hrp = cachedHum, cachedHrp
-      if not (h and hrp) then return end
-    end
-    if h.Health <= 0 or h.SeatPart ~= nil or h.Sit == true then return end
-    local md = h.MoveDirection
-    if md.Magnitude < CFG.EJ_MIN_MOVE then return end -- tidak sedang berjalan
-    local now = os.clock()
-    if now - ejCooldown < CFG.EJ_COOLDOWN then return end
-
-    -- tinggi lantai dari dasar root: HipHeight (R15) atau ~2 stud (R6, kaki panjang)
-    local hip = h.HipHeight
-    if hip < 0.05 then hip = 2 end
-    local bottomY = hrp.Position.Y - hrp.Size.Y * 0.5
-
-    -- [1] AMBANG SANGAT TIPIS: lantai di titik sangat dekat depan pusat KOSONG
-    if ejRay(bottomY, hrp.Position.X + md.X * CFG.EJ_PROBE, hrp.Position.Z + md.Z * CFG.EJ_PROBE, hip) then
-      return -- masih ada lantai di depan -> belum di ambang terluar
-    end
-    -- [2] sisa tapak di belakang pusat MASIH menapak bibir tepi
-    if not ejRay(bottomY, hrp.Position.X - md.X * CFG.EJ_BACK, hrp.Position.Z - md.Z * CFG.EJ_BACK, hip) then
-      return -- tapak habis -> sudah melayang, terlambat untuk lompat
-    end
-    -- tepat di bibir sangat tipis: picu lompatan instan
-    ejCooldown = now
-    h:ChangeState(Enum.HumanoidStateType.Jumping)
-  end
-
-  catat(RunService.Heartbeat:Connect(lompatTepi))
-
-  Setters.EJump = function(v, silent)
-    if State.EJumpOn == v then return end
-    State.EJumpOn = v
-    syncNotify("EJump", v, silent, "Edge Jump Presisi")
-  end
-
-  catat(UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if State.Removed or gameProcessed then return end
-    if UserInputService:GetFocusedTextBox() then return end
-    if input.KeyCode == Enum.KeyCode.R then
-      setFeature("EJump", not State.EJumpOn)
-    end
-  end))
-
-  print(VERSI_TAG .. " Edge Jump Presisi ✔ — R = lompat di ambang sangat tipis bibir tepi")
-end
-
-initEdgeJump()
-
--- [36] BUNNY HOP LURUS (kunci arah map, v2.1.1) ----------
--- Saat Auto Bunny Hop (L) aktif, arah jalan DIKUNCI LURUS sesuai arah
--- dunia/map pada saat mulai bergerak — BUKAN mengikuti rotasi kamera.
--- Putar kamera sepuasnya: jalur tetap lurus ke arah awal, spam jump tetap
--- berjalan seperti biasa (logika lompat Bhop di [26] tidak disentuh).
--- Cara kerja: tiap langkah fisika (PreSimulation = SETELAH kontrol default
--- mengirim arah kamera-relative di fase render, SEBELUM fisika memakainya)
--- kita timpa Humanoid:Move() dengan vektor arah dunia yang dikunci.
--- Lepas SEMUA tombol gerak (W/A/S/D/panah) = kunci lepas; arah baru
--- dikunci lagi saat mulai bergerak. Di HP (tanpa WASD) gerak tetap normal.
-local BHOP_KEYS = {
-  Enum.KeyCode.W, Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D,
-  Enum.KeyCode.Up, Enum.KeyCode.Down, Enum.KeyCode.Left, Enum.KeyCode.Right,
-}
-local bhopLockDir = nil
-
-local function tombolGerakTekan()
-  for _, kc in ipairs(BHOP_KEYS) do
-    if UserInputService:IsKeyDown(kc) then return true end
-  end
-  return false
-end
-
-catat(RunService.PreSimulation:Connect(function()
-  if State.Removed then return end
-  if not State.BhopOn then bhopLockDir = nil return end
-  local h, hrp = cachedHum, cachedHrp
-  if not (h and h.Parent and hrp and hrp.Parent) then return end
-  if h.Health <= 0 or h.SeatPart ~= nil or h.Sit == true then
-    bhopLockDir = nil
-    return
-  end
-  if not tombolGerakTekan() then
-    bhopLockDir = nil -- lepas semua tombol gerak -> kunci arah lepas
-    return
-  end
-  if not bhopLockDir then
-    local md = h.MoveDirection
-    if md.Magnitude > CFG.EJ_MIN_MOVE then
-      bhopLockDir = md -- kunci arah DUNIA (arah map) saat mulai bergerak
-    end
-    return
-  end
-  h:Move(bhopLockDir, false) -- paksa lurus: menang atas arah kamera
-end))
-
-print(VERSI_TAG .. " Bunny Hop Lurus ✔ — arah jalan terkunci sesuai map saat L aktif")
 
 
 -- [40] PENUTUP XPCALL ------------------------------------
