@@ -11,7 +11,7 @@
 --            licin (es) -> tabung ikut licin, arah licin sama persis mengikuti
 --            kemiringan permukaan yang ditarik
 --  Teleport: toggle ON di tab TABUNG -> klik tabung di daftar = teleport ke sana
---  Cloud: kode default es-prjg-j9me OTOMATIS dimuat saat script jalan;
+--  Cloud: kode default isi OTOMATIS dimuat saat script jalan;
 --         simpan cloud baru -> kode terakhir diingat executor (writefile)
 --========================================================
 local VERSI = "V2.2"
@@ -83,7 +83,7 @@ local CFG = {
   -- Tabung licin: friksi permukaan tempel disalin persis ke tabung
   SLIP_LICIN    = 0.06, -- friksi <= nilai ini dianggap permukaan LICIN (es ~0,02)
   -- Cloud: kode default langsung terpasang, otomatis dimuat saat script jalan
-  KODE_DEFAULT  = "es-prjg-j9me",  -- kode default (tidak perlu impor manual lagi)
+  KODE_DEFAULT  = "isi",  -- kode default (tidak perlu impor manual lagi)
   KODE_FILE     = "icepipe_kode.txt", -- ingat kode simpanan terakhir (writefile)
   SOUND_ON = false,
   SND_PING = "rbxasset://sounds/electronicpingshort.wav",
@@ -204,7 +204,7 @@ local State = {
   TeleportOn = false,  -- teleport ON -> klik tabung di daftar = teleport ke sana
   PipeMode = "neon",   -- "neon" (Neon Lembut) / "transparan"
   SortByDist = false,  -- daftar tabung diurutkan jarak terdekat?
-  CloudCode = CFG.KODE_DEFAULT, -- kode cloud: default es-prjg-j9me / terakhir disimpan
+  CloudCode = CFG.KODE_DEFAULT, -- kode cloud: default isi / terakhir disimpan
   CloudKind = "textdb",         -- "textdb" / "jsonblob"
   -- port SILAU (v2): state fitur movement/visual
   IsSwimming = false,
@@ -1126,7 +1126,7 @@ local function buildUI()
     .. "⇧ Teleport ke Tabung: nyalakan toggle di tab TABUNG, lalu klik tabung\n"
     .. "     di daftar untuk langsung pindah ke titik terdekatnya.\n"
     .. "Tabung fleksibel client-side: bisa diinjak, hilang saat ganti server —\n"
-    .. "kode default es-prjg-j9me otomatis dimuat; Cloud Save menyimpan licinnya juga.")
+    .. "kode default isi otomatis dimuat; Cloud Save menyimpan licinnya juga.")
 
   buatHeader(scrollInfo, "Info")
   do
@@ -2014,7 +2014,7 @@ local function initLogic()
       end
       if saved then
         -- "agar ingat": kode terakhir disimpan lokal, jadi eksekusi berikutnya
-        -- otomatis memuat kode ini (menimpa kode default es-prjg-j9me)
+        -- otomatis memuat kode ini (menimpa kode default isi)
         pcall(function()
           if type(writefile) == "function" then
             writefile(CFG.KODE_FILE, tostring(State.CloudCode))
@@ -2305,7 +2305,7 @@ local function initLogic()
   for key, fn in pairs(ModeDots) do fn(key == State.PipeMode) end
   refreshList()
   setTab(1)
-  -- KODE DEFAULT (es-prjg-j9me): otomatis dimuat — "agar ingat dan tidak ribet".
+  -- KODE DEFAULT (isi): otomatis dimuat — "agar ingat dan tidak ribet".
   -- Kode simpanan terakhir (writefile) sudah menimpa default di State.CloudCode.
   if #Tubes == 0 and State.CloudCode and State.CloudCode ~= "" then
     task.delay(1.0, function()
