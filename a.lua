@@ -1,5 +1,5 @@
 --========================================================
---  SILAU V1.0 — KLOUD 12 KARAKTER • OFFLINE • FILE • THEME PREMIUM
+--  SILAU V1.0 — KLOUD 12 KARAKTER • OFFLINE • FILE • TEMA UNGU • PUTIH • BIRU ES
 --          chat server kembali bawaan Roblox (recolor & hide pesan dihapus)
 --  Tab: MOVE/VISUAL • SYSTEM • fitur inti ringan
 --  Keybind: G=GUI  LShift=Tengah  F=Moon  R=Hide
@@ -11,22 +11,6 @@
 local VERSI = "V1.0"
 local VERSI_TAG = "[SILAU " .. tostring(VERSI) .. "]"
 print(VERSI_TAG .. " load mulai...")
-
--- [0b] HELPER HTTP — game:HttpGet utama, fallback request bawaan executor lain
-local function httpGet(url)
-  local ok, res = pcall(function() return game:HttpGet(url) end)
-  if ok and type(res) == "string" and #res > 0 then return res end
-  local req = (type(syn) == "table" and syn.request) or http_request or request
-    or (type(http) == "table" and http.request)
-  if type(req) == "function" then
-    local ok2, res2 = pcall(req, {Url = url, Method = "GET"})
-    if ok2 and type(res2) == "string" and #res2 > 0 then return res2 end
-    if ok2 and type(res2) == "table" and type(res2.Body) == "string" and #res2.Body > 0 then
-      return res2.Body
-    end
-  end
-  return nil
-end
 
 local __ABSOLUTE_LOAD_OK__ = xpcall(function()
 
@@ -103,33 +87,33 @@ local CFG = {
   SND_SNAP   = "rbxasset://sounds/snap.mp3",
 }
 
--- Tema premium & elegan: onyx pekat + emas champagne + ivory hangat.
+-- Tema es dingin: ungu royal + putih salju + biru es.
 -- Kunci Warna tidak diubah (dipakai di seluruh script), hanya nilainya.
 local Warna = {
-  Ungu      = Color3.fromRGB(212, 175, 55),   -- emas utama
-  Ungu2     = Color3.fromRGB(236, 205, 122),  -- emas terang
-  UnguMuda  = Color3.fromRGB(247, 238, 213),  -- ivory keemasan
-  Biru      = Color3.fromRGB(168, 148, 96),   -- emas tua (aksen sekunder)
-  Biru2     = Color3.fromRGB(196, 178, 130),  -- champagne
-  BiruMuda  = Color3.fromRGB(243, 238, 226),
-  Hitam     = Color3.fromRGB(10, 10, 14),     -- onyx pekat
-  Hitam2    = Color3.fromRGB(17, 17, 23),     -- onyx panel
+  Ungu      = Color3.fromRGB(124, 58, 237),   -- ungu royal (aksen utama)
+  Ungu2     = Color3.fromRGB(167, 139, 250),  -- ungu terang
+  UnguMuda  = Color3.fromRGB(224, 219, 252),  -- lavender pudar
+  Biru      = Color3.fromRGB(2, 132, 199),    -- biru es tua (aksen sekunder)
+  Biru2     = Color3.fromRGB(125, 211, 252),  -- biru es terang
+  BiruMuda  = Color3.fromRGB(224, 242, 254),  -- biru es pucat
+  Hitam     = Color3.fromRGB(16, 14, 31),     -- malam ungu pekat (frame luar)
+  Hitam2    = Color3.fromRGB(26, 24, 46),     -- panel/header ungu gelap
   Putih     = Color3.fromRGB(255, 255, 255),
-  PutihLap  = Color3.fromRGB(248, 246, 241),  -- ivory hangat
-  AbuMuda   = Color3.fromRGB(243, 241, 236),
-  AbuItem   = Color3.fromRGB(244, 242, 236),
-  TeksGelap = Color3.fromRGB(26, 24, 20),
-  AbuTeks   = Color3.fromRGB(132, 126, 112),
-  AbuGelap  = Color3.fromRGB(158, 152, 138),
+  PutihLap  = Color3.fromRGB(249, 250, 253),  -- putih salju (panel utama)
+  AbuMuda   = Color3.fromRGB(240, 242, 248),
+  AbuItem   = Color3.fromRGB(243, 245, 250),
+  TeksGelap = Color3.fromRGB(30, 29, 48),
+  AbuTeks   = Color3.fromRGB(116, 122, 143),
+  AbuGelap  = Color3.fromRGB(150, 156, 176),
   Merah     = Color3.fromRGB(239, 68, 68),
   MerahMuda = Color3.fromRGB(254, 202, 202),
-  Hijau     = Color3.fromRGB(16, 185, 129),   -- emerald
-  Hijau2    = Color3.fromRGB(5, 150, 105),
-  HijauMuda = Color3.fromRGB(187, 247, 208),
-  Kuning    = Color3.fromRGB(212, 175, 55),   -- aksen emas
-  Oranye    = Color3.fromRGB(194, 120, 53),   -- tembaga
-  Gray      = Color3.fromRGB(72, 70, 76),
-  Card2     = Color3.fromRGB(28, 28, 35),
+  Hijau     = Color3.fromRGB(14, 165, 233),   -- biru es terang (status ON)
+  Hijau2    = Color3.fromRGB(2, 132, 199),    -- biru es tua (tab SYSTEM aktif)
+  HijauMuda = Color3.fromRGB(224, 242, 254),
+  Kuning    = Color3.fromRGB(245, 158, 11),   -- peringatan
+  Oranye    = Color3.fromRGB(194, 120, 53),
+  Gray      = Color3.fromRGB(99, 104, 125),
+  Card2     = Color3.fromRGB(34, 32, 58),     -- chip/track ungu gelap
 }
 
 -- [3] FONT KOMPATIBEL -----------------------------------
@@ -225,8 +209,7 @@ local State = { Removed = false }
 local Original = {}
 local Setters, Switches = {}, {}
 local effGradients, effTweens = {}, {}
-local setFeature, togglePanel, rejoin, unloadScript, RayfieldUI
-local RFelems = {}  -- elemen toggle/slider Rayfield per fitur (sinkron status)
+local setFeature, togglePanel, rejoin, unloadScript
 local applySpeed
 local lightConn
 local toast
@@ -1118,6 +1101,10 @@ local function buildUI()
     infoUser.Text = infoUser.Text .. "\n🔧 Executor: " .. executorTeks
   end
 
+  -- Tombol aksi tab SYSTEM: Rejoin / Hapus Script
+  buatActionRow(scrollSistem, "🔁 Rejoin Server", Warna.Biru, function() rejoin() end)
+  buatActionRow(scrollSistem, "🗑 Hapus Script", Warna.Merah, function() unloadScript() end)
+
   table.insert(kontenTabs, kontenSistem)
 end -- akhir buildUI()
 
@@ -1273,11 +1260,6 @@ local function initLogic()
   local function syncNotify(name, v, silent, label)
     local sw = Switches[name]
     if sw then sw.set(v) end
-    -- FIX: sinkronkan juga toggle di UI Rayfield biar status konsisten saat pake keybind
-    local rf = RFelems[name]
-    if rf and type(rf.Set) == "function" then
-      pcall(function() rf:Set(v) end)
-    end
     if not silent then
       toast(label .. ": " .. (v and "ON" or "OFF"), v and Warna.Hijau or Warna.Merah)
     end
@@ -2036,11 +2018,6 @@ local function initLogic()
     pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_SHIFTLOCK") end)
     pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_MOONWALK") end)
     pcall(function() RunService:UnbindFromRenderStep("ABSOLUTE_TENGAH") end)
-    -- FIX: UI Rayfield ikut dihancurkan saat "Hapus Script"
-    pcall(function()
-      if RayfieldUI and type(RayfieldUI.Destroy) == "function" then RayfieldUI:Destroy() end
-      RayfieldUI = nil
-    end)
     pcall(function()
       if sltDotGui then sltDotGui:Destroy() end
       sltDotGui, sltDot = nil, nil
@@ -2164,8 +2141,6 @@ local function initLogic()
   end
 
   togglePanel = function()
-    -- FIX: kalau Rayfield aktif (GUI lama disabled), G dibiarkan milik Rayfield
-    if not screenGui.Enabled then return end
     if root.Visible then minimizeGui() else bukaGui() end
   end
 
@@ -2232,92 +2207,6 @@ end
 
 initLogic()
 
--- [RAYFIELD UI] Tema emas-champagne + onyx, menggantikan tampilan custom lama.
--- Loader resmi Rayfield: https://sirius.menu/rayfield
-local function buatRayfieldUI()
-  local ok, err = pcall(function()
-    -- FIX: HttpGet dengan fallback request — executor tanpa game:HttpGet
-    -- sekarang tetap bisa memuat Rayfield, dan kalau gagal fallback ke GUI bawaan.
-    local src = httpGet("https://sirius.menu/rayfield")
-    if type(src) ~= "string" or #src == 0 then
-      error("sumber Rayfield tidak bisa diunduh (HttpGet/request gagal)")
-    end
-    local Rayfield = loadstring(src)()
-    RayfieldUI = Rayfield
-    local temaSilau = {
-      TextColor = Color3.fromRGB(248, 246, 241),
-      Background = Color3.fromRGB(10, 10, 14),
-      Topbar = Color3.fromRGB(17, 17, 23),
-      Shadow = Color3.fromRGB(5, 5, 8),
-      NotificationBackground = Color3.fromRGB(17, 17, 23),
-      NotificationActionsBackground = Color3.fromRGB(28, 28, 35),
-      TabBackground = Color3.fromRGB(28, 28, 35),
-      TabStroke = Color3.fromRGB(72, 70, 76),
-      TabBackgroundSelected = Color3.fromRGB(212, 175, 55),
-      TabTextColor = Color3.fromRGB(158, 152, 138),
-      SelectedTabTextColor = Color3.fromRGB(26, 24, 20),
-      ElementBackground = Color3.fromRGB(28, 28, 35),
-      ElementBackgroundHover = Color3.fromRGB(40, 38, 42),
-      SecondaryElementBackground = Color3.fromRGB(17, 17, 23),
-      ElementStroke = Color3.fromRGB(72, 70, 76),
-      SecondaryElementStroke = Color3.fromRGB(50, 48, 54),
-      SliderBackground = Color3.fromRGB(168, 148, 96),
-      SliderProgress = Color3.fromRGB(212, 175, 55),
-      SliderStroke = Color3.fromRGB(236, 205, 122),
-      ToggleBackground = Color3.fromRGB(17, 17, 23),
-      ToggleEnabled = Color3.fromRGB(212, 175, 55),
-      ToggleDisabled = Color3.fromRGB(72, 70, 76),
-      ToggleEnabledStroke = Color3.fromRGB(236, 205, 122),
-      ToggleDisabledStroke = Color3.fromRGB(100, 96, 84),
-      ToggleEnabledOuterStroke = Color3.fromRGB(168, 148, 96),
-      ToggleDisabledOuterStroke = Color3.fromRGB(50, 48, 54),
-      DropdownSelected = Color3.fromRGB(40, 38, 42),
-      DropdownUnselected = Color3.fromRGB(17, 17, 23),
-      InputBackground = Color3.fromRGB(17, 17, 23),
-      InputStroke = Color3.fromRGB(72, 70, 76),
-      PlaceholderColor = Color3.fromRGB(158, 152, 138),
-    }
-    local Window = Rayfield:CreateWindow({
-      Name = "SILAU V1.0",
-      Icon = "sparkles",
-      LoadingTitle = "SILAU",
-      LoadingSubtitle = "Onyx • Champagne Gold",
-      ShowText = "SILAU",
-      Theme = temaSilau,
-      ToggleUIKeybind = "G",
-      DisableRayfieldPrompts = true,
-      DisableBuildWarnings = true,
-      ConfigurationSaving = {Enabled = false},
-      Discord = {Enabled = false},
-      KeySystem = false,
-    })
-
-    local Move = Window:CreateTab("MOVE / VISUAL", "footprints")
-    Move:CreateSection("Player")
-    RFelems.Katak = Move:CreateToggle({Name="Mode Katak (Renang Tegak)", CurrentValue=State.KatakOn, Flag="RF_Katak", Callback=function(v) setFeature("Katak", v) end})
-    RFelems.Tengah = Move:CreateToggle({Name="Shiftlock Tengah", CurrentValue=State.TengahOn, Flag="RF_Tengah", Callback=function(v) setFeature("Tengah", v) end})
-    RFelems.Moon = Move:CreateToggle({Name="Moonwalk", CurrentValue=State.MoonOn, Flag="RF_Moon", Callback=function(v) setFeature("Moon", v) end})
-    Move:CreateSection("Visual")
-    RFelems.Hide = Move:CreateToggle({Name="Hide Player + Kendaraan", CurrentValue=State.HideOn, Flag="RF_Hide", Callback=function(v) setFeature("Hide", v) end})
-    RFelems.ItemLight = Move:CreateToggle({Name="Hide Cahaya Item", CurrentValue=State.ItemLightOn, Flag="RF_ItemLight", Callback=function(v) setFeature("ItemLight", v) end})
-    RFelems.Light = Move:CreateToggle({Name="Cahaya Auto (siang/malam)", CurrentValue=State.LightOn, Flag="RF_Light", Callback=function(v) setFeature("Light", v) end})
-    RFelems.Tangga = Move:CreateToggle({Name="Tangga/Tali/Papan/Batu", CurrentValue=State.TanggaOn, Flag="RF_Tangga", Callback=function(v) setFeature("Tangga", v) end})
-    RFelems.TanggaThick = Move:CreateSlider({Name="Tangga & Tali", Range={0.5, 5}, Increment=0.5, Suffix="%", CurrentValue=State.TanggaThick, Flag="RF_TanggaThick", Callback=function(v) setFeature("TanggaThick", v); setFeature("TaliThick", v * 50 / 3) end})
-
-    local System = Window:CreateTab("SYSTEM", "settings")
-    System:CreateSection("SILAU")
-    System:CreateParagraph({Title="Tema aktif", Content="Onyx pekat dengan aksen emas-champagne. GUI lama disembunyikan; fitur inti tetap memakai logika SILAU."})
-    System:CreateButton({Name="Rejoin Server", Callback=function() rejoin() end})
-    System:CreateButton({Name="Hapus Script", Callback=function() unloadScript() end})
-    Rayfield:Notify({Title="SILAU", Content="Rayfield UI aktif — tekan G untuk tampil/sembunyikan", Duration=4})
-    pcall(function() screenGui.Enabled = false end)
-  end)
-  if not ok then
-    warn("[SILAU] Rayfield gagal dimuat: " .. tostring(err))
-  end
-end
-
-buatRayfieldUI()
 GENVS.ABSOLUTE_API = { Setters = Setters, State = State }
 
 end, function(e)
