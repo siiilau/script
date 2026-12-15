@@ -1,15 +1,15 @@
 --========================================================
---  ICE PIPE STUDIO V2.1 — TABUNG • BUNNY HOP • EDGE JUMP • CLOUD
+--  ICE PIPE STUDIO V2.1.1 — TABUNG • BUNNY HOP LURUS • EDGE JUMP • CLOUD
 --  Tab: MOVE+VISUAL • TABUNG • SISTEM • INFO
 --  Tema: ungu • putih • biru es (UI custom, tanpa Rayfield, tanpa internet saat load)
---  Keybind: G=GUI   L=Bunny Hop   M=Edge Jump   Ctrl+Klik tarik=Buat/Geser tabung
+--  Keybind: G=GUI   L=Bunny Hop Lurus   R=Edge Jump   Ctrl+Klik tarik=Buat/Geser tabung
 --           Klik 2x cepat=Hapus tabung   Esc=Batal draft   W/A/S/D=Stop bhop
---           C=Katak  F=Moonwalk (S=stop)  Shift=Tengah  R=Hide  T=Cahaya
---           X=Tangga  K 2x=Rejoin
+--           V=Katak  F=Moonwalk (S=stop)  Shift=Tengah  X=Hide  T=Cahaya
+--           C=Tangga  K 2x=Rejoin
 --  Tabung: tebal 0,5 stud (terkunci) • bisa diinjak • client-side saja
 --  Cloud: kode pendek (mis. es-ab12-cd34) via textdb.dev / jsonblob
 --========================================================
-local VERSI = "V2.1"
+local VERSI = "V2.1.1"
 local VERSI_TAG = "[IcePipe " .. tostring(VERSI) .. "]"
 print(VERSI_TAG .. " load mulai...")
 
@@ -73,11 +73,13 @@ local CFG = {
   SWIM_BONUS       = 1.025, -- bonus kecil saat Katak aktif & benar2 berenang
   MOON_TURN_MAX = 12, MOON_SMOOTH = 10,
   SLT_WAKTU = 0.25, SLT_DOT = 7, SLT_DOT_Y = 0.60,
-  -- Edge Jump Presisi (v2.1)
+  -- Edge Jump Presisi (v2.1.1) — ambang LOMPAT SANGAT TIPIS di bibir tepi
   EJ_COOLDOWN = 0.30, -- jeda minimal antar lompatan tepi (detik)
   EJ_RAY_UP   = 0.35, -- titik awal ray di atas dasar kaki (stud)
   EJ_RAY_DOWN = 1.20, -- kedalaman ray di bawah permukaan lantai (stud)
   EJ_MIN_MOVE = 0.05, -- gerak minimal dianggap "sedang berjalan"
+  EJ_PROBE    = 0.08, -- titik uji DEPAN cuma 0,08 stud (~2 cm) di depan pusat
+  EJ_BACK     = 0.35, -- titik uji BELAKANG: sisa tapak yang masih harus menapak
   SOUND_ON = false,
   SND_PING = "rbxasset://sounds/electronicpingshort.wav",
 }
@@ -885,19 +887,19 @@ local function buildUI()
   buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollMoveVis)
 
   buatHeader(scrollMoveVis, "Player")
-  buatToggleRow(scrollMoveVis, "Mode Katak (Renang Tegak)", "C", "Katak")
+  buatToggleRow(scrollMoveVis, "Mode Katak (Renang Tegak)", "V", "Katak")
   buatToggleRow(scrollMoveVis, "Shiftlock Tengah", "Shift", "Tengah")
   buatToggleRow(scrollMoveVis, "Moonwalk", "F", "Moon")
 
   buatHeader(scrollMoveVis, "Gerak")
-  buatToggleRow(scrollMoveVis, "Auto Bunny Hop", "L", "Bhop")
-  buatToggleRow(scrollMoveVis, "Edge Jump Presisi", "M", "EJump")
+  buatToggleRow(scrollMoveVis, "Auto Bunny Hop (Lurus Map)", "L", "Bhop")
+  buatToggleRow(scrollMoveVis, "Edge Jump Presisi", "R", "EJump")
 
   buatHeader(scrollMoveVis, "Visual")
-  buatToggleRow(scrollMoveVis, "Hide Player + Kendaraan", "R", "Hide")
+  buatToggleRow(scrollMoveVis, "Hide Player + Kendaraan", "X", "Hide")
   buatToggleRow(scrollMoveVis, "Hide Cahaya Item", nil, "ItemLight")
   buatToggleRow(scrollMoveVis, "Cahaya Auto (siang/malam)", "T", "Light")
-  buatToggleRow(scrollMoveVis, "Tangga/Tali/Papan/Batu", "X", "Tangga")
+  buatToggleRow(scrollMoveVis, "Tangga/Tali/Papan/Batu", "C", "Tangga")
 
   buatHeader(scrollMoveVis, "Ukuran Part")
   -- slider gabungan Tangga + Tali: nilai = % tangga, tali otomatis x 50/3
@@ -1062,19 +1064,22 @@ local function buildUI()
     "🖱 Ctrl + Klik kiri di tanah/dinding lalu TARIK → buat tabung\n"
     .. "🖱 Ctrl + Klik pada tabung lalu TARIK → geser tabung\n"
     .. "🖱🖱 Klik 2× cepat pada tabung → hapus tabung\n"
-    .. "⌨️ L = Bunny Hop (W/A/S/D stop) · C = Katak · F = Moonwalk (S stop)\n"
-    .. "⌨️ Shift = Tengah · R = Hide · T = Cahaya · X = Tangga · M = Edge Jump · K 2× = Rejoin\n"
+    .. "⌨️ L = Bunny Hop lurus (lepas semua tombol gerak = lepas kunci arah) · V = Katak · F = Moonwalk (S stop)\n"
+    .. "⌨️ Shift = Tengah · X = Hide · T = Cahaya · C = Tangga · R = Edge Jump · K 2× = Rejoin\n"
     .. "⌨️ G = buka/tutup menu   Esc = batal draft")
 
   buatHeader(scrollInfo, "Fitur Gerak")
   buatInfoCard(scrollInfo,
-    "⌨️ C = renang tegak mengikuti arah kamera\n"
+    "⌨️ V = renang tegak mengikuti arah kamera\n"
     .. "⌨️ F = moonwalk (badan menghadap kamera, tekan S untuk stop)\n"
     .. "⌨️ Shift = shiftlock tengah (kursor terkunci di tengah)\n"
-    .. "⌨️ M = edge jump presisi — kaki dipantau tiap frame pakai raycast; begitu\n"
-    .. "     ujung kaki melewati bibir tepi (lantai depan kosong tapi kaki masih\n"
-    .. "     menapak sangat tipis), lompatan (Jumping) dipicu seketika tanpa jeda\n"
-    .. "     sehingga hasilnya lompatan presisi tepat di ujung maksimal tepi.\n"
+    .. "⌨️ L = bunny hop LURUS sesuai arah map — arah dikunci dunia saat mulai\n"
+    .. "     bergerak; putar kamera sepuasnya, jalur tetap lurus, spam jump tetap\n"
+    .. "     jalan. Lepas semua tombol gerak untuk melepas kunci arah.\n"
+    .. "⌨️ R = edge jump presisi — kaki dipantau tiap frame pakai raycast; lompatan\n"
+    .. "     (Jumping) baru dipicu saat ambang SANGAT TIPIS (±0,08 stud) di bibir\n"
+    .. "     tepi: lantai di depan pusat sudah kosong tapi sisa tapak di belakang\n"
+    .. "     masih menapak — dipicu seketika tanpa jeda di ujung maksimal tepi.\n"
     .. "⚠️ Tengah & Moonwalk saling menonaktifkan, dan mati otomatis saat mati/respawn")
 
   buatHeader(scrollInfo, "Visual & Part")
@@ -2942,7 +2947,7 @@ local function initSilau()
     end
   end)
 
-  -- [S12] KEYBIND SILAU: C/F/Shift/R/T/X/K2/S -------------
+  -- [S12] KEYBIND SILAU: V/F/Shift/X/T/C/K2/S -------------
   local lastK = 0
   catat(UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if State.Removed then return end
@@ -2954,17 +2959,17 @@ local function initSilau()
     if gameProcessed then return end
     if UserInputService:GetFocusedTextBox() then return end
     local kc = input.KeyCode
-    if kc == Enum.KeyCode.C then
+    if kc == Enum.KeyCode.V then
       setFeature("Katak", not State.KatakOn)
     elseif kc == Enum.KeyCode.F then
       setFeature("Moon", not State.MoonOn)
     elseif kc == Enum.KeyCode.LeftShift or kc == Enum.KeyCode.RightShift then
       setFeature("Tengah", not State.TengahOn)
-    elseif kc == Enum.KeyCode.R then
+    elseif kc == Enum.KeyCode.X then
       setFeature("Hide", not State.HideOn)
     elseif kc == Enum.KeyCode.T then
       setFeature("Light", not State.LightOn)
-    elseif kc == Enum.KeyCode.X then
+    elseif kc == Enum.KeyCode.C then
       setFeature("Tangga", not State.TanggaOn)
     elseif kc == Enum.KeyCode.K then
       local now = os.clock()
@@ -2981,23 +2986,26 @@ local function initSilau()
   -- [S13] INISIALISASI ------------------------------------
   setFeature("ItemLight", true, true)
   setFeature("Tangga", false, true)
-  print(VERSI_TAG .. " fitur SILAU ✔ — C=Katak | F=Moon | Shift=Tengah | R=Hide | T=Cahaya | X=Tangga | K×2=Rejoin")
+  print(VERSI_TAG .. " fitur SILAU ✔ — V=Katak | F=Moon | Shift=Tengah | X=Hide | T=Cahaya | C=Tangga | K×2=Rejoin")
 end
 
 initSilau()
 
 
--- [35] EDGE JUMP PRESISI (client-side, v2.1) -------------
--- Saat aktif (M) dan karakter BERJALAN KE DEPAN menuju tepi obstacle/jurang:
--- kaki dipantau real-time tiap frame (Heartbeat) memakai raycast presisi.
--- Ray [1] ke bawah tepat di ujung depan hitbox (searah arah gerak) —
---     kalau LANTAI DI DEPAN KOSONG -> kaki sudah melewati bibir tepi.
--- Ray [2] ke bawah di bawah pusat hitbox — kalau MASIL ADA -> hitbox kaki
---     masih menapak sangat tipis di bibir tepi.
--- Kedua kondisi terpenuhi = momen "fraksi milimeter terakhir di bibir tepi":
+-- [35] EDGE JUMP PRESISI (client-side, v2.1.1) -----------
+-- Saat aktif (R) dan karakter BERJALAN menuju tepi obstacle/jurang, kaki
+-- dipantau real-time tiap frame (Heartbeat) dengan raycast presisi tinggi.
+-- Ambang lompatan dibuat SANGAT TIPIS di bibir tepi:
+--   Ray [1] (depan): ke bawah pada titik EJ_PROBE (0,08 stud ~ 2 cm) DI
+--        DEPAN pusat hitbox searah gerak -> harus KOSONG (bibir tepi sudah
+--        melewati ambang terluar, lantai depan mulai kosong).
+--   Ray [2] (belakang): ke bawah pada titik EJ_BACK (0,35 stud) DI BELAKANG
+--        pusat -> harus MASIH ADA (sisa tapak kaki masih menapak sangat
+--        tipis di bibir tepi, jadi lompatan masih sah).
+-- Hanya saat kombinasi "depan kosong + belakang menapak tipis" terpenuhi,
 -- Humanoid:ChangeState(Enum.HumanoidStateType.Jumping) dipicu SEKETIKA
--- (frame ini juga, tanpa jeda) sehingga lompatan keluar tepat di ujung
--- maksimal sebelum gravitasi menarik karakter jatuh.
+-- (frame ini juga, tanpa jeda) -> lompatan keluar tepat di ujung maksimal
+-- sebelum gravitasi menarik karakter jatuh.
 local function initEdgeJump()
   local ejCooldown = 0
   local ejParams = RaycastParams.new()
@@ -3021,7 +3029,6 @@ local function initEdgeJump()
       if not (h and hrp) then return end
     end
     if h.Health <= 0 or h.SeatPart ~= nil or h.Sit == true then return end
-    if h.FloorMaterial == Enum.Material.Air then return end -- di udara
     local md = h.MoveDirection
     if md.Magnitude < CFG.EJ_MIN_MOVE then return end -- tidak sedang berjalan
     local now = os.clock()
@@ -3030,18 +3037,17 @@ local function initEdgeJump()
     -- tinggi lantai dari dasar root: HipHeight (R15) atau ~2 stud (R6, kaki panjang)
     local hip = h.HipHeight
     if hip < 0.05 then hip = 2 end
-    local half = hrp.Size.Z * 0.5 -- ujung depan hitbox searah gerak
     local bottomY = hrp.Position.Y - hrp.Size.Y * 0.5
 
-    -- [1] lantai TEPAT di depan ujung kaki harus kosong (bibir tepi terlewati)
-    if ejRay(bottomY, hrp.Position.X + md.X * half, hrp.Position.Z + md.Z * half, hip) then
-      return -- masih ada lantai di depan -> belum di tepi (atau turunan landai)
+    -- [1] AMBANG SANGAT TIPIS: lantai di titik sangat dekat depan pusat KOSONG
+    if ejRay(bottomY, hrp.Position.X + md.X * CFG.EJ_PROBE, hrp.Position.Z + md.Z * CFG.EJ_PROBE, hip) then
+      return -- masih ada lantai di depan -> belum di ambang terluar
     end
-    -- [2] badan masih menapak: lantai di bawah pusat hitbox masih ada
-    if not ejRay(bottomY, hrp.Position.X, hrp.Position.Z, hip) then
-      return -- sudah melayang -> biarkan fisika, terlambat untuk lompat
+    -- [2] sisa tapak di belakang pusat MASIH menapak bibir tepi
+    if not ejRay(bottomY, hrp.Position.X - md.X * CFG.EJ_BACK, hrp.Position.Z - md.Z * CFG.EJ_BACK, hip) then
+      return -- tapak habis -> sudah melayang, terlambat untuk lompat
     end
-    -- tepat di bibir tepi: picu lompatan instan
+    -- tepat di bibir sangat tipis: picu lompatan instan
     ejCooldown = now
     h:ChangeState(Enum.HumanoidStateType.Jumping)
   end
@@ -3057,15 +3063,63 @@ local function initEdgeJump()
   catat(UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if State.Removed or gameProcessed then return end
     if UserInputService:GetFocusedTextBox() then return end
-    if input.KeyCode == Enum.KeyCode.M then
+    if input.KeyCode == Enum.KeyCode.R then
       setFeature("EJump", not State.EJumpOn)
     end
   end))
 
-  print(VERSI_TAG .. " Edge Jump Presisi ✔ — M = lompat tepat di bibir tepi")
+  print(VERSI_TAG .. " Edge Jump Presisi ✔ — R = lompat di ambang sangat tipis bibir tepi")
 end
 
 initEdgeJump()
+
+-- [36] BUNNY HOP LURUS (kunci arah map, v2.1.1) ----------
+-- Saat Auto Bunny Hop (L) aktif, arah jalan DIKUNCI LURUS sesuai arah
+-- dunia/map pada saat mulai bergerak — BUKAN mengikuti rotasi kamera.
+-- Putar kamera sepuasnya: jalur tetap lurus ke arah awal, spam jump tetap
+-- berjalan seperti biasa (logika lompat Bhop di [26] tidak disentuh).
+-- Cara kerja: tiap langkah fisika (PreSimulation = SETELAH kontrol default
+-- mengirim arah kamera-relative di fase render, SEBELUM fisika memakainya)
+-- kita timpa Humanoid:Move() dengan vektor arah dunia yang dikunci.
+-- Lepas SEMUA tombol gerak (W/A/S/D/panah) = kunci lepas; arah baru
+-- dikunci lagi saat mulai bergerak. Di HP (tanpa WASD) gerak tetap normal.
+local BHOP_KEYS = {
+  Enum.KeyCode.W, Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D,
+  Enum.KeyCode.Up, Enum.KeyCode.Down, Enum.KeyCode.Left, Enum.KeyCode.Right,
+}
+local bhopLockDir = nil
+
+local function tombolGerakTekan()
+  for _, kc in ipairs(BHOP_KEYS) do
+    if UserInputService:IsKeyDown(kc) then return true end
+  end
+  return false
+end
+
+catat(RunService.PreSimulation:Connect(function()
+  if State.Removed then return end
+  if not State.BhopOn then bhopLockDir = nil return end
+  local h, hrp = cachedHum, cachedHrp
+  if not (h and h.Parent and hrp and hrp.Parent) then return end
+  if h.Health <= 0 or h.SeatPart ~= nil or h.Sit == true then
+    bhopLockDir = nil
+    return
+  end
+  if not tombolGerakTekan() then
+    bhopLockDir = nil -- lepas semua tombol gerak -> kunci arah lepas
+    return
+  end
+  if not bhopLockDir then
+    local md = h.MoveDirection
+    if md.Magnitude > CFG.EJ_MIN_MOVE then
+      bhopLockDir = md -- kunci arah DUNIA (arah map) saat mulai bergerak
+    end
+    return
+  end
+  h:Move(bhopLockDir, false) -- paksa lurus: menang atas arah kamera
+end))
+
+print(VERSI_TAG .. " Bunny Hop Lurus ✔ — arah jalan terkunci sesuai map saat L aktif")
 
 
 -- [40] PENUTUP XPCALL ------------------------------------
