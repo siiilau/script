@@ -1,15 +1,15 @@
 --========================================================
---  ICE PIPE STUDIO V2.0 — TABUNG FLEKSIBEL • BUNNY HOP • CLOUD
---                     + MOVEMENT/VISUAL (port fitur SILAU)
+--  ICE PIPE STUDIO V2.1 — TABUNG • BUNNY HOP • EDGE JUMP • CLOUD
+--  Tab: MOVE+VISUAL • TABUNG • SISTEM • INFO
 --  Tema: ungu • putih • biru es (UI custom, tanpa Rayfield, tanpa internet saat load)
---  Keybind: G=GUI   L=Bunny Hop   Ctrl+Klik tarik=Buat/Geser tabung
+--  Keybind: G=GUI   L=Bunny Hop   M=Edge Jump   Ctrl+Klik tarik=Buat/Geser tabung
 --           Klik 2x cepat=Hapus tabung   Esc=Batal draft   W/A/S/D=Stop bhop
 --           C=Katak  F=Moonwalk (S=stop)  Shift=Tengah  R=Hide  T=Cahaya
 --           X=Tangga  K 2x=Rejoin
 --  Tabung: tebal 0,5 stud (terkunci) • bisa diinjak • client-side saja
 --  Cloud: kode pendek (mis. es-ab12-cd34) via textdb.dev / jsonblob
 --========================================================
-local VERSI = "V2.0"
+local VERSI = "V2.1"
 local VERSI_TAG = "[IcePipe " .. tostring(VERSI) .. "]"
 print(VERSI_TAG .. " load mulai...")
 
@@ -73,6 +73,11 @@ local CFG = {
   SWIM_BONUS       = 1.025, -- bonus kecil saat Katak aktif & benar2 berenang
   MOON_TURN_MAX = 12, MOON_SMOOTH = 10,
   SLT_WAKTU = 0.25, SLT_DOT = 7, SLT_DOT_Y = 0.60,
+  -- Edge Jump Presisi (v2.1)
+  EJ_COOLDOWN = 0.30, -- jeda minimal antar lompatan tepi (detik)
+  EJ_RAY_UP   = 0.35, -- titik awal ray di atas dasar kaki (stud)
+  EJ_RAY_DOWN = 1.20, -- kedalaman ray di bawah permukaan lantai (stud)
+  EJ_MIN_MOVE = 0.05, -- gerak minimal dianggap "sedang berjalan"
   SOUND_ON = false,
   SND_PING = "rbxasset://sounds/electronicpingshort.wav",
 }
@@ -195,6 +200,8 @@ local State = {
   -- port SILAU (v2): state fitur movement/visual
   IsSwimming = false,
   TanggaThick = 3, TaliThick = 50, PapanThick = 8, BatuThick = 8,
+  -- Edge Jump Presisi (v2.1)
+  EJumpOn = false,
 }
 
 local Setters, Switches = {}, {}
@@ -567,13 +574,12 @@ end
 
 -- [13] TAB BAR ------------------------------------------
 local tabBtns, kontenTabs, setTab
-local kontenSystem, scrollSystem
 local kontenTabung, scrollTabung
 
 local function buildUI()
   tabBtns = {}
   kontenTabs = {}
-  local tabLabels = {"SYSTEM", "TABUNG", "MOVEMENT", "VISUAL"}
+  local tabLabels = {"MOVE + VISUAL", "TABUNG", "SISTEM", "INFO"}
   local tabColors = {Warna.Ungu2, Warna.Biru2, Warna.Ungu, Warna.Biru}
 
   for i, lbl in ipairs(tabLabels) do
@@ -857,17 +863,15 @@ local function buildUI()
     return row
   end
 
-  -- ===== TAB SYSTEM =====================================
-  kontenSystem = buat("Frame", {
+  -- ===== TAB 1: MOVE + VISUAL ===========================
+  local kontenMoveVis = buat("Frame", {
     Position = UDim2.new(0, 0, 0, 80),
     Size = UDim2.new(1, 0, 1, -110),
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
     Visible = false,
   }, panel)
-  table.insert(kontenTabs, kontenSystem)
-
-  scrollSystem = buat("ScrollingFrame", {
+  local scrollMoveVis = buat("ScrollingFrame", {
     Position = UDim2.new(0, 12, 0, 2),
     Size = UDim2.new(1, -24, 1, -6),
     BackgroundTransparency = 1,
@@ -877,72 +881,31 @@ local function buildUI()
     ScrollingDirection = Enum.ScrollingDirection.Y,
     CanvasSize = UDim2.new(0, 0, 0, 0),
     AutomaticCanvasSize = Enum.AutomaticSize.Y,
-  }, kontenSystem)
-  buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollSystem)
+  }, kontenMoveVis)
+  buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollMoveVis)
 
-  buatHeader(scrollSystem, "Studio Tabung")
-  buatToggleRow(scrollSystem, "Tabung Fleksibel (Studio)", "Ctrl+Klik", "Tube")
-  buatToggleRow(scrollSystem, "Auto Bunny Hop", "L", "Bhop")
+  buatHeader(scrollMoveVis, "Player")
+  buatToggleRow(scrollMoveVis, "Mode Katak (Renang Tegak)", "C", "Katak")
+  buatToggleRow(scrollMoveVis, "Shiftlock Tengah", "Shift", "Tengah")
+  buatToggleRow(scrollMoveVis, "Moonwalk", "F", "Moon")
 
-  buatHeader(scrollSystem, "Kontrol")
-  buatInfoCard(scrollSystem,
-    "🖱 Ctrl + Klik kiri di tanah/dinding lalu TARIK → buat tabung\n"
-    .. "🖱 Ctrl + Klik pada tabung lalu TARIK → geser tabung\n"
-    .. "🖱🖱 Klik 2× cepat pada tabung → hapus tabung\n"
-    .. "⌨️ L = Bunny Hop (W/A/S/D stop) · C = Katak · F = Moonwalk (S stop)\n"
-    .. "⌨️ Shift = Tengah · R = Hide · T = Cahaya · X = Tangga · K 2× = Rejoin\n"
-    .. "⌨️ G = buka/tutup menu   Esc = batal draft")
+  buatHeader(scrollMoveVis, "Gerak")
+  buatToggleRow(scrollMoveVis, "Auto Bunny Hop", "L", "Bhop")
+  buatToggleRow(scrollMoveVis, "Edge Jump Presisi", "M", "EJump")
 
-  buatHeader(scrollSystem, "Info")
-  do
-    local userTeks = "👤 User: " .. tostring(LocalPlayer.Name) .. " (" .. tostring(LocalPlayer.DisplayName) .. ")\n"
-      .. "💻 Device: " .. (UserInputService.TouchEnabled and not UserInputService.MouseEnabled and "HP" or "PC")
-    pcall(function()
-      if type(identifyexecutor) == "function" then
-        userTeks = userTeks .. "\n🔧 Executor: " .. tostring(identifyexecutor())
-      elseif type(getexecutorname) == "function" then
-        userTeks = userTeks .. "\n🔧 Executor: " .. tostring(getexecutorname())
-      end
-    end)
-    buatInfoCard(scrollSystem, userTeks)
-  end
+  buatHeader(scrollMoveVis, "Visual")
+  buatToggleRow(scrollMoveVis, "Hide Player + Kendaraan", "R", "Hide")
+  buatToggleRow(scrollMoveVis, "Hide Cahaya Item", nil, "ItemLight")
+  buatToggleRow(scrollMoveVis, "Cahaya Auto (siang/malam)", "T", "Light")
+  buatToggleRow(scrollMoveVis, "Tangga/Tali/Papan/Batu", "X", "Tangga")
 
-  buatActionRow(scrollSystem, "🔁 Rejoin Server", Warna.Biru, function()
-    if rejoin then rejoin() end
+  buatHeader(scrollMoveVis, "Ukuran Part")
+  -- slider gabungan Tangga + Tali: nilai = % tangga, tali otomatis x 50/3
+  -- (3% -> 50%, maks slider 5% -> 83,33%). Papan & Batu pakai nilai tetap State.
+  buatSliderRow(scrollMoveVis, "Tangga & Tali", 0.5, 5, 3, function(pct)
+    setFeature("TanggaThick", pct)
+    setFeature("TaliThick", pct * 50 / 3)
   end)
-  buatActionRow(scrollSystem, "🗑 Hapus Script", Warna.Merah, function() unloadScript() end)
-
-  -- ===== TAB MOVEMENT (port SILAU) ======================
-  local kontenMovement = buat("Frame", {
-    Position = UDim2.new(0, 0, 0, 80),
-    Size = UDim2.new(1, 0, 1, -110),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    Visible = false,
-  }, panel)
-  local scrollMovement = buat("ScrollingFrame", {
-    Position = UDim2.new(0, 12, 0, 2),
-    Size = UDim2.new(1, -24, 1, -6),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 4,
-    ScrollBarImageColor3 = Warna.Ungu,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-  }, kontenMovement)
-  buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollMovement)
-
-  buatHeader(scrollMovement, "Player")
-  buatToggleRow(scrollMovement, "Mode Katak (Renang Tegak)", "C", "Katak")
-  buatToggleRow(scrollMovement, "Shiftlock Tengah", "Shift", "Tengah")
-  buatToggleRow(scrollMovement, "Moonwalk", "F", "Moon")
-  buatHeader(scrollMovement, "Info")
-  buatInfoCard(scrollMovement,
-    "⌨️ C = renang tegak mengikuti arah kamera\n"
-    .. "⌨️ F = moonwalk (badan menghadap kamera, tekan S untuk stop)\n"
-    .. "⌨️ Shift = shiftlock tengah (kursor terkunci di tengah)\n"
-    .. "⚠️ Tengah & Moonwalk saling menonaktifkan, dan mati otomatis saat mati/respawn")
 
   -- ===== TAB TABUNG =====================================
   kontenTabung = buat("Frame", {
@@ -965,6 +928,9 @@ local function buildUI()
     AutomaticCanvasSize = Enum.AutomaticSize.Y,
   }, kontenTabung)
   buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollTabung)
+
+  buatHeader(scrollTabung, "Tabung Fleksibel")
+  buatToggleRow(scrollTabung, "Tabung Fleksibel (Studio)", "Ctrl+Klik", "Tube")
 
   buatHeader(scrollTabung, "Daftar Tabung")
   local duo = buat("Frame", {
@@ -1010,16 +976,39 @@ local function buildUI()
   }, scrollTabung)
   buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, listHolder)
 
+  buatActionRow(scrollTabung, "🗑 Hapus Semua Tabung", Warna.Merah, function() deleteAllTubes() end)
+
   buatHeader(scrollTabung, "Mode Warna")
   buatModeRow(scrollTabung, "✨ Neon Lembut", "neon")
   buatModeRow(scrollTabung, "🧊 Transparan (Es)", "transparan")
 
-  buatHeader(scrollTabung, "Cloud Save / Kode Penyimpanan")
+  -- ===== TAB 3: SISTEM ==================================
+  local kontenSistem = buat("Frame", {
+    Position = UDim2.new(0, 0, 0, 80),
+    Size = UDim2.new(1, 0, 1, -110),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    Visible = false,
+  }, panel)
+  local scrollSistem = buat("ScrollingFrame", {
+    Position = UDim2.new(0, 12, 0, 2),
+    Size = UDim2.new(1, -24, 1, -6),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 4,
+    ScrollBarImageColor3 = Warna.Ungu,
+    ScrollingDirection = Enum.ScrollingDirection.Y,
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+  }, kontenSistem)
+  buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollSistem)
+
+  buatHeader(scrollSistem, "Cloud Save / Kode Penyimpanan")
   local codeRow = buat("Frame", {
     BackgroundColor3 = Warna.AbuItem,
     Size = UDim2.new(1, 0, 0, 34),
     LayoutOrder = nextOrder(),
-  }, scrollTabung)
+  }, scrollSistem)
   buat("UICorner", {CornerRadius = UDim.new(0, 8)}, codeRow)
   codeBox = buat("TextBox", {
     BackgroundColor3 = Warna.Hitam2,
@@ -1037,20 +1026,25 @@ local function buildUI()
   }, codeRow)
   buat("UICorner", {CornerRadius = UDim.new(0, 6)}, codeBox)
 
-  buatActionRow(scrollTabung, "☁️ Simpan Cloud + Salin Kode", Warna.Ungu, function() saveCloud() end)
-  buatActionRow(scrollTabung, "📋 Salin Kode", Warna.Biru, function() copyCodeNow(false) end)
-  buatActionRow(scrollTabung, "⬇️ Impor Tabung dari Kode", Warna.Hijau2, function() importCloud() end)
-  buatActionRow(scrollTabung, "🗑 Hapus Semua Tabung", Warna.Merah, function() deleteAllTubes() end)
+  buatActionRow(scrollSistem, "☁️ Simpan Cloud + Salin Kode", Warna.Ungu, function() saveCloud() end)
+  buatActionRow(scrollSistem, "📋 Salin Kode", Warna.Biru, function() copyCodeNow(false) end)
+  buatActionRow(scrollSistem, "⬇️ Impor Tabung dari Kode", Warna.Hijau2, function() importCloud() end)
 
-  -- ===== TAB VISUAL (port SILAU) ========================
-  local kontenVisual = buat("Frame", {
+  buatHeader(scrollSistem, "Server")
+  buatActionRow(scrollSistem, "🔁 Rejoin Server", Warna.Biru, function()
+    if rejoin then rejoin() end
+  end)
+  buatActionRow(scrollSistem, "🗑 Hapus Script", Warna.Merah, function() unloadScript() end)
+
+  -- ===== TAB 4: INFO ====================================
+  local kontenInfo = buat("Frame", {
     Position = UDim2.new(0, 0, 0, 80),
     Size = UDim2.new(1, 0, 1, -110),
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
     Visible = false,
   }, panel)
-  local scrollVisual = buat("ScrollingFrame", {
+  local scrollInfo = buat("ScrollingFrame", {
     Position = UDim2.new(0, 12, 0, 2),
     Size = UDim2.new(1, -24, 1, -6),
     BackgroundTransparency = 1,
@@ -1060,29 +1054,55 @@ local function buildUI()
     ScrollingDirection = Enum.ScrollingDirection.Y,
     CanvasSize = UDim2.new(0, 0, 0, 0),
     AutomaticCanvasSize = Enum.AutomaticSize.Y,
-  }, kontenVisual)
-  buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollVisual)
+  }, kontenInfo)
+  buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollInfo)
 
-  buatHeader(scrollVisual, "Visual")
-  buatToggleRow(scrollVisual, "Hide Player + Kendaraan", "R", "Hide")
-  buatToggleRow(scrollVisual, "Hide Cahaya Item", nil, "ItemLight")
-  buatToggleRow(scrollVisual, "Cahaya Auto (siang/malam)", "T", "Light")
-  buatToggleRow(scrollVisual, "Tangga/Tali/Papan/Batu", "X", "Tangga")
-  buatHeader(scrollVisual, "Ukuran Part")
-  -- slider gabungan Tangga + Tali: nilai = % tangga, tali otomatis x 50/3
-  -- (3% -> 50%, maks slider 5% -> 83,33%). Papan & Batu pakai nilai tetap State.
-  buatSliderRow(scrollVisual, "Tangga & Tali", 0.5, 5, 3, function(pct)
-    setFeature("TanggaThick", pct)
-    setFeature("TaliThick", pct * 50 / 3)
-  end)
-  buatInfoCard(scrollVisual,
+  buatHeader(scrollInfo, "Kontrol")
+  buatInfoCard(scrollInfo,
+    "🖱 Ctrl + Klik kiri di tanah/dinding lalu TARIK → buat tabung\n"
+    .. "🖱 Ctrl + Klik pada tabung lalu TARIK → geser tabung\n"
+    .. "🖱🖱 Klik 2× cepat pada tabung → hapus tabung\n"
+    .. "⌨️ L = Bunny Hop (W/A/S/D stop) · C = Katak · F = Moonwalk (S stop)\n"
+    .. "⌨️ Shift = Tengah · R = Hide · T = Cahaya · X = Tangga · M = Edge Jump · K 2× = Rejoin\n"
+    .. "⌨️ G = buka/tutup menu   Esc = batal draft")
+
+  buatHeader(scrollInfo, "Fitur Gerak")
+  buatInfoCard(scrollInfo,
+    "⌨️ C = renang tegak mengikuti arah kamera\n"
+    .. "⌨️ F = moonwalk (badan menghadap kamera, tekan S untuk stop)\n"
+    .. "⌨️ Shift = shiftlock tengah (kursor terkunci di tengah)\n"
+    .. "⌨️ M = edge jump presisi — kaki dipantau tiap frame pakai raycast; begitu\n"
+    .. "     ujung kaki melewati bibir tepi (lantai depan kosong tapi kaki masih\n"
+    .. "     menapak sangat tipis), lompatan (Jumping) dipicu seketika tanpa jeda\n"
+    .. "     sehingga hasilnya lompatan presisi tepat di ujung maksimal tepi.\n"
+    .. "⚠️ Tengah & Moonwalk saling menonaktifkan, dan mati otomatis saat mati/respawn")
+
+  buatHeader(scrollInfo, "Visual & Part")
+  buatInfoCard(scrollInfo,
     "🪜 Tangga = panjangkan tangga/TrussPart · 🪢 Tali = lebarkan rope\n"
     .. "🪵 Papan = lebarkan plank/board/dock · 🪨 Batu = besarkan boulder/iceberg\n"
-    .. "Karakter, tubuh avatar & NPC selalu dikecualikan. X OFF mengembalikan ukuran asli.")
+    .. "Karakter, tubuh avatar & NPC selalu dikecualikan. X OFF mengembalikan ukuran asli.\n"
+    .. "Tabung fleksibel client-side: bisa diinjak, hilang saat ganti server —\n"
+    .. "gunakan Cloud Save di tab SISTEM untuk menyimpan & impor ulang.")
 
+  buatHeader(scrollInfo, "Info")
+  do
+    local userTeks = "👤 User: " .. tostring(LocalPlayer.Name) .. " (" .. tostring(LocalPlayer.DisplayName) .. ")\n"
+      .. "💻 Device: " .. (UserInputService.TouchEnabled and not UserInputService.MouseEnabled and "HP" or "PC")
+    pcall(function()
+      if type(identifyexecutor) == "function" then
+        userTeks = userTeks .. "\n🔧 Executor: " .. tostring(identifyexecutor())
+      elseif type(getexecutorname) == "function" then
+        userTeks = userTeks .. "\n🔧 Executor: " .. tostring(getexecutorname())
+      end
+    end)
+    buatInfoCard(scrollInfo, userTeks)
+  end
+
+  table.insert(kontenTabs, kontenMoveVis)
   table.insert(kontenTabs, kontenTabung)
-  table.insert(kontenTabs, kontenMovement)
-  table.insert(kontenTabs, kontenVisual)
+  table.insert(kontenTabs, kontenSistem)
+  table.insert(kontenTabs, kontenInfo)
 end
 
 buildUI()
@@ -2965,6 +2985,87 @@ local function initSilau()
 end
 
 initSilau()
+
+
+-- [35] EDGE JUMP PRESISI (client-side, v2.1) -------------
+-- Saat aktif (M) dan karakter BERJALAN KE DEPAN menuju tepi obstacle/jurang:
+-- kaki dipantau real-time tiap frame (Heartbeat) memakai raycast presisi.
+-- Ray [1] ke bawah tepat di ujung depan hitbox (searah arah gerak) —
+--     kalau LANTAI DI DEPAN KOSONG -> kaki sudah melewati bibir tepi.
+-- Ray [2] ke bawah di bawah pusat hitbox — kalau MASIL ADA -> hitbox kaki
+--     masih menapak sangat tipis di bibir tepi.
+-- Kedua kondisi terpenuhi = momen "fraksi milimeter terakhir di bibir tepi":
+-- Humanoid:ChangeState(Enum.HumanoidStateType.Jumping) dipicu SEKETIKA
+-- (frame ini juga, tanpa jeda) sehingga lompatan keluar tepat di ujung
+-- maksimal sebelum gravitasi menarik karakter jatuh.
+local function initEdgeJump()
+  local ejCooldown = 0
+  local ejParams = RaycastParams.new()
+  ejParams.FilterType = Enum.RaycastFilterType.Exclude
+  ejParams.FilterDescendantsInstances = {LocalPlayer.Character}
+  catat(LocalPlayer.CharacterAdded:Connect(function(c)
+    ejParams.FilterDescendantsInstances = {c}
+  end))
+
+  local function ejRay(bottomY, x, z, hip)
+    local origin = Vector3.new(x, bottomY + CFG.EJ_RAY_UP, z)
+    return Workspace:Raycast(origin, Vector3.new(0, -(hip + CFG.EJ_RAY_DOWN), 0), ejParams)
+  end
+
+  local function lompatTepi()
+    if not State.EJumpOn or State.Removed then return end
+    local h, hrp = cachedHum, cachedHrp
+    if not (h and h.Parent and hrp and hrp.Parent) then
+      refreshCharCache()
+      h, hrp = cachedHum, cachedHrp
+      if not (h and hrp) then return end
+    end
+    if h.Health <= 0 or h.SeatPart ~= nil or h.Sit == true then return end
+    if h.FloorMaterial == Enum.Material.Air then return end -- di udara
+    local md = h.MoveDirection
+    if md.Magnitude < CFG.EJ_MIN_MOVE then return end -- tidak sedang berjalan
+    local now = os.clock()
+    if now - ejCooldown < CFG.EJ_COOLDOWN then return end
+
+    -- tinggi lantai dari dasar root: HipHeight (R15) atau ~2 stud (R6, kaki panjang)
+    local hip = h.HipHeight
+    if hip < 0.05 then hip = 2 end
+    local half = hrp.Size.Z * 0.5 -- ujung depan hitbox searah gerak
+    local bottomY = hrp.Position.Y - hrp.Size.Y * 0.5
+
+    -- [1] lantai TEPAT di depan ujung kaki harus kosong (bibir tepi terlewati)
+    if ejRay(bottomY, hrp.Position.X + md.X * half, hrp.Position.Z + md.Z * half, hip) then
+      return -- masih ada lantai di depan -> belum di tepi (atau turunan landai)
+    end
+    -- [2] badan masih menapak: lantai di bawah pusat hitbox masih ada
+    if not ejRay(bottomY, hrp.Position.X, hrp.Position.Z, hip) then
+      return -- sudah melayang -> biarkan fisika, terlambat untuk lompat
+    end
+    -- tepat di bibir tepi: picu lompatan instan
+    ejCooldown = now
+    h:ChangeState(Enum.HumanoidStateType.Jumping)
+  end
+
+  catat(RunService.Heartbeat:Connect(lompatTepi))
+
+  Setters.EJump = function(v, silent)
+    if State.EJumpOn == v then return end
+    State.EJumpOn = v
+    syncNotify("EJump", v, silent, "Edge Jump Presisi")
+  end
+
+  catat(UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if State.Removed or gameProcessed then return end
+    if UserInputService:GetFocusedTextBox() then return end
+    if input.KeyCode == Enum.KeyCode.M then
+      setFeature("EJump", not State.EJumpOn)
+    end
+  end))
+
+  print(VERSI_TAG .. " Edge Jump Presisi ✔ — M = lompat tepat di bibir tepi")
+end
+
+initEdgeJump()
 
 
 -- [40] PENUTUP XPCALL ------------------------------------
