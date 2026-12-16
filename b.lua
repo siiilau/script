@@ -1303,7 +1303,33 @@ local function initLogic()
     if not hit then return nil end
     return hit.Position + hit.Normal * LIFT
   end
-
+      -- [SMOOTHING BENANG] Biar lengkungan halus tanpa nambah part
+-- Catmull-Rom: bikin garis patah jadi melengkung
+local function haluskanTitik(points, detail)
+    if #points < 3 then return points end
+    detail = detail or 3 -- 3 = pas, 4 = lebih halus, 2 = lebih ringan
+    local halus = {}
+    for i = 1, #points - 1 do
+        local p0 = points[math.max(1, i - 1)]
+        local p1 = points[i]
+        local p2 = points[i + 1]
+        local p3 = points[math.min(#points, i + 2)]
+        for j = 0, detail - 1 do
+            local t = j / detail
+            local t2 = t * t
+            local t3 = t2 * t
+            local pos = 0.5 * (
+                (2 * p1) +
+                (-p0 + p2) * t +
+                (2*p0 - 5*p1 + 4*p2 - p3) * t2 +
+                (-p0 + 3*p1 - 3*p2 + p3) * t3
+            )
+            table.insert(halus, pos)
+        end
+    end
+    table.insert(halus, points[#points])
+    return halus
+end
   local function dedupPts(pts)
     local out = {}
     for _, p in ipairs(pts) do
@@ -1357,7 +1383,9 @@ local function initLogic()
         table.insert(pts, s)
       end
     end
-    return dedupPts(pts), true
+    local kasar = dedupPts(pts)
+    local halus = haluskanTitik(kasar, 3)
+    return halus, true
   end
 
   -- Untuk geser tabung: geser semua titik lalu snap ulang ke permukaan baru.
