@@ -72,7 +72,7 @@ local CFG = {
   STEP    = 2.5,   -- jarak antar waypoint saat sampling kontur (stud)
   THICK   = 0.5,   -- tebal tabung TERKUNCI (stud) -> radius 0,25
   MAX_SEG = 140,   -- maks waypoint per tabung
-  MAX_TUBES = 150,
+  MAX_TUBES = 250,
   MAX_LEN = 350,   -- maks panjang tabung per tarikan (stud)
   CLICK_WINDOW = 0.35, -- jendela double-click hapus (detik)
   -- port SILAU (v2)
