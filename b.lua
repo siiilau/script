@@ -4,7 +4,7 @@
 --  Tema: ungu • putih • biru es (UI custom, tanpa Rayfield, tanpa internet saat load)
 --  Keybind: G=GUI   L=Bunny Hop Lurus (arah map TERKUNCI — ganti arah =
 --           matikan dulu)   R=Hide Player   C=Katak   F=Moonwalk (S=stop)
---           Shift=Tengah   T=Cahaya   X=Tangga/Tali/Papan/Batu   K 2x=Rejoin
+--           Shift=Tengah   T=Cahaya   X=Tangga/Tali/Papan/Batu
 --           Ctrl+Klik tarik=Buat/Geser tabung   Klik 2x cepat=Hapus   Esc=Batal
 --  Tabung: tebal 0,5 stud (terkunci) • bisa diinjak • client-side saja
 --          • friksi disalin PERSIS dari benda tempelnya — menempel di benda
