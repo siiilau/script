@@ -83,7 +83,7 @@ local CFG = {
   -- Tabung licin: friksi permukaan tempel disalin persis ke tabung
   SLIP_LICIN    = 0.06, -- friksi <= nilai ini dianggap permukaan LICIN (es ~0,02)
   -- Cloud: kode default langsung terpasang, otomatis dimuat saat script jalan
-  KODE_DEFAULT  = "isi",  -- kode default (tidak perlu impor manual lagi)
+  KODE_DEFAULT  = "es-prjg-j9me",  -- kode default (tidak perlu impor manual lagi)
   KODE_FILE     = "icepipe_kode.txt", -- ingat kode simpanan terakhir (writefile)
   SOUND_ON = false,
   SND_PING = "rbxasset://sounds/electronicpingshort.wav",
