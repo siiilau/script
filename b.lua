@@ -1,22 +1,24 @@
 --========================================================
---  ICE PIPE STUDIO V2.2 — TABUNG LICIN • BUNNY HOP LURUS • TELEPORT • CLOUD
+--  ICE PIPE STUDIO V2.2.1 — TABUNG LICIN & MELENGKUNG • BUNNY HOP LURUS • TELEPORT • CLOUD
 --  Tab: MOVE+VISUAL • TABUNG • SISTEM • INFO
 --  Tema: ungu • putih • biru es (UI custom, tanpa Rayfield, tanpa internet saat load)
---  Keybind: G=GUI   L=Bunny Hop Lurus (arah map TERKUNCI — ganti arah =
---           matikan dulu)   R=Hide Player   C=Katak   F=Moonwalk (S=stop)
---           Shift=Tengah   T=Cahaya   X=Tangga/Tali/Papan/Batu
+--  Keybind: G=GUI   L=Bunny Hop Lurus (arah map TERKUNCI — tekan L atau
+--           W/A/S/D untuk mematikan)   R=Hide Player   C=Katak
+--           F=Moonwalk (S=stop)   Shift=Tengah   T=Cahaya
+--           X=Tangga/Tali/Papan/Batu
 --           Ctrl+Klik tarik=Buat/Geser tabung   Klik 2x cepat=Hapus   Esc=Batal
 --  Tabung: tebal 0,5 stud (terkunci) • bisa diinjak • client-side saja
+--          • jalur dilengkungkan halus (Catmull-Rom)
 --          • friksi disalin PERSIS dari benda tempelnya — menempel di benda
 --            licin (es) -> tabung ikut licin, arah licin sama persis mengikuti
 --            kemiringan permukaan yang ditarik
 --  Teleport: toggle ON di tab TABUNG -> klik tabung di daftar = teleport ke sana
 --  Cloud: kode default isi OTOMATIS dimuat saat script jalan;
 --         simpan cloud baru -> kode terakhir diingat executor (writefile)
+--  Senyap: semua notifikasi/pemberitahuan (toast) DIMATIKAN — CFG.TOAST_ON
 --========================================================
-local VERSI = "V2.2"
+local VERSI = "V2.2.1"
 local VERSI_TAG = "[IcePipe " .. tostring(VERSI) .. "]"
-print(VERSI_TAG .. " load mulai...")
 
 local __ICEPIPE_LOAD_OK__ = xpcall(function()
 
@@ -86,6 +88,7 @@ local CFG = {
   KODE_DEFAULT  = "es-prjg-j9me",  -- kode default (tidak perlu impor manual lagi)
   KODE_FILE     = "icepipe_kode.txt", -- ingat kode simpanan terakhir (writefile)
   SOUND_ON = false,
+  TOAST_ON = false, -- SEMUA notifikasi/pemberitahuan dimatikan (ubah ke true untuk menampilkan)
   SND_PING = "rbxasset://sounds/electronicpingshort.wav",
 }
 
@@ -538,6 +541,7 @@ buat("UIListLayout", {
 
 local notifCounter = 0
 toast = function(teks, aksen)
+  if not CFG.TOAST_ON then return end -- semua notifikasi dimatikan
   local msg = tostring(teks or "")
   notifCounter += 1
   local t = buat("Frame", {
@@ -1098,7 +1102,7 @@ local function buildUI()
     .. "🖱🖱 Klik 2× cepat pada tabung → hapus tabung\n"
     .. "⌨️ L = Bunny Hop Lurus (arah map terkunci) · C = Katak · F = Moonwalk (S stop)\n"
     .. "⌨️ Shift = Tengah · R = Hide Player · T = Cahaya · X = Tangga/Tali/Papan/Batu\n"
-    .. "⌨️ K 2× = Rejoin · G = buka/tutup menu   Esc = batal draft")
+    .. "⌨️ G = buka/tutup menu   Esc = batal draft")
 
   buatHeader(scrollInfo, "Fitur Gerak")
   buatInfoCard(scrollInfo,
@@ -1107,8 +1111,8 @@ local function buildUI()
     .. "⌨️ Shift = shiftlock tengah (kursor terkunci di tengah)\n"
     .. "⌨️ L = Bunny Hop Lurus — begitu L ditekan, arah jalan DIKUNCI ke arah map\n"
     .. "     saat itu (ngelok ke timur → jalan terus ke timur). Kamera dan WASD\n"
-    .. "     TIDAK BISA menggeser arahnya; satu-satunya cara ganti arah adalah\n"
-    .. "     mematikan fitur (tekan L lagi), ngelok, lalu nyalakan lagi.\n"
+    .. "     TIDAK BISA menggeser arahnya; cara ganti arah: matikan dulu fiturnya\n"
+    .. "     (tekan L lagi ATAU tekan W/A/S/D), ngelok, lalu nyalakan lagi.\n"
     .. "     Lompatan otomatis tetap spam saat menapak.\n"
     .. "⌨️ R = Hide Player — sembunyikan semua pemain lain + kendaraan dekat\n"
     .. "     (hanya di layar kamu; R lagi untuk mengembalikan)\n"
@@ -1303,33 +1307,7 @@ local function initLogic()
     if not hit then return nil end
     return hit.Position + hit.Normal * LIFT
   end
-      -- [SMOOTHING BENANG] Biar lengkungan halus tanpa nambah part
--- Catmull-Rom: bikin garis patah jadi melengkung
-local function haluskanTitik(points, detail)
-    if #points < 3 then return points end
-    detail = detail or 3 -- 3 = pas, 4 = lebih halus, 2 = lebih ringan
-    local halus = {}
-    for i = 1, #points - 1 do
-        local p0 = points[math.max(1, i - 1)]
-        local p1 = points[i]
-        local p2 = points[i + 1]
-        local p3 = points[math.min(#points, i + 2)]
-        for j = 0, detail - 1 do
-            local t = j / detail
-            local t2 = t * t
-            local t3 = t2 * t
-            local pos = 0.5 * (
-                (2 * p1) +
-                (-p0 + p2) * t +
-                (2*p0 - 5*p1 + 4*p2 - p3) * t2 +
-                (-p0 + 3*p1 - 3*p2 + p3) * t3
-            )
-            table.insert(halus, pos)
-        end
-    end
-    table.insert(halus, points[#points])
-    return halus
-end
+
   local function dedupPts(pts)
     local out = {}
     for _, p in ipairs(pts) do
@@ -1339,6 +1317,34 @@ end
       end
     end
     return out
+  end
+
+  -- [SMOOTHING BENANG] Biar lengkungan halus tanpa nambah part
+  -- Catmull-Rom: bikin garis patah jadi melengkung
+  local function haluskanTitik(points, detail)
+    if #points < 3 then return points end
+    detail = detail or 3 -- 3 = pas, 4 = lebih halus, 2 = lebih ringan
+    local halus = {}
+    for i = 1, #points - 1 do
+      local p0 = points[math.max(1, i - 1)]
+      local p1 = points[i]
+      local p2 = points[i + 1]
+      local pn = points[math.min(#points, i + 2)]
+      for j = 0, detail - 1 do
+        local t = j / detail
+        local t2 = t * t
+        local t3 = t2 * t
+        local pos = 0.5 * (
+          (2 * p1) +
+          (-p0 + p2) * t +
+          (2 * p0 - 5 * p1 + 4 * p2 - pn) * t2 +
+          (-p0 + 3 * p1 - 3 * p2 + pn) * t3
+        )
+        table.insert(halus, pos)
+      end
+    end
+    table.insert(halus, points[#points])
+    return halus
   end
 
   -- Bentuk jalur fleksibel: sampling kontur permukaan (tanah: turun ke bawah;
@@ -2096,7 +2102,8 @@ end
       local n = 0
       for _, rt in ipairs(data.tubes) do
         if #Tubes >= CFG.MAX_TUBES then break end
-        if type(rt) == "table" and type(rt.p) == "table" and #rt.p >= 2 and #rt.p <= CFG.MAX_SEG + 10 then
+        -- batas titik longgar (×3): tabung tersimpan sudah melewati haluskanTitik
+        if type(rt) == "table" and type(rt.p) == "table" and #rt.p >= 2 and #rt.p <= CFG.MAX_SEG * 3 + 10 then
           local pts = {}
           local valid = true
           for _, q in ipairs(rt.p) do
@@ -2274,9 +2281,15 @@ end
 
   catat(UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if State.Removed then return end
+    local kc = input.KeyCode
+    -- Bunny Hop mati saat menekan L (toggle di bawah) atau tombol gerak W/A/S/D
+    if (kc == Enum.KeyCode.W or kc == Enum.KeyCode.A or kc == Enum.KeyCode.S or kc == Enum.KeyCode.D)
+    and not UserInputService:GetFocusedTextBox() and State.BhopOn then
+      setFeature("Bhop", false)
+      return
+    end
     if gameProcessed then return end
     if UserInputService:GetFocusedTextBox() then return end
-    local kc = input.KeyCode
     if kc == CFG.TOGGLE_KEY then
       togglePanel()
     elseif kc == CFG.BHOP_KEY then
@@ -2315,7 +2328,6 @@ end
         script:Destroy()
       end
     end)
-    print("[IcePipe] Script dihapus total ✔")
   end
 
   task.spawn(function()
@@ -2350,7 +2362,6 @@ end
   end)
   toast("Ice Pipe Studio siap — kode default " .. tostring(State.CloudCode)
     .. " dimuat otomatis", Warna.Ungu)
-  print(VERSI_TAG .. " SIAP ✔ — G=GUI | L=BhopLurus(kunci arah map) | R=Hide | C=Katak | Ctrl+Klik=Tabung")
 end
 
 initLogic()
@@ -3192,7 +3203,7 @@ local function initSilau()
     end
   end)
 
-  -- [S12] KEYBIND SILAU: C/F/Shift/R/T/X/K2/S -------------
+  -- [S12] KEYBIND SILAU: C/F/Shift/R/T/X/S ----------------
   local lastK = 0
   catat(UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if State.Removed then return end
@@ -3216,12 +3227,12 @@ local function initSilau()
       setFeature("Light", not State.LightOn)
     elseif kc == Enum.KeyCode.X then
       setFeature("Tangga", not State.TanggaOn)
+    end
   end))
 
   -- [S13] INISIALISASI ------------------------------------
   setFeature("ItemLight", true, true)
   setFeature("Tangga", false, true)
-  print(VERSI_TAG .. " fitur SILAU ✔ — C=Katak | F=Moon | Shift=Tengah | R=Hide | T=Cahaya | X=Tangga | K×2=Rejoin")
 end
 
 initSilau()
