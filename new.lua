@@ -1,5 +1,5 @@
 --========================================================
---  ICE PIPE STUDIO V2.2.1 — TABUNG LICIN & MELENGKUNG • BUNNY HOP LURUS • TELEPORT • CLOUD
+--  ICE PIPE STUDIO V2.2.2 — TABUNG LICIN & MELENGKUNG • BUNNY HOP LURUS • TELEPORT • CLOUD
 --  Tab: MOVE+VISUAL • TABUNG • SISTEM • INFO
 --  Tema: ungu • putih • biru es (UI custom, tanpa Rayfield, tanpa internet saat load)
 --  Keybind: G=GUI   L=Bunny Hop Lurus (arah map TERKUNCI — tekan L atau
@@ -15,9 +15,9 @@
 --  Teleport: toggle ON di tab TABUNG -> klik tabung di daftar = teleport ke sana
 --  Cloud: kode default isi OTOMATIS dimuat saat script jalan;
 --         simpan cloud baru -> kode terakhir diingat executor (writefile)
---  Senyap: semua notifikasi/pemberitahuan (toast) DIMATIKAN — CFG.TOAST_ON
+--  Notif: tabung/cloud (buat, hapus, simpan, impor) tetap muncul; fitur lain senyap
 --========================================================
-local VERSI = "V2.2.1"
+local VERSI = "V2.2.2"
 local VERSI_TAG = "[IcePipe " .. tostring(VERSI) .. "]"
 
 local __ICEPIPE_LOAD_OK__ = xpcall(function()
@@ -88,7 +88,8 @@ local CFG = {
   KODE_DEFAULT  = "es-prjg-j9me",  -- kode default (tidak perlu impor manual lagi)
   KODE_FILE     = "icepipe_kode.txt", -- ingat kode simpanan terakhir (writefile)
   SOUND_ON = false,
-  TOAST_ON = false, -- SEMUA notifikasi/pemberitahuan dimatikan (ubah ke true untuk menampilkan)
+  TOAST_TABUNG = true, -- notifikasi tabung/cloud (buat, hapus, simpan, impor) tetap muncul
+  TOAST_FITUR = false, -- notifikasi fitur gerak/visual (Bhop, Katak, Moon, dll.) dimatikan
   SND_PING = "rbxasset://sounds/electronicpingshort.wav",
 }
 
@@ -540,8 +541,14 @@ buat("UIListLayout", {
 }, notifHolder)
 
 local notifCounter = 0
-toast = function(teks, aksen)
-  if not CFG.TOAST_ON then return end -- semua notifikasi dimatikan
+toast = function(teks, aksen, kanal)
+  -- kanal "fitur" = status fitur gerak/visual (muncul bila TOAST_FITUR);
+  -- selain itu = tabung/cloud (muncul bila TOAST_TABUNG)
+  if kanal == "fitur" then
+    if not CFG.TOAST_FITUR then return end
+  elseif not CFG.TOAST_TABUNG then
+    return
+  end
   local msg = tostring(teks or "")
   notifCounter += 1
   local t = buat("Frame", {
@@ -1779,7 +1786,7 @@ local function initLogic()
     local sw = Switches[name]
     if sw then sw.set(v) end
     if not silent then
-      toast(label .. ": " .. (v and "ON" or "OFF"), v and Warna.Hijau or Warna.Merah)
+      toast(label .. ": " .. (v and "ON" or "OFF"), v and Warna.Hijau or Warna.Merah, "fitur")
     end
   end
 
@@ -1840,7 +1847,7 @@ local function initLogic()
       if not arah then
         State.BhopOn = false
         syncNotify("Bhop", false, silent, "Auto Bunny Hop")
-        toast("Arah map tidak terbaca — hadapkan kamera lalu tekan L lagi", Warna.Merah)
+        toast("Arah map tidak terbaca — hadapkan kamera lalu tekan L lagi", Warna.Merah, "fitur")
         return
       end
       State.BhopDir = arah
@@ -1868,9 +1875,9 @@ local function initLogic()
     if not silent then
       if v then
         toast("Bunny Hop ON — arah terkunci " .. arahKompas(arah)
-          .. " · tekan L lagi untuk ganti arah", Warna.Hijau)
+          .. " · tekan L/W/A/S/D untuk matikan", Warna.Hijau, "fitur")
       else
-        toast("Auto Bunny Hop: OFF", Warna.Merah)
+        toast("Auto Bunny Hop: OFF", Warna.Merah, "fitur")
       end
     end
     syncNotify("Bhop", v, true, "Auto Bunny Hop")
@@ -2099,7 +2106,19 @@ local function initLogic()
         toast(diam and "Data kode default tidak valid" or "Data pada kode tidak valid", Warna.Merah)
         return
       end
-      local n = 0
+      -- [DEDUP IMPOR] tabung yang ujungnya sudah ada tidak diduplikasi —
+      -- impor ulang kode yang sama hanya menambah tabung yang belum ada
+      local function ujungKey(p)
+        return math.floor(p.X * 100 + 0.5)
+          .. "|" .. math.floor(p.Y * 100 + 0.5)
+          .. "|" .. math.floor(p.Z * 100 + 0.5)
+      end
+      local sudahAda = {}
+      for _, t in ipairs(Tubes) do
+        sudahAda[ujungKey(t.points[1]) .. "->" .. ujungKey(t.points[#t.points])
+          .. (t.wallMode and "|wall" or "|lantai")] = true
+      end
+      local n, dup = 0, 0
       for _, rt in ipairs(data.tubes) do
         if #Tubes >= CFG.MAX_TUBES then break end
         -- batas titik longgar (×3): tabung tersimpan sudah melewati haluskanTitik
@@ -2131,18 +2150,33 @@ local function initLogic()
                 licin = rt.f[1] <= CFG.SLIP_LICIN,
               }
             end
-            local t = createTubeFromPoints(dedupPts(pts), rt.m, rt.w == 1, nrm, phys)
-            if t then n += 1 end
+            local final = dedupPts(pts)
+            local key = ujungKey(final[1]) .. "->" .. ujungKey(final[#final])
+              .. (rt.w == 1 and "|wall" or "|lantai")
+            if sudahAda[key] then
+              dup += 1 -- titik sama: tidak diduplikasi
+            else
+              local t = createTubeFromPoints(final, rt.m, rt.w == 1, nrm, phys)
+              if t then
+                sudahAda[key] = true
+                n += 1
+              end
+            end
           end
         end
       end
       if n > 0 then
         refreshList()
+        local sisa = dup > 0 and (" — " .. dup .. " duplikat dilewati") or ""
         if diam then
-          toast("Kode default dimuat: " .. code .. " — " .. n .. " tabung ✓", Warna.Hijau)
+          toast("Kode default dimuat: " .. code .. " — " .. n .. " tabung baru ✓" .. sisa, Warna.Hijau)
         else
-          toast("✓ Impor OK — " .. n .. " tabung dimuat", Warna.Hijau)
+          toast("✓ Impor OK — " .. n .. " tabung baru ditambahkan" .. sisa, Warna.Hijau)
         end
+      elseif dup > 0 then
+        refreshList()
+        toast(diam and ("Kode default: semua " .. dup .. " tabung sudah ada — tidak ada yang ditambah")
+            or ("Semua " .. dup .. " tabung sudah ada — tidak ada yang ditambah"), Warna.Biru)
       else
         toast(diam and "Tidak ada tabung valid dalam kode default" or "Tidak ada tabung valid dalam kode itu", Warna.Merah)
       end
@@ -3108,7 +3142,7 @@ local function initSilau()
 
   -- [S8] REJOIN -------------------------------------------
   rejoin = function()
-    toast("🔁 Rejoin dalam 3 detik...", Warna.Biru)
+    toast("🔁 Rejoin dalam 3 detik...", Warna.Biru, "fitur")
     task.delay(3, function()
       local ok = pcall(function()
         TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
@@ -3166,7 +3200,7 @@ local function initSilau()
       if State.MoonOn then setFeature("Moon", false, true) end
       if State.TengahOn then setFeature("Tengah", false, true) end
       if ada and not State.Removed then
-        toast("Tengah/Moonwalk OFF (mati/respawn)", Warna.Kuning)
+        toast("Tengah/Moonwalk OFF (mati/respawn)", Warna.Kuning, "fitur")
       end
     end
     matikanGerak()
