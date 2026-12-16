@@ -3216,16 +3216,6 @@ local function initSilau()
       setFeature("Light", not State.LightOn)
     elseif kc == Enum.KeyCode.X then
       setFeature("Tangga", not State.TanggaOn)
-    elseif kc == Enum.KeyCode.K then
-      local now = os.clock()
-      if now - lastK < 0.45 then
-        lastK = 0
-        rejoin()
-      else
-        lastK = now
-        toast("Tekan K sekali lagi untuk Rejoin", Warna.Biru)
-      end
-    end
   end))
 
   -- [S13] INISIALISASI ------------------------------------
