@@ -1,5 +1,11 @@
 --========================================================
---  FITUR BALAP— SINGLE FILE EXECUTOR EDITION
+--  FITUR BALAP v.5 — EXECUTOR (1 file)
+--  Alur host dipisah menjadi DUA langkah:
+--    [U] UNDANG          -> pop-up undangan ke pengguna script lain +
+--                           arena & tabung terbentuk, pendaftaran TERBUKA
+--    [M] MULAI HITUNGAN  -> tutup pendaftaran, hitung mundur 3-2-1, GO
+--  (di v.3 kedua langkah ini digabung otomatis; kini host memutuskan
+--   kapan balapan benar-benar dimulai)
 --========================================================
 
 local Players          = game:GetService("Players")
@@ -16,7 +22,7 @@ pcall(function()
 end)
 
 if not RunService:IsClient() then
-  warn("[BalapV3] GAGAL: script harus dijalankan di CLIENT (executor).")
+  warn("[BalapV5] GAGAL: script harus dijalankan di CLIENT (executor).")
   return
 end
 if not game:IsLoaded() then
@@ -32,7 +38,7 @@ if not localPlayer then
   end
 end
 if not localPlayer then
-  warn("[BalapV3] GAGAL: LocalPlayer belum tersedia.")
+  warn("[BalapV5] GAGAL: LocalPlayer belum tersedia.")
   return
 end
 
@@ -60,7 +66,6 @@ end
 --// ================= KONFIGURASI =================
 local CONFIG = {
   SAVE_FILE         = "F.Balapv3.json",
-  REG_WINDOW        = 20,    -- detik pendaftaran (popup + masuk tabung)
   COUNTDOWN_SECONDS = 3,
   MAX_RACE_SECONDS  = 180,
   TUBE_RADIUS       = 16,
@@ -144,7 +149,7 @@ end
 
 --// ================= SCREENGUI =================
 local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "FiturBalapV3UI"
+screenGui.Name = "FiturBalapV5UI"
 screenGui.ResetOnSpawn = false
 screenGui.DisplayOrder = 9999
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -162,14 +167,14 @@ table.insert(kandidatParent, playerGui)
 
 for _, wadah in ipairs(kandidatParent) do
   pcall(function()
-    for _, nama in ipairs({ "FiturBalapV3UI", "FiturBalapV2UI", "FiturBalapV1UI" }) do
+    for _, nama in ipairs({ "FiturBalapV5UI", "FiturBalapV3UI", "FiturBalapV2UI", "FiturBalapV1UI" }) do
       local lama = wadah:FindFirstChild(nama)
       if lama then lama:Destroy() end
     end
   end)
 end
 pcall(function()
-  for _, nama in ipairs({ "FiturBalapV3Arena", "FiturBalapV2Arena", "FiturBalapV1Arena" }) do
+    for _, nama in ipairs({ "FiturBalapV5Arena", "FiturBalapV3Arena", "FiturBalapV2Arena", "FiturBalapV1Arena" }) do
     local lama = Workspace:FindFirstChild(nama)
     if lama then lama:Destroy() end
   end
@@ -184,12 +189,12 @@ for _, wadah in ipairs(kandidatParent) do
   end
 end
 if not terpasang then
-  warn("[BalapV3] GAGAL: tidak bisa memasang GUI.")
+  warn("[BalapV5] GAGAL: tidak bisa memasang GUI.")
   return
 end
 
 local arenaFolder = Instance.new("Folder")
-arenaFolder.Name = "FiturBalapV3Arena"
+arenaFolder.Name = "FiturBalapV5Arena"
 arenaFolder.Parent = Workspace
 
 --// ================= STATE =================
@@ -205,7 +210,6 @@ local raceStartClock = 0
 local inviteToken = 0
 local prevRelMap = {}
 local tubeParts = {}
-local sisaDaftar = 0
 
 local savedStartPos = nil
 local savedFinishPos = nil
@@ -308,7 +312,7 @@ buat("TextLabel", {
   Position = UDim2.new(0, 12, 0, 0),
   Size = UDim2.new(1, -60, 1, 0),
   Font = Enum.Font.GothamBold,
-  Text = "FITUR BALAP v.3",
+  Text = "FITUR BALAP v.5",
   TextColor3 = Warna.Emas,
   TextSize = 16,
   TextXAlignment = Enum.TextXAlignment.Left,
@@ -506,24 +510,27 @@ local function buatTombol(parent, teks, warna, callback)
 end
 
 -- Forward declaration aksi
-local aksiAturStart, aksiAturFinish, aksiMulai, aksiReset, aksiToggleHasil
+local aksiAturStart, aksiAturFinish, aksiUndang, aksiMulai, aksiReset, aksiToggleHasil
 
 -- ===== Halaman 1: BALAPAN =====
 local statusKartu = buatKartu(halaman1, "Status: Siaga")
 buatJudul(halaman1, "Kontrol Host")
 buatTombol(halaman1, "ATUR TITIK START", Warna.Emas, function() aksiAturStart() end)
 buatTombol(halaman1, "ATUR TITIK FINISH", Warna.Biru, function() aksiAturFinish() end)
-buatTombol(halaman1, "UNDANG & MULAI BALAPAN  [M]", Warna.Hijau, function() aksiMulai() end)
+buatTombol(halaman1, "UNDANG BALAPAN (POP-UP)  [U]", Warna.Hijau, function() aksiUndang() end)
+buatTombol(halaman1, "MULAI HITUNGAN BALAPAN  [M]", Warna.Oranye, function() aksiMulai() end)
 buatTombol(halaman1, "RESET  [R]", Warna.Merah, function() aksiReset() end)
 buatJudul(halaman1, "Hasil")
 local tombolHasil = buatTombol(halaman1, "TAMPILKAN HASIL  [H]", Warna.Item, function() aksiToggleHasil() end)
 buatKartu(halaman1,
   "Cara kerja:\n"
   .. "1. Atur START & FINISH (berdiri di tanah, bukan di kendaraan)\n"
-  .. "2. Tekan UNDANG & MULAI → 1 pesan chat dikirim\n"
-  .. "3. Pengguna script dapat pop-up SETUJU / TOLAK\n"
-  .. "4. Siapa pun di dalam tabung saat pendaftaran tutup = peserta\n"
-  .. "5. Hitung mundur & GO berjalan otomatis")
+  .. "2. UNDANG → 1 pesan chat dikirim, pop-up SETUJU / TOLAK muncul\n"
+  .. "   di pengguna script lain. Pendaftaran TETAP TERBUKA\n"
+  .. "3. Saat semua siap, tekan MULAI HITUNGAN → hitung mundur → GO\n"
+  .. "   (siapa pun di dalam tabung saat itu = peserta)\n"
+  .. "4. Host mendeteksi finish & mengirim hasil ke semua pengguna script\n"
+  .. "5. RESET oleh host juga membatalkan sesi di semua pengguna script")
 
 -- ===== Halaman 2: PESERTA =====
 buatJudul(halaman2, "Semua peserta yang ikut")
@@ -1185,7 +1192,11 @@ end
 local function refreshUI()
   local ekstra = ""
   if state == "INVITING" then
-    ekstra = string.format("\nPendaftaran ditutup dalam %d detik", math.max(0, sisaDaftar))
+    if race and race.isHost then
+      ekstra = "\nPendaftaran terbuka — tekan MULAI HITUNGAN saat siap"
+    else
+      ekstra = "\nPendaftaran terbuka — menunggu host memulai"
+    end
   end
   statusKartu.Text = string.format(
     "Status: %s%s\nStart: %s • Finish: %s%s",
@@ -1261,6 +1272,8 @@ local function teleportKeStart()
 end
 
 --// ================= KODE HURUF (tahan filter chat) =================
+-- Angka di chat bisa diubah Roblox menjadi ####. Data penting dikirim sebagai
+-- huruf A-P (basis 16, 5 huruf per angka) sehingga tidak ikut terfilter.
 local HURUF = "ABCDEFGHIJKLMNOP"
 
 local function encInt(n)
@@ -1350,16 +1363,27 @@ local function kirimChat(teks)
   end)
 end
 
--- CHAT #1: satu pesan saat host mulai (undangan + data lintasan)
+-- CHAT #1: satu pesan saat host mengundang (pop-up + data lintasan).
+-- Pendaftaran terbuka sampai host menekan MULAI HITUNGAN.
 local function kirimStart(sesi)
   local sp, fp = sesi.start.Position, sesi.finish.Position
-  kirimChat("[RACE_START] 🏁 Balapan dimulai oleh " .. localPlayer.DisplayName
-    .. "! Masuk tabung Start. Kode: " .. sesi.id .. " "
+  kirimChat("[RACE_START] 🏁 " .. localPlayer.DisplayName
+    .. " mengundang semua pemain balapan! Masuk tabung Start. Kode: " .. sesi.id .. " "
     .. encKoord(sp.X) .. encKoord(sp.Y) .. encKoord(sp.Z)
     .. encKoord(fp.X) .. encKoord(fp.Y) .. encKoord(fp.Z))
 end
 
--- CHAT #2: satu pesan tiap ada yang finish (dikirim host)
+-- CHAT #2: host menekan MULAI HITUNGAN -> semua client memulai hitung mundur
+local function kirimBegin(sesi)
+  kirimChat("[RACE_BEGIN] 🏁 Hitungan mundur dimulai! Kode: " .. sesi.id)
+end
+
+-- CHAT #3: host menekan RESET -> sesi dibatalkan di semua client
+local function kirimAbort(sesi)
+  kirimChat("[RACE_ABORT] Balapan dibatalkan oleh host. Kode: " .. sesi.id)
+end
+
+-- CHAT #4: satu pesan tiap ada yang finish (dikirim host)
 local function kirimFinish(sesi, plr, detik)
   kirimChat(string.format("[RACE_FIN] 🏁 %s finish dengan waktu %s  # %s %s %s",
     plr.DisplayName, formatWaktu(detik), sesi.id, plr.Name,
@@ -1369,7 +1393,7 @@ end
 --// ================= LOGIKA SESI =================
 local resetAll
 
-local function buatSesi(id, hostPlayer, isHost, sp, fp, t0)
+local function buatSesi(id, hostPlayer, isHost, sp, fp)
   local d = Vector3.new(fp.X - sp.X, 0, fp.Z - sp.Z)
   if d.Magnitude < 5 then
     return nil
@@ -1388,7 +1412,6 @@ local function buatSesi(id, hostPlayer, isHost, sp, fp, t0)
     finish = finishCF,
     yaw = yaw,
     startSide = (relZ >= 0) and 1 or -1,
-    t0 = t0,
   }
 end
 
@@ -1420,35 +1443,35 @@ local function cekSemuaSelesai()
   end
 end
 
--- Jadwal otomatis dari waktu pesan START: pendaftaran -> hitung mundur -> GO
-local function jalankanJadwal(sesi)
+-- Pendaftaran terbuka sampai host menekan MULAI (tidak ada auto-close)
+local function jalankanDaftar(sesi)
   task.spawn(function()
-    local akhirDaftar = sesi.t0 + CONFIG.REG_WINDOW
-    while os.clock() < akhirDaftar do
-      if race ~= sesi then return end
-      sisaDaftar = math.ceil(akhirDaftar - os.clock())
+    while race == sesi and state == "INVITING" do
       scanPeserta()
       renderHasil()
       refreshUI()
       task.wait(0.5)
     end
-    if race ~= sesi then return end
+  end)
+end
 
-    scanPeserta()
-    if jumlahPeserta() == 0 then
-      resetAll("Tidak ada peserta di tabung — balapan dibatalkan")
-      return
-    end
+-- Hitung mundur -> GO. Dipanggil host lewat tombol MULAI HITUNGAN, atau
+-- dipanggil client peserta saat menerima pesan chat [RACE_BEGIN] dari host.
+local function mulaiHitungan(sesi)
+  if race ~= sesi or state ~= "INVITING" then return end
 
-    -- Hitung mundur
-    state = "COUNTDOWN"
-    table.clear(results)
-    table.clear(finishedSet)
-    prevRelMap = {}
-    renderHasil()
-    refreshUI()
-    countdownBox.Visible = true
-    countdownBox.TextColor3 = Warna.Emas
+  scanPeserta()   -- kunci daftar peserta terakhir sebelum hitungan
+
+  state = "COUNTDOWN"
+  table.clear(results)
+  table.clear(finishedSet)
+  prevRelMap = {}
+  renderHasil()
+  refreshUI()
+  countdownBox.Visible = true
+  countdownBox.TextColor3 = Warna.Emas
+
+  task.spawn(function()
     for t = CONFIG.COUNTDOWN_SECONDS, 1, -1 do
       if race ~= sesi then return end
       countdownBox.Text = tostring(t)
@@ -1491,11 +1514,10 @@ local function pasangSesi(sesi)
   bersihkanArena()
   bangunStart(race.start)
   bangunFinish(race.finish)
-  sisaDaftar = CONFIG.REG_WINDOW
   renderHasil()
   refreshUI()
   teleportKeStart()
-  jalankanJadwal(sesi)
+  jalankanDaftar(sesi)
 end
 
 resetAll = function(pesan)
@@ -1527,7 +1549,6 @@ end
 local function tampilkanUndangan(inv)
   pendingInvite = inv
   inviteToken += 1
-  local myToken = inviteToken
 
   inviteInfoLbl.Text = string.format(
     "Akan ada balapan yang diundang oleh %s\n(@%s)",
@@ -1537,18 +1558,8 @@ local function tampilkanUndangan(inv)
   tween(popupScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
   toast("Undangan balapan dari " .. tostring(inv.host.DisplayName) .. "!", Warna.Emas)
 
-  task.spawn(function()
-    while myToken == inviteToken do
-      local sisa = math.ceil(inv.t0 + CONFIG.REG_WINDOW - os.clock())
-      if sisa <= 0 then break end
-      inviteTimerLbl.Text = string.format("Pendaftaran ditutup dalam %d detik", sisa)
-      task.wait(0.5)
-    end
-    if myToken == inviteToken then
-      tutupPopup()
-      toast("Pendaftaran balapan ditutup", Warna.Redup)
-    end
-  end)
+  -- Pendaftaran terbuka sampai host menekan MULAI: pop-up tidak auto-close
+  inviteTimerLbl.Text = "Pendaftaran terbuka — menunggu host memulai balapan"
 end
 
 track(btnSetuju.MouseButton1Click:Connect(function()
@@ -1559,17 +1570,13 @@ track(btnSetuju.MouseButton1Click:Connect(function()
   end
   tutupPopup()
   if race then return end
-  if os.clock() >= inv.t0 + CONFIG.REG_WINDOW then
-    toast("Pendaftaran sudah ditutup", Warna.Merah)
-    return
-  end
 
-  local sesi = buatSesi(inv.id, inv.host, false, inv.sp, inv.fp, inv.t0)
+  local sesi = buatSesi(inv.id, inv.host, false, inv.sp, inv.fp)
   if not sesi then
     toast("Data undangan tidak valid (start & finish terlalu dekat)", Warna.Merah)
     return
   end
-  pasangSesi(sesi)   -- bangun arena + TELEPORT ke tabung + jadwal otomatis
+  pasangSesi(sesi)   -- bangun arena + TELEPORT ke tabung + pendaftaran terbuka
   toast("Kamu ikut balapan — masuk tabung Start", Warna.Hijau)
 end))
 
@@ -1582,7 +1589,7 @@ track(btnTolak.MouseButton1Click:Connect(function()
   toast("Undangan ditolak", Warna.Merah)
 end))
 
---// ================= CHAT: TERIMA & PROSES (hanya 2 jenis) =================
+--// ================= CHAT: TERIMA & PROSES (4 jenis pesan) =================
 local seenMsg = {}
 local function sudahDilihat(kunci)
   local now = os.clock()
@@ -1623,8 +1630,36 @@ local function prosesProtokol(teks, plr)
       host = plr,
       sp = Vector3.new(sx, sy, sz),
       fp = Vector3.new(fx, fy, fz),
-      t0 = os.clock(),
     })
+
+  elseif cmd == "BEGIN" then
+    -- Host menekan MULAI HITUNGAN: tutup pendaftaran & mulai hitung mundur
+    local id = payload:match("(%a+)%s*$")
+    if not id then return end
+    if pendingInvite and pendingInvite.id == id then
+      -- Pemain yang tidak sempat setuju: balapan sudah lewat
+      tutupPopup()
+      toast("Balapan sudah dimulai tanpa kamu", Warna.Redup)
+      return
+    end
+    if not (race and race.id == id and plr.UserId == race.hostId) then return end
+    if state ~= "INVITING" then return end
+    tutupPopup()
+    mulaiHitungan(race)
+    toast("Host memulai balapan — siap-siap!", Warna.Emas)
+
+  elseif cmd == "ABORT" then
+    -- Host menekan RESET: ikut membatalkan sesi di semua client
+    local id = payload:match("(%a+)%s*$")
+    if not id then return end
+    if pendingInvite and pendingInvite.id == id then
+      tutupPopup()
+      toast("Undangan dibatalkan oleh host", Warna.Redup)
+      return
+    end
+    if race and race.id == id and plr.UserId == race.hostId and not race.isHost then
+      resetAll("Host membatalkan balapan")
+    end
 
   elseif cmd == "FIN" then
     -- Hasil finish HANYA dari host (jam tunggal -> adil untuk semua pemain)
@@ -1725,6 +1760,10 @@ pcall(function()
     local props = Instance.new("TextChatMessageProperties")
     if teks:match("^%[RACE_START%]") then
       props.Text = "🏁 mengundang semua pemain ke balapan! Masuk ke tabung Start."
+    elseif teks:match("^%[RACE_BEGIN%]") then
+      props.Text = "🏁 balapan dimulai — hitungan mundur berjalan!"
+    elseif teks:match("^%[RACE_ABORT%]") then
+      props.Text = "🏁 balapan dibatalkan oleh host"
     elseif teks:match("^%[RACE_FIN%]") then
       local bersih = teks:gsub("^%[RACE_FIN%]%s*", "")
       bersih = bersih:gsub("%s*#.*$", "")
@@ -1771,8 +1810,9 @@ aksiAturFinish = function()
   toast("Titik FINISH disimpan", Warna.Biru)
 end
 
--- UNDANG & MULAI: mengirim 1 pesan chat [RACE_START]; sisanya otomatis
-aksiMulai = function()
+-- UNDANG: kirim pop-up undangan ke pengguna script lain (pendaftaran
+-- terbuka, TANPA memulai hitungan mundur)
+aksiUndang = function()
   if state ~= "IDLE" then
     toast("Sesi sedang berjalan — tekan RESET dulu", Warna.Merah)
     return
@@ -1781,18 +1821,42 @@ aksiMulai = function()
     toast("Atur titik START dan FINISH dulu", Warna.Merah)
     return
   end
-  local sesi = buatSesi(idAcak(), localPlayer, true, savedStartPos, savedFinishPos, os.clock())
+  local sesi = buatSesi(idAcak(), localPlayer, true, savedStartPos, savedFinishPos)
   if not sesi then
     toast("Start dan finish terlalu dekat (min. 5 stud)", Warna.Merah)
     return
   end
   pasangSesi(sesi)
   kirimStart(sesi)
-  toast("Undangan dikirim — pendaftaran dibuka " .. CONFIG.REG_WINDOW .. " detik", Warna.Emas)
+  toast("Undangan terkirim — tekan MULAI HITUNGAN saat semua siap", Warna.Emas)
+end
+
+-- MULAI HITUNGAN: host menutup pendaftaran & memulai hitung mundur.
+-- Terpisah dari UNDANG: peserta bebas masuk tabung selama pendaftaran buka.
+aksiMulai = function()
+  if not (race and race.isHost) then
+    toast("Tekan UNDANG dulu — belum ada sesi yang kamu host", Warna.Merah)
+    return
+  end
+  if state ~= "INVITING" then
+    toast("Hitungan mundur sudah berjalan / balapan sudah selesai", Warna.Merah)
+    return
+  end
+  scanPeserta()
+  if jumlahPeserta() == 0 then
+    toast("Tidak ada peserta di tabung — batalkan (R) atau tunggu peserta", Warna.Merah)
+    return
+  end
+  kirimBegin(race)
+  mulaiHitungan(race)
+  toast("Hitungan mundur dimulai!", Warna.Hijau)
 end
 
 aksiReset = function()
   if race then
+    if race.isHost then
+      kirimAbort(race)   -- CHAT #3: batalkan sesi di semua client
+    end
     resetAll(race.isHost and "Sesi balapan direset" or "Kamu keluar dari sesi balapan")
   else
     resetAll(nil)
@@ -1859,6 +1923,8 @@ track(UserInputService.InputBegan:Connect(function(input, gameProcessed)
   if gameProcessed then return end
   if input.KeyCode == Enum.KeyCode.G then
     root.Visible = not root.Visible
+  elseif input.KeyCode == Enum.KeyCode.U then
+    aksiUndang()
   elseif input.KeyCode == Enum.KeyCode.M then
     aksiMulai()
   elseif input.KeyCode == Enum.KeyCode.R then
@@ -1885,7 +1951,7 @@ end
 --// ================= INIT =================
 renderHasil()
 refreshUI()
-toast("FITUR BALAP v.3 siap — [G] menu • [M] mulai • [R] reset • [H] hasil", Warna.Emas)
+toast("FITUR BALAP v.5 siap — [G] menu • [U] undang • [M] mulai hitungan • [R] reset • [H] hasil", Warna.Emas)
 task.delay(2, function()
   if not (savedStartPos and savedFinishPos) then
     toast("Berdiri di titik awal lalu tekan ATUR TITIK START", Warna.Biru)
