@@ -1,26 +1,5 @@
 --========================================================
---  FITUR BALAP v.3 — SINGLE FILE EXECUTOR EDITION
---  Perubahan dari v2:
---   • Chat server HANYA 2 jenis pesan:
---       1) [RACE_START]  satu pesan saat host menekan UNDANG & MULAI
---          (membawa data lintasan; jadi undangan sekaligus tanda mulai)
---       2) [RACE_FIN]    satu pesan setiap ada peserta yang finish
---     Tidak ada JOIN / ROSTER / GO / END / kirim-ulang.
---   • Peserta TIDAK didaftarkan lewat chat: siapa pun yang berada di dalam
---     tabung Start saat pendaftaran ditutup otomatis jadi peserta
---     (posisi karakter terreplikasi ke semua client, jadi tiap client
---      menghitung daftar yang sama).
---   • Jadwal otomatis dari pesan START: pendaftaran -> hitung mundur -> GO.
---   • HASIL BALAPAN = jendela terpisah yang bisa ditampilkan / ditutup
---     (tombol di menu, tombol X, atau tombol H). Default tersembunyi.
---   • TAB 2 "PESERTA" = daftar semua peserta + status finish & waktunya.
---   • Finish dideteksi oleh HOST untuk semua peserta (satu jam tunggal).
---  Keybind: G = tampil/sembunyi menu   M = undang & mulai
---           R = reset   H = tampil/sembunyi hasil
---
---  CATATAN: ini script CLIENT. UI hanya muncul di layar pemain yang
---  menjalankan script ini. Tidak ada cara dari executor untuk membuat UI
---  muncul di client yang tidak menjalankan script.
+--  FITUR BALAP— SINGLE FILE EXECUTOR EDITION
 --========================================================
 
 local Players          = game:GetService("Players")
@@ -1282,8 +1261,6 @@ local function teleportKeStart()
 end
 
 --// ================= KODE HURUF (tahan filter chat) =================
--- Angka di chat bisa diubah Roblox menjadi ####. Data penting dikirim sebagai
--- huruf A-P (basis 16, 5 huruf per angka) sehingga tidak ikut terfilter.
 local HURUF = "ABCDEFGHIJKLMNOP"
 
 local function encInt(n)
