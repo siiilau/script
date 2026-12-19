@@ -1,34 +1,46 @@
 --========================================================
---  FITUR BALAP v.3 — SINGLE FILE EXECUTOR EDITION
---  Perubahan dari v2:
---   • Chat server HANYA 2 jenis pesan:
---       1) [RACE_START]  satu pesan saat host menekan UNDANG & MULAI
---          (membawa data lintasan; jadi undangan sekaligus tanda mulai)
---       2) [RACE_FIN]    satu pesan setiap ada peserta yang finish
---     Tidak ada JOIN / ROSTER / GO / END / kirim-ulang.
---   • Peserta TIDAK didaftarkan lewat chat: siapa pun yang berada di dalam
---     tabung Start saat pendaftaran ditutup otomatis jadi peserta
---     (posisi karakter terreplikasi ke semua client, jadi tiap client
---      menghitung daftar yang sama).
---   • Jadwal otomatis dari pesan START: pendaftaran -> hitung mundur -> GO.
---   • HASIL BALAPAN = jendela terpisah yang bisa ditampilkan / ditutup
---     (tombol di menu, tombol X, atau tombol H). Default tersembunyi.
---   • TAB 2 "PESERTA" = daftar semua peserta + status finish & waktunya.
---   • Finish dideteksi oleh HOST untuk semua peserta (satu jam tunggal).
---  Keybind: G = tampil/sembunyi menu   M = undang & mulai
---           R = reset   H = tampil/sembunyi hasil
+--  FITUR BALAP v.4.1 — HOST EDITION (single file, client executor)
 --
---  CATATAN: ini script CLIENT. UI hanya muncul di layar pemain yang
---  menjalankan script ini. Tidak ada cara dari executor untuk membuat UI
---  muncul di client yang tidak menjalankan script.
+--  Perubahan besar dari v.3:
+--   • HANYA untuk HOST (yang menjalankan script). Tidak ada undangan
+--     pop-up ke pemain lain; semua kontrol ada di panel host.
+--   • SEMUA pengumuman lomba dikirim ke CHAT SERVER agar semua orang tahu:
+--     daftar peserta, penunggu 60 detik, READY → "1, 2, 3 Lesgooo",
+--     3 tercepat per CP, finish, dan hasil akhir lengkap. Pesan dikirim
+--     dengan newline agar isi pesan berdiri sendiri di baris baru.
+--   • Editor lintasan dengan kursor:
+--       - Ctrl + Klik Kiri di tanah      = pasang titik (raycast ke tanah)
+--       - Ctrl + Klik & tahan di titik   = geser titik (ikut permukaan tanah)
+--       - Klik Kiri 2x cepat di titik    = hapus titik (CP otomatis rapikan urutan)
+--   • Tanpa tulisan melayang di titik — nama titik cukup di panel UI.
+--   • Dinding tabung Start tembus-pandang & TIDAK menabrak: host bebas
+--     menembusnya kapan saja.
+--   • Host bisa IKUT BALAP sebagai peserta (toggle Tab PESERTA).
+--   • MULAI BALAPAN = kirim daftar peserta ke chat + penunggu 60 detik
+--     (bisa dilewati lewat tombol LEWATI PENUNGGU) → READY → 3, 2, 1 → GO.
+--   • Auto-save setiap perubahan ke F.Balapv4.json + muat otomatis saat
+--     script dijalankan ulang.
+--   • Salin / Muat Kode Lintasan (export-import string) untuk pindah
+--     perangkat (PC / laptop / HP).
+--   • Tab PESERTA: role HOST / PANITIA / PESERTA, tombol massal, role
+--     PESERTA terkunci (hanya Host yang bisa buka dengan konfirmasi,
+--     atau otomatis lepas saat pemain keluar server).
+--   • Pop-up mengambang: Live Leaderboard (drag + resize + hide),
+--     Hasil Akhir, FPS Monitor (drag + resize, FPS realtime per-frame).
+--   • Panel utama bisa digeser, DI-RESIZE (grip kanan-bawah) dan diciutkan;
+--     daftar titik/pemain ikut memanjang mengisi panel.
+--   • HAPUS SCRIPT: unload bersih (putus koneksi, hapus UI, arena, hook).
+--
+--  Keybind: G = tampil/sembunyi panel utama.
+--  CATATAN: script CLIENT. UI & arena hanya terlihat di layar host.
 --========================================================
 
-local Players          = game:GetService("Players")
-local RunService       = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-local TweenService     = game:GetService("TweenService")
-local HttpService      = game:GetService("HttpService")
-local Workspace        = game:GetService("Workspace")
+local Players           = game:GetService("Players")
+local RunService        = game:GetService("RunService")
+local UserInputService  = game:GetService("UserInputService")
+local TweenService      = game:GetService("TweenService")
+local HttpService       = game:GetService("HttpService")
+local Workspace         = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local TextChatService = nil
@@ -37,7 +49,7 @@ pcall(function()
 end)
 
 if not RunService:IsClient() then
-  warn("[BalapV3] GAGAL: script harus dijalankan di CLIENT (executor).")
+  warn("[BalapV4] GAGAL: script harus dijalankan di CLIENT (executor).")
   return
 end
 if not game:IsLoaded() then
@@ -53,7 +65,7 @@ if not localPlayer then
   end
 end
 if not localPlayer then
-  warn("[BalapV3] GAGAL: LocalPlayer belum tersedia.")
+  warn("[BalapV4] GAGAL: LocalPlayer belum tersedia.")
   return
 end
 
@@ -80,16 +92,25 @@ end
 
 --// ================= KONFIGURASI =================
 local CONFIG = {
-  SAVE_FILE         = "F.Balapv3.json",
-  REG_WINDOW        = 20,    -- detik pendaftaran (popup + masuk tabung)
+  SAVE_FILE         = "F.Balapv4.json",
+  MAX_CP            = 50,
+  PREP_SECONDS      = 60,   -- penunggu setelah MULAI (daftar peserta dikirim di awal)
   COUNTDOWN_SECONDS = 3,
-  MAX_RACE_SECONDS  = 180,
   TUBE_RADIUS       = 16,
   TUBE_HEIGHT       = 20,
   TUBE_SEGMENTS     = 20,
   FINISH_HALF_WIDTH = 14,
-  CHAT_GAP          = 1.0,
-  UI_WIDTH          = 310,
+  CP_RING_RADIUS    = 9,
+  CP_PASS_RADIUS    = 16,
+  CP_PASS_HEIGHT    = 30,
+  CHAT_GAP          = 1.2,
+  UI_WIDTH          = 320,
+  UI_HEIGHT         = 640,
+  UI_MIN_W          = 300,
+  UI_MIN_H          = 620,
+  DRAG_REBUILD      = 0.12,
+  DBLCLICK_TIME     = 0.35,
+  LB_UPDATE         = 0.25,
 }
 
 local Warna = {
@@ -108,6 +129,8 @@ local Warna = {
   Biru      = Color3.fromRGB(118, 128, 146),
   BiruMuda  = Color3.fromRGB(226, 229, 235),
   Oranye    = Color3.fromRGB(186, 138, 88),
+  CPPutih   = Color3.fromRGB(245, 246, 248),
+  HijauMuda = Color3.fromRGB(128, 196, 148),
 }
 
 --// ================= HELPER UMUM =================
@@ -141,21 +164,6 @@ local function formatWaktu(detik)
   return string.format("%.2fs", detik)
 end
 
-local function splitBy(s, sep)
-  local out = {}
-  local i = 1
-  while true do
-    local j = s:find(sep, i, true)
-    if not j then
-      out[#out + 1] = s:sub(i)
-      break
-    end
-    out[#out + 1] = s:sub(i, j - 1)
-    i = j + 1
-  end
-  return out
-end
-
 local function getChar()
   local char = localPlayer.Character
   local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -163,9 +171,50 @@ local function getChar()
   return char, hrp, hum
 end
 
---// ================= SCREENGUI =================
+-- Jarak dari pusat HumanoidRootPart ke telapak kaki
+local function feetOffset(char)
+  local hum = char and char:FindFirstChildOfClass("Humanoid")
+  local hrp = char and char:FindFirstChild("HumanoidRootPart")
+  if not (hum and hrp) then return 3 end
+  if hum.RigType == Enum.HumanoidRigType.R15 then
+    return hum.HipHeight + hrp.Size.Y / 2
+  end
+  local kaki = char:FindFirstChild("Left Leg")
+  local tinggiKaki = kaki and kaki.Size.Y or 2
+  return tinggiKaki + hrp.Size.Y / 2
+end
+
+-- Raycast ke tanah (untuk koreksi teleport)
+local function raycastTanah(x, fromY, z, depth)
+  local params = RaycastParams.new()
+  params.FilterType = Enum.RaycastFilterType.Exclude
+  local exclude = {}
+  for _, p in ipairs(Players:GetPlayers()) do
+    if p.Character then
+      table.insert(exclude, p.Character)
+      local h = p.Character:FindFirstChildOfClass("Humanoid")
+      local seat = h and h.SeatPart
+      if seat then
+        local model = seat:FindFirstAncestorOfClass("Model")
+        table.insert(exclude, model or seat)
+      end
+    end
+  end
+  params.FilterDescendantsInstances = exclude
+  pcall(function() params.RespectCanCollide = true end)
+  local hasil = Workspace:Raycast(
+    Vector3.new(x, fromY, z),
+    Vector3.new(0, -depth, 0),
+    params)
+  if hasil then
+    return hasil.Position.Y
+  end
+  return nil
+end
+
+--// ================= SCREENGUI & FOLDER ARENA =================
 local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "FiturBalapV3UI"
+screenGui.Name = "FiturBalapV4UI"
 screenGui.ResetOnSpawn = false
 screenGui.DisplayOrder = 9999
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -183,14 +232,14 @@ table.insert(kandidatParent, playerGui)
 
 for _, wadah in ipairs(kandidatParent) do
   pcall(function()
-    for _, nama in ipairs({ "FiturBalapV3UI", "FiturBalapV2UI", "FiturBalapV1UI" }) do
+    for _, nama in ipairs({ "FiturBalapV4UI", "FiturBalapV3UI", "FiturBalapV2UI", "FiturBalapV1UI" }) do
       local lama = wadah:FindFirstChild(nama)
       if lama then lama:Destroy() end
     end
   end)
 end
 pcall(function()
-  for _, nama in ipairs({ "FiturBalapV3Arena", "FiturBalapV2Arena", "FiturBalapV1Arena" }) do
+  for _, nama in ipairs({ "FiturBalapV4Arena", "FiturBalapV4Handles", "FiturBalapV3Arena", "FiturBalapV2Arena", "FiturBalapV1Arena" }) do
     local lama = Workspace:FindFirstChild(nama)
     if lama then lama:Destroy() end
   end
@@ -205,33 +254,21 @@ for _, wadah in ipairs(kandidatParent) do
   end
 end
 if not terpasang then
-  warn("[BalapV3] GAGAL: tidak bisa memasang GUI.")
+  warn("[BalapV4] GAGAL: tidak bisa memasang GUI.")
   return
 end
 
-local arenaFolder = Instance.new("Folder")
-arenaFolder.Name = "FiturBalapV3Arena"
-arenaFolder.Parent = Workspace
+local visFolder = Instance.new("Folder")
+visFolder.Name = "FiturBalapV4Arena"
+visFolder.Parent = Workspace
 
---// ================= STATE =================
--- state: IDLE | INVITING | COUNTDOWN | RACING | FINISHED
-local state = "IDLE"
-local race = nil
-local participants = {}     -- [userId] = {name=, disp=}
-local results = {}          -- { {userId=, name=, disp=, time=} }
-local finishedSet = {}      -- [userId] = true
-local declinedIds = {}
-local pendingInvite = nil
-local raceStartClock = 0
-local inviteToken = 0
-local prevRelMap = {}
-local tubeParts = {}
-local sisaDaftar = 0
+-- handleFolder HARUS sibling (bukan child) visFolder: ray editor mengecualikan
+-- visFolder (visual tembus pandang) tapi handle tetap bisa terkena klik.
+local handleFolder = Instance.new("Folder")
+handleFolder.Name = "FiturBalapV4Handles"
+handleFolder.Parent = Workspace
 
-local savedStartPos = nil
-local savedFinishPos = nil
-
---// ================= TOAST =================
+--// ================= TOAST (notifikasi layar) =================
 local notifHolder = buat("Frame", {
   Name = "NotifHolder",
   AnchorPoint = Vector2.new(0.5, 0),
@@ -297,30 +334,700 @@ local function toast(teks, aksen)
   end
 end
 
---// ================= PANEL UTAMA =================
+--// ================= STATE =================
+-- state: IDLE | COUNTDOWN | RACING | FINISHED
+local state = "IDLE"
+
+local titik = {
+  start  = nil,  -- { pos = Vector3, name = nil|"custom" }
+  finish = nil,  -- { pos = Vector3, name = nil|"custom" }
+  cps    = {},   -- { { pos = Vector3, uid = n, name = nil|"custom" } }
+}
+local modeTitik = "START"     -- START | CP | FINISH
+local titikTampil = true      -- visibilitas objek fisik di map
+local nextCpUid = 1
+local startDindingTerbuka = false  -- dinding tabung dibuka saat GO
+
+local race = nil              -- snapshot sesi balapan
+local results = {}            -- { {uid, name, disp, time, rank} }
+local dnfSet = {}             -- [uid] = true
+local prevRelMap = {}         -- [uid] = relZ terakhir (deteksi finish)
+
+local roles = {}              -- [userId] = "PANITIA" | "PESERTA"
+local konfirmasiUbah = {}     -- [userId] = { target = role, t = os.clock() }
+local hostIkutPeserta = false -- host ikut balapan sebagai peserta juga
+
+-- Forward declaration (diisi di bagian bawah file)
+local refreshUI, renderTitikList, renderRoster, renderLeaderboard, renderHasil
+local aksiMulai, aksiSelesai, aksiReset, aksiHapusScript
+local rebuildSemua, setTitikTampil
+local kirimDaftarPeserta, dapatRacers
+
+local function namaStateSesi()
+  if state == "IDLE" then return "Siaga" end
+  if state == "COUNTDOWN" then return "Hitung Mundur" end
+  if state == "RACING" then return "BALAPAN!" end
+  if state == "FINISHED" then return "Selesai" end
+  return state
+end
+
+local function namaCPDefault(cp, idx)
+  if cp.name and cp.name ~= "" then return cp.name end
+  return "CP " .. idx
+end
+
+local function namaTitikLabel(idKey, obj, idx)
+  if idKey == "start" then
+    return (obj.name and obj.name ~= "") and obj.name or "START"
+  elseif idKey == "finish" then
+    return (obj.name and obj.name ~= "") and obj.name or "FINISH"
+  end
+  return namaCPDefault(obj, idx)
+end
+
+--// ================= SIMPAN / MUAT / EXPORT / IMPORT =================
+local function bisaFile()
+  return typeof(writefile) == "function"
+    and typeof(readfile) == "function"
+    and typeof(isfile) == "function"
+end
+
+local function round1(v)
+  return math.floor(v * 100 + 0.5) / 100
+end
+
+local function vektorKeArr(v)
+  return { round1(v.X), round1(v.Y), round1(v.Z) }
+end
+
+local function dataTitikTabel()
+  local d = { v = 4 }
+  if titik.start then
+    d.s = vektorKeArr(titik.start.pos)
+    if titik.start.name and titik.start.name ~= "" then d.sn = titik.start.name end
+  end
+  if titik.finish then
+    d.f = vektorKeArr(titik.finish.pos)
+    if titik.finish.name and titik.finish.name ~= "" then d.fn = titik.finish.name end
+  end
+  d.c = {}
+  for i, cp in ipairs(titik.cps) do
+    local arr = vektorKeArr(cp.pos)
+    if cp.name and cp.name ~= "" then arr[4] = cp.name end
+    d.c[i] = arr
+  end
+  return d
+end
+
+local function simpanTitik()
+  if not bisaFile() then return end
+  pcall(function()
+    writefile(CONFIG.SAVE_FILE, HttpService:JSONEncode(dataTitikTabel()))
+  end)
+end
+
+-- Validasi satu koordinat dari array { x, y, z, [4]=nama }
+local function vektorDariArr(arr)
+  if type(arr) ~= "table" or #arr < 3 then return nil end
+  local x, y, z = tonumber(arr[1]), tonumber(arr[2]), tonumber(arr[3])
+  if not (x and y and z) then return nil end
+  if x ~= x or y ~= y or z ~= z then return nil end
+  if math.abs(x) > 1000000 or math.abs(y) > 1000000 or math.abs(z) > 1000000 then return nil end
+  return Vector3.new(x, y, z)
+end
+
+local function terapkanData(d)
+  if type(d) ~= "table" then return false end
+  local newStart, newFinish, newCps = nil, nil, {}
+  if d.s ~= nil then
+    local p = vektorDariArr(d.s)
+    if not p then return false end
+    newStart = { pos = p, name = (type(d.sn) == "string" and d.sn ~= "") and d.sn or nil }
+  end
+  if d.f ~= nil then
+    local p = vektorDariArr(d.f)
+    if not p then return false end
+    newFinish = { pos = p, name = (type(d.fn) == "string" and d.fn ~= "") and d.fn or nil }
+  end
+  if type(d.c) == "table" then
+    for i, arr in ipairs(d.c) do
+      if i > CONFIG.MAX_CP then break end
+      local p = vektorDariArr(arr)
+      if p then
+        local nm = nil
+        if type(arr[4]) == "string" and arr[4] ~= "" then nm = arr[4] end
+        newCps[#newCps + 1] = { pos = p, uid = nextCpUid, name = nm }
+        nextCpUid += 1
+      end
+    end
+  end
+  if newCps and #newCps > CONFIG.MAX_CP then
+    for i = CONFIG.MAX_CP + 1, #newCps do newCps[i] = nil end
+  end
+  titik.start = newStart
+  titik.finish = newFinish
+  titik.cps = newCps
+  return true
+end
+
+local function muatTitik()
+  if not bisaFile() then return end
+  local ok, raw = pcall(function()
+    if isfile(CONFIG.SAVE_FILE) then
+      return readfile(CONFIG.SAVE_FILE)
+    end
+    return nil
+  end)
+  if not (ok and raw and raw ~= "") then return end
+  local okDec, data = pcall(function()
+    return HttpService:JSONDecode(raw)
+  end)
+  if not (okDec and type(data) == "table") then return end
+  if terapkanData(data) then
+    print("[BalapV4] Titik dimuat dari " .. CONFIG.SAVE_FILE
+      .. " — Start: " .. (titik.start and "ada" or "-")
+      .. " • CP: " .. #titik.cps
+      .. " • Finish: " .. (titik.finish and "ada" or "-"))
+  end
+end
+
+local function kodeExport()
+  local ok, json = pcall(function()
+    return HttpService:JSONEncode(dataTitikTabel())
+  end)
+  if ok and json then return json end
+  return nil
+end
+
+local function imporKode(str)
+  if type(str) ~= "string" or str == "" then
+    return false, "Kode kosong"
+  end
+  str = str:gsub("^%s+", ""):gsub("%s+$", "")
+  local okDec, data = pcall(function()
+    return HttpService:JSONDecode(str)
+  end)
+  if not (okDec and type(data) == "table") then
+    return false, "Kode tidak valid (bukan data lintasan)"
+  end
+  local salinan = {}
+  for k, v in pairs(data) do salinan[k] = v end
+  local okTerapkan = terapkanData(salinan)
+  if not okTerapkan then
+    return false, "Struktur data tidak dikenali"
+  end
+  if rebuildSemua then rebuildSemua() end
+  simpanTitik()
+  if renderTitikList then renderTitikList() end
+  if refreshUI then refreshUI() end
+  return true, ""
+end
+
+--// ================= BUILDER VISUAL TITIK =================
+local handleMap = {}   -- [idKey("start"|"finish"|"cp:<uid>")] = handlePart
+local visualMap = {}   -- [idKey] = Model
+
+local function yawMenuju(dari, ke)
+  local d = Vector3.new(ke.X - dari.X, 0, ke.Z - dari.Z)
+  if d.Magnitude < 0.01 then return 0 end
+  return math.atan2(-d.X, -d.Z)
+end
+
+-- Yaw start = menghadap CP pertama (atau Finish bila tanpa CP)
+local function hitungYawStart()
+  if not titik.start then return 0 end
+  if #titik.cps > 0 then
+    return yawMenuju(titik.start.pos, titik.cps[1].pos)
+  end
+  if titik.finish then
+    return yawMenuju(titik.start.pos, titik.finish.pos)
+  end
+  return 0
+end
+
+-- Yaw finish = menghadap arah datang dari CP terakhir (atau Start)
+local function hitungYawFinish()
+  if not titik.finish then return 0 end
+  if #titik.cps > 0 then
+    return yawMenuju(titik.cps[#titik.cps].pos, titik.finish.pos)
+  end
+  if titik.start then
+    return yawMenuju(titik.start.pos, titik.finish.pos)
+  end
+  return 0
+end
+
+-- START: tabung kaca + ring emas + lantai gelap + garis kotak-kotak (v.3)
+-- (tanpa tulisan melayang — nama titik cukup dilihat di panel UI host)
+local function bangunStartVisual(model, pos, yaw)
+  local radius = CONFIG.TUBE_RADIUS
+  local tinggi = CONFIG.TUBE_HEIGHT
+  local segs = CONFIG.TUBE_SEGMENTS
+  local startCF = CFrame.new(pos) * CFrame.Angles(0, yaw, 0)
+
+  buat("Part", {
+    Name = "StartDisc",
+    Shape = Enum.PartType.Cylinder,
+    Size = Vector3.new(0.3, radius * 2, radius * 2),
+    Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
+    Material = Enum.Material.SmoothPlastic,
+    Color = Warna.Hitam2,
+    Transparency = 0.35,
+    CFrame = startCF * CFrame.new(0, 0.15, 0) * CFrame.Angles(0, 0, math.rad(90)),
+  }, model)
+
+  -- Dinding kaca (VISUAL saja, CanCollide=false sehingga HOST bisa menembus;
+  -- dihancurkan saat GO = "membuka dinding tabung")
+  local dinding = Instance.new("Folder")
+  dinding.Name = "Dinding"
+  dinding.Parent = model
+  local segW = (2 * math.pi * radius / segs) + 0.7
+  for i = 1, segs do
+    local ang = (i - 1) * (2 * math.pi / segs)
+    buat("Part", {
+      Name = "Dinding_" .. i,
+      Size = Vector3.new(segW, tinggi, 1.2),
+      Anchored = true,
+      CanCollide = false,
+      CanQuery = false,
+      CanTouch = false,
+      Transparency = 0.6,
+      Material = Enum.Material.Glass,
+      Color = Warna.BiruMuda,
+      Reflectance = 0.05,
+      CFrame = startCF * CFrame.Angles(0, ang, 0) * CFrame.new(0, tinggi / 2, -radius),
+    }, dinding)
+  end
+
+  local ringSegs = 24
+  local rr = radius + 0.4
+  local ringW = (2 * math.pi * rr / ringSegs) + 0.3
+  for _, h in ipairs({ 0.3, tinggi - 0.3 }) do
+    for i = 1, ringSegs do
+      local ang = (i - 1) * (2 * math.pi / ringSegs)
+      buat("Part", {
+        Name = "Ring_" .. i,
+        Size = Vector3.new(ringW, 0.5, 0.8),
+        Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
+        Material = Enum.Material.Metal,
+        Color = Warna.Emas,
+        Reflectance = 0.12,
+        CFrame = startCF * CFrame.Angles(0, ang, 0) * CFrame.new(0, h, -rr),
+      }, model)
+    end
+  end
+
+  local lineCF = startCF * CFrame.new(0, 0.1, -(radius + 3))
+  local cols, rows, cellW, cellD = 12, 2, 2, 1.5
+  for row = 1, rows do
+    for col = 1, cols do
+      local putih = ((row + col) % 2 == 0)
+      buat("Part", {
+        Name = "Checker",
+        Size = Vector3.new(cellW, 0.2, cellD),
+        Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
+        Material = Enum.Material.SmoothPlastic,
+        Color = putih and Warna.BiruMuda or Warna.Hitam,
+        CFrame = lineCF * CFrame.new((col - (cols + 1) / 2) * cellW, 0, (row - 1.5) * cellD),
+      }, model)
+    end
+  end
+end
+
+-- CP: cincin datar putih transparan menapak tanah (tanpa tulisan melayang)
+local function bangunCPVisual(model, cp, idx)
+  local pos = cp.pos
+  local radius = CONFIG.CP_RING_RADIUS
+  local segs = 24
+  local pusatCF = CFrame.new(pos.X, pos.Y + 0.15, pos.Z)
+  local segW = (2 * math.pi * radius / segs) + 0.4
+  for i = 1, segs do
+    local ang = (i - 1) * (2 * math.pi / segs)
+    buat("Part", {
+      Name = "CPRing_" .. i,
+      Size = Vector3.new(segW, 0.25, 0.7),
+      Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
+      Material = Enum.Material.SmoothPlastic,
+      Color = Warna.CPPutih,
+      Transparency = 0.35,
+      CFrame = pusatCF * CFrame.Angles(0, ang, 0) * CFrame.new(0, 0, -radius),
+    }, model)
+  end
+end
+
+-- FINISH: gerbang tiang emas + garis kotak-kotak (tanpa tulisan melayang)
+local function bangunFinishVisual(model, pos, yaw)
+  local base = CFrame.new(pos.X, pos.Y, pos.Z) * CFrame.Angles(0, yaw, 0)
+
+  local cols, rows, cellW, cellD = 14, 2, 2, 1.5
+  for row = 1, rows do
+    for col = 1, cols do
+      local putih = ((row + col) % 2 == 0)
+      buat("Part", {
+        Name = "Checker",
+        Size = Vector3.new(cellW, 0.2, cellD),
+        Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
+        Material = Enum.Material.SmoothPlastic,
+        Color = putih and Warna.BiruMuda or Warna.Hitam,
+        CFrame = base * CFrame.new((col - (cols + 1) / 2) * cellW, 0.1, (row - 1.5) * cellD),
+      }, model)
+    end
+  end
+
+  local sisi = cols * cellW / 2 + 1
+  for s = -1, 1, 2 do
+    buat("Part", {
+      Name = "Pilar",
+      Size = Vector3.new(1.4, 18, 1.4),
+      Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
+      Material = Enum.Material.Metal,
+      Color = Warna.Emas,
+      Reflectance = 0.15,
+      CFrame = base * CFrame.new(s * sisi, 9, 0),
+    }, model)
+  end
+  buat("Part", {
+    Name = "BalokAtas",
+    Size = Vector3.new(sisi * 2 + 1.4, 1.6, 1.2),
+    Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false,
+    Material = Enum.Material.Metal,
+    Color = Warna.EmasGelap,
+    Reflectance = 0.15,
+    CFrame = base * CFrame.new(0, 18.4, 0),
+  }, model)
+end
+
+--// ================= HANDLE TITIK (target klik editor, tak terlihat) =================
+local function buatHandle(idKey, pos, halfW, halfH)
+  local lama = handleMap[idKey]
+  if lama and lama.Parent then lama:Destroy() end
+  local h = buat("Part", {
+    Name = "Handle_" .. idKey,
+    Size = Vector3.new(halfW * 2, halfH * 2, halfW * 2),
+    Anchored = true,
+    CanCollide = false,
+    CanQuery = true,
+    CanTouch = false,
+    Transparency = 1,
+    CFrame = CFrame.new(pos.X, pos.Y + halfH, pos.Z),
+  }, handleFolder)
+  h:SetAttribute("TitikId", idKey)
+  handleMap[idKey] = h
+  return h
+end
+
+local function posisiTitik(idKey)
+  if idKey == "start" and titik.start then
+    return { pos = titik.start.pos, obj = titik.start, idx = nil }
+  end
+  if idKey == "finish" and titik.finish then
+    return { pos = titik.finish.pos, obj = titik.finish, idx = nil }
+  end
+  if idKey:sub(1, 3) == "cp:" then
+    local uid = tonumber(idKey:sub(4))
+    for i, cp in ipairs(titik.cps) do
+      if cp.uid == uid then
+        return { pos = cp.pos, obj = cp, idx = i }
+      end
+    end
+  end
+  return nil
+end
+
+local function hapusVisual(idKey)
+  local m = visualMap[idKey]
+  if m and m.Parent then m:Destroy() end
+  visualMap[idKey] = nil
+end
+
+-- Bangun ulang visual SATU titik (dipakai saat geser / rename)
+local function rebuildVisual(idKey)
+  local data = posisiTitik(idKey)
+  if not data then
+    hapusVisual(idKey)
+    return
+  end
+  local pos, obj, idx = data.pos, data.obj, data.idx
+  hapusVisual(idKey)
+  if not titikTampil then return end
+  local model = Instance.new("Model")
+  model.Name = "Titik_" .. idKey
+  if idKey == "start" then
+    bangunStartVisual(model, pos, hitungYawStart())
+    if startDindingTerbuka then
+      local dinding = model:FindFirstChild("Dinding")
+      if dinding then dinding:Destroy() end
+    end
+  elseif idKey == "finish" then
+    bangunFinishVisual(model, pos, hitungYawFinish())
+  else
+    bangunCPVisual(model, obj, idx)
+  end
+  model.Parent = visFolder
+  visualMap[idKey] = model
+end
+
+local function pindahkanHandle(idKey)
+  local data = posisiTitik(idKey)
+  local h = handleMap[idKey]
+  if not (data and h and h.Parent) then return end
+  local pos = data.pos
+  local halfH = h.Size.Y / 2
+  h.CFrame = CFrame.new(pos.X, pos.Y + halfH, pos.Z)
+end
+
+-- Bangun ulang SEMUA visual + handle (dipakai saat pasang / hapus / import)
+rebuildSemua = function()
+  for idKey in pairs(visualMap) do
+    hapusVisual(idKey)
+  end
+  for idKey, h in pairs(handleMap) do
+    if h and h.Parent then h:Destroy() end
+    handleMap[idKey] = nil
+  end
+
+  if titik.start then
+    buatHandle("start", titik.start.pos, 12, 14)
+    rebuildVisual("start")
+  end
+  for i, cp in ipairs(titik.cps) do
+    local idKey = "cp:" .. cp.uid
+    buatHandle(idKey, cp.pos, 10, 12)
+    rebuildVisual(idKey)
+  end
+  if titik.finish then
+    buatHandle("finish", titik.finish.pos, 15, 13)
+    rebuildVisual("finish")
+  end
+end
+
+setTitikTampil = function(v)
+  titikTampil = v
+  if v then
+    rebuildSemua()
+  else
+    for idKey in pairs(visualMap) do
+      hapusVisual(idKey)
+    end
+  end
+end
+
+-- Buka dinding tabung Start (saat GO) — dinding hancur, sisa visual tetap
+local function bukaDindingStart()
+  startDindingTerbuka = true
+  local m = visualMap["start"]
+  if m and m.Parent then
+    local dinding = m:FindFirstChild("Dinding")
+    if dinding then dinding:Destroy() end
+  end
+end
+
+--// ================= EDITOR MOUSE (Ctrl+Klik pasang, drag, double-klik hapus) =================
+local mouse = localPlayer:GetMouse()
+local sedangDrag = nil            -- idKey titik yang digeser
+local dragUbah = false
+local dragRebuildAkhir = 0
+local klikTerakhir = { idKey = nil, t = 0 }
+
+-- Raycast dari kursor; abaikan karakter/kendaraan & visual arena
+local function rayKursor(excludeHandle)
+  local ray = mouse.UnitRay
+  local params = RaycastParams.new()
+  params.FilterType = Enum.RaycastFilterType.Exclude
+  local ex = { visFolder }
+  if excludeHandle then table.insert(ex, handleFolder) end
+  for _, p in ipairs(Players:GetPlayers()) do
+    local ch = p.Character
+    if ch then
+      table.insert(ex, ch)
+      local hum = ch:FindFirstChildOfClass("Humanoid")
+      local seat = hum and hum.SeatPart
+      if seat then
+        local model = seat:FindFirstAncestorOfClass("Model")
+        table.insert(ex, model or seat)
+      end
+    end
+  end
+  params.FilterDescendantsInstances = ex
+  pcall(function() params.RespectCanCollide = false end)
+  local ok, hasil = pcall(function()
+    return Workspace:Raycast(ray.Origin, ray.Direction * 3000, params)
+  end)
+  if ok then return hasil end
+  return nil
+end
+
+local function idKeyDariHit(hit)
+  if not hit or not hit.Instance then return nil end
+  local inst = hit.Instance
+  while inst and inst ~= Workspace do
+    local attr = inst:GetAttribute("TitikId")
+    if attr then return attr end
+    inst = inst.Parent
+  end
+  return nil
+end
+
+local function pindahkanTitikKe(idKey, pos)
+  local data = posisiTitik(idKey)
+  if not data then return end
+  data.obj.pos = pos
+  pindahkanHandle(idKey)
+end
+
+local function tempatkanTitik(pos)
+  if modeTitik == "START" then
+    local namaLama = titik.start and titik.start.name or nil
+    titik.start = { pos = pos, name = namaLama }
+    rebuildSemua()
+    simpanTitik()
+    if renderTitikList then renderTitikList() end
+    if refreshUI then refreshUI() end
+    toast("Titik START dipasang (menimpa posisi lama) • tersimpan ✓", Warna.Emas)
+  elseif modeTitik == "FINISH" then
+    local namaLama = titik.finish and titik.finish.name or nil
+    titik.finish = { pos = pos, name = namaLama }
+    rebuildSemua()
+    simpanTitik()
+    if renderTitikList then renderTitikList() end
+    if refreshUI then refreshUI() end
+    toast("Titik FINISH dipasang (menimpa posisi lama) • tersimpan ✓", Warna.Emas)
+  else
+    if #titik.cps >= CONFIG.MAX_CP then
+      toast("Maksimal " .. CONFIG.MAX_CP .. " CP — hapus salah satu dulu", Warna.Merah)
+      return
+    end
+    titik.cps[#titik.cps + 1] = { pos = pos, uid = nextCpUid, name = nil }
+    nextCpUid += 1
+    rebuildSemua()
+    simpanTitik()
+    if renderTitikList then renderTitikList() end
+    if refreshUI then refreshUI() end
+    toast("CP " .. #titik.cps .. " dipasang • tersimpan ✓", Warna.HijauMuda)
+  end
+end
+
+local function hapusTitikById(idKey)
+  if idKey == "start" then
+    if not titik.start then return end
+    titik.start = nil
+    toast("Titik START dihapus • tersimpan ✓", Warna.Merah)
+  elseif idKey == "finish" then
+    if not titik.finish then return end
+    titik.finish = nil
+    toast("Titik FINISH dihapus • tersimpan ✓", Warna.Merah)
+  elseif idKey:sub(1, 3) == "cp:" then
+    local uid = tonumber(idKey:sub(4))
+    local idxHapus = nil
+    for i, cp in ipairs(titik.cps) do
+      if cp.uid == uid then idxHapus = i break end
+    end
+    if not idxHapus then return end
+    local nama = namaCPDefault(titik.cps[idxHapus], idxHapus)
+    table.remove(titik.cps, idxHapus)  -- CP di belakang otomatis rapikan urutan
+    toast(nama .. " dihapus — urutan CP dirapikan • tersimpan ✓", Warna.Merah)
+  else
+    return
+  end
+  rebuildSemua()
+  simpanTitik()
+  if renderTitikList then renderTitikList() end
+  if refreshUI then refreshUI() end
+end
+
+track(UserInputService.InputBegan:Connect(function(input, gameProcessed)
+  if gameProcessed then return end
+  if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+  if input.KeyCode ~= Enum.KeyCode.Unknown then return end
+
+  local ctrl = UserInputService:IsKeyDown(Enum.KeyCode.LeftControl)
+    or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
+  local hit = rayKursor(false)
+  if not hit then
+    klikTerakhir.idKey = nil
+    return
+  end
+  local idKey = idKeyDariHit(hit)
+
+  if ctrl then
+    -- Ctrl + Klik: di atas titik = mulai geser; di tanah = pasang titik
+    if idKey and posisiTitik(idKey) then
+      sedangDrag = idKey
+      dragUbah = false
+      dragRebuildAkhir = 0
+    else
+      tempatkanTitik(hit.Position)
+    end
+  else
+    -- Klik biasa: deteksi double-klik untuk hapus
+    if idKey then
+      local now = os.clock()
+      if klikTerakhir.idKey == idKey and (now - klikTerakhir.t) <= CONFIG.DBLCLICK_TIME then
+        klikTerakhir.idKey = nil
+        hapusTitikById(idKey)
+      else
+        klikTerakhir.idKey = idKey
+        klikTerakhir.t = now
+      end
+    else
+      klikTerakhir.idKey = nil
+    end
+  end
+end))
+
+track(UserInputService.InputChanged:Connect(function(input)
+  if not sedangDrag then return end
+  if input.UserInputType ~= Enum.UserInputType.MouseMovement
+    and input.UserInputType ~= Enum.UserInputType.Touch then
+    return
+  end
+  local hit = rayKursor(true)  -- saat geser, handle ikut diabaikan agar ray tembus ke tanah
+  if hit then
+    pindahkanTitikKe(sedangDrag, hit.Position)
+    dragUbah = true
+    local now = os.clock()
+    if now - dragRebuildAkhir >= CONFIG.DRAG_REBUILD then
+      dragRebuildAkhir = now
+      rebuildVisual(sedangDrag)
+    end
+  end
+end))
+
+track(UserInputService.InputEnded:Connect(function(input)
+  if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+  if not sedangDrag then return end
+  local idKey = sedangDrag
+  sedangDrag = nil
+  rebuildVisual(idKey)
+  if dragUbah then
+    dragUbah = false
+    simpanTitik()
+    if renderTitikList then renderTitikList() end
+    if refreshUI then refreshUI() end
+    toast("Titik digeser mengikuti tanah • tersimpan ✓", Warna.HijauMuda)
+  end
+end))
+
+--// ================= PANEL UTAMA (bisa digeser, di-resize & diciutkan) =================
 local root = buat("Frame", {
   Name = "Root",
   AnchorPoint = Vector2.new(1, 0),
   Position = UDim2.new(1, -12, 0, 70),
-  Size = UDim2.fromOffset(CONFIG.UI_WIDTH, 0),
-  AutomaticSize = Enum.AutomaticSize.Y,
+  Size = UDim2.fromOffset(CONFIG.UI_WIDTH, CONFIG.UI_HEIGHT),
   BackgroundColor3 = Warna.Panel,
   BorderSizePixel = 0,
   Active = true,
+  ZIndex = 100,
 }, screenGui)
 buat("UICorner", { CornerRadius = UDim.new(0, 12) }, root)
 buat("UIStroke", { Color = Warna.Garis, Thickness = 1, Transparency = 0.2 }, root)
-buat("UIListLayout", {
-  SortOrder = Enum.SortOrder.LayoutOrder,
-  Padding = UDim.new(0, 0),
-}, root)
 
 local header = buat("Frame", {
   Size = UDim2.new(1, 0, 0, 40),
   BackgroundColor3 = Warna.Hitam2,
   BorderSizePixel = 0,
-  LayoutOrder = 1,
   Active = true,
+  ZIndex = 101,
 }, root)
 buat("UICorner", { CornerRadius = UDim.new(0, 12) }, header)
 
@@ -329,10 +1036,11 @@ buat("TextLabel", {
   Position = UDim2.new(0, 12, 0, 0),
   Size = UDim2.new(1, -60, 1, 0),
   Font = Enum.Font.GothamBold,
-  Text = "FITUR BALAP v.3",
+  Text = "FITUR BALAP v.4 — HOST",
   TextColor3 = Warna.Emas,
-  TextSize = 16,
+  TextSize = 15,
   TextXAlignment = Enum.TextXAlignment.Left,
+  ZIndex = 102,
 }, header)
 
 local minBtn = buat("TextButton", {
@@ -345,31 +1053,34 @@ local minBtn = buat("TextButton", {
   TextColor3 = Warna.Putih,
   TextSize = 18,
   AutoButtonColor = true,
+  ZIndex = 102,
 }, header)
 buat("UICorner", { CornerRadius = UDim.new(0, 8) }, minBtn)
 
+-- Grip resize panel (pojok kanan-bawah)
+local gripRoot = buat("TextButton", {
+  Size = UDim2.fromOffset(16, 16),
+  Position = UDim2.new(1, -18, 1, -18),
+  BackgroundColor3 = Warna.Item,
+  BorderSizePixel = 0,
+  Font = Enum.Font.GothamBold,
+  Text = "◢",
+  TextColor3 = Warna.Redup,
+  TextSize = 11,
+  AutoButtonColor = true,
+  ZIndex = 110,
+}, root)
+buat("UICorner", { CornerRadius = UDim.new(0, 5) }, gripRoot)
+
+-- Body mengisi sisa tinggi panel (karena itu daftar titik bisa memanjang
+-- saat panel di-resize lebih tinggi)
 local body = buat("Frame", {
-  Size = UDim2.new(1, 0, 0, 0),
-  AutomaticSize = Enum.AutomaticSize.Y,
+  Position = UDim2.new(0, 10, 0, 50),
+  Size = UDim2.new(1, -20, 1, -60),
   BackgroundTransparency = 1,
   BorderSizePixel = 0,
-  LayoutOrder = 2,
+  ZIndex = 101,
 }, root)
-buat("UIListLayout", {
-  SortOrder = Enum.SortOrder.LayoutOrder,
-  Padding = UDim.new(0, 6),
-}, body)
-buat("UIPadding", {
-  PaddingLeft = UDim.new(0, 10),
-  PaddingRight = UDim.new(0, 10),
-  PaddingTop = UDim.new(0, 10),
-  PaddingBottom = UDim.new(0, 10),
-}, body)
-
-track(minBtn.MouseButton1Click:Connect(function()
-  body.Visible = not body.Visible
-  minBtn.Text = body.Visible and "–" or "+"
-end))
 
 -- Geser panel lewat header
 do
@@ -402,17 +1113,65 @@ do
   end))
 end
 
+-- Resize panel lewat grip
+do
+  local resizing = false
+  local mulaiPos = nil
+  local mulaiUkuran = nil
+  track(gripRoot.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+      resizing = true
+      mulaiPos = input.Position
+      mulaiUkuran = root.Size
+    end
+  end))
+  track(UserInputService.InputChanged:Connect(function(input)
+    if not resizing then return end
+    if input.UserInputType == Enum.UserInputType.MouseMovement
+    or input.UserInputType == Enum.UserInputType.Touch then
+      local d = input.Position - mulaiPos
+      local vp = screenGui.AbsoluteSize
+      local maksW = math.max(CONFIG.UI_MIN_W + 60, vp.X - 40)
+      local maksH = math.max(CONFIG.UI_MIN_H + 40, vp.Y - 120)
+      local w = math.clamp(mulaiUkuran.X.Offset + d.X, CONFIG.UI_MIN_W, maksW)
+      local h = math.clamp(mulaiUkuran.Y.Offset + d.Y, CONFIG.UI_MIN_H, maksH)
+      root.Size = UDim2.fromOffset(w, h)
+    end
+  end))
+  track(UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input.UserInputType == Enum.UserInputType.Touch then
+      resizing = false
+    end
+  end))
+end
+
+-- Ciutkan / buka panel (tinggi tersimpan saat diciutkan)
+local panelTinggiTersimpan = CONFIG.UI_HEIGHT
+track(minBtn.MouseButton1Click:Connect(function()
+  body.Visible = not body.Visible
+  gripRoot.Visible = body.Visible
+  minBtn.Text = body.Visible and "–" or "+"
+  if body.Visible then
+    root.Size = UDim2.fromOffset(root.Size.X.Offset, panelTinggiTersimpan)
+  else
+    panelTinggiTersimpan = root.Size.Y.Offset
+    root.Size = UDim2.fromOffset(root.Size.X.Offset, 44)
+  end
+end))
+
 -- ===== Tab bar =====
 local tabBar = buat("Frame", {
   Size = UDim2.new(1, 0, 0, 28),
   BackgroundTransparency = 1,
   BorderSizePixel = 0,
-  LayoutOrder = 1,
+  ZIndex = 101,
 }, body)
 
 local tabBtns = {}
 local tabPages = {}
-local tabLabels = { "BALAPAN", "PESERTA" }
+local tabLabels = { "BALAPAN", "TITIK", "PESERTA" }
 
 local function setTab(n)
   for i, b in ipairs(tabBtns) do
@@ -427,8 +1186,8 @@ end
 
 for i, lbl in ipairs(tabLabels) do
   local b = buat("TextButton", {
-    Size = UDim2.new(0.5, -3, 1, 0),
-    Position = UDim2.new((i - 1) * 0.5, (i - 1) * 3, 0, 0),
+    Size = UDim2.new(1 / #tabLabels, -3, 1, 0),
+    Position = UDim2.new((i - 1) / #tabLabels, (i - 1) * 3, 0, 0),
     BackgroundColor3 = Warna.Item,
     BorderSizePixel = 0,
     Font = Enum.Font.GothamBold,
@@ -436,6 +1195,7 @@ for i, lbl in ipairs(tabLabels) do
     TextColor3 = Warna.Redup,
     TextSize = 12,
     AutoButtonColor = false,
+    ZIndex = 102,
   }, tabBar)
   buat("UICorner", { CornerRadius = UDim.new(0, 7) }, b)
   tabBtns[i] = b
@@ -445,14 +1205,15 @@ for i, lbl in ipairs(tabLabels) do
   end))
 end
 
-local function buatHalaman(order)
+-- Halaman mengisi area di bawah tab bar; hanya satu yang terlihat
+local function buatHalaman()
   local f = buat("Frame", {
-    Size = UDim2.new(1, 0, 0, 0),
-    AutomaticSize = Enum.AutomaticSize.Y,
+    Position = UDim2.new(0, 0, 0, 34),
+    Size = UDim2.new(1, 0, 1, -34),
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
-    LayoutOrder = order,
     Visible = false,
+    ZIndex = 101,
   }, body)
   buat("UIListLayout", {
     SortOrder = Enum.SortOrder.LayoutOrder,
@@ -462,8 +1223,9 @@ local function buatHalaman(order)
   return f
 end
 
-local halaman1 = buatHalaman(2)
-local halaman2 = buatHalaman(3)
+local halaman1 = buatHalaman()
+local halaman2 = buatHalaman()
+local halaman3 = buatHalaman()
 
 local orderCounter = 0
 local function nextOrder()
@@ -485,6 +1247,7 @@ local function buatKartu(parent, teks)
     Text = teks,
     BorderSizePixel = 0,
     LayoutOrder = nextOrder(),
+    ZIndex = 102,
   }, parent)
   buat("UICorner", { CornerRadius = UDim.new(0, 8) }, card)
   buat("UIPadding", {
@@ -504,13 +1267,14 @@ local function buatJudul(parent, teks)
     TextXAlignment = Enum.TextXAlignment.Left,
     Text = "▎" .. string.upper(teks),
     LayoutOrder = nextOrder(),
+    ZIndex = 102,
   }, parent)
 end
 
-local function buatTombol(parent, teks, warna, callback)
+local function buatTombol(parent, teks, warna, callback, tinggi)
   local b = buat("TextButton", {
     BackgroundColor3 = warna,
-    Size = UDim2.new(1, 0, 0, 34),
+    Size = UDim2.new(1, 0, 0, tinggi or 34),
     Font = Enum.Font.GothamBold,
     TextSize = 13,
     TextColor3 = teksUntuk(warna),
@@ -518,6 +1282,7 @@ local function buatTombol(parent, teks, warna, callback)
     BorderSizePixel = 0,
     AutoButtonColor = true,
     LayoutOrder = nextOrder(),
+    ZIndex = 102,
   }, parent)
   buat("UICorner", { CornerRadius = UDim.new(0, 8) }, b)
   track(b.MouseButton1Click:Connect(function()
@@ -526,132 +1291,184 @@ local function buatTombol(parent, teks, warna, callback)
   return b
 end
 
--- Forward declaration aksi
-local aksiAturStart, aksiAturFinish, aksiMulai, aksiReset, aksiToggleHasil
+-- ScrollingFrame yang mengembang mengisi sisa tinggi halaman
+-- (UIFlexItem Grow + Shrink), jadi daftar panjang tetap nyaman saat
+-- panel di-resize lebih tinggi/lebar.
+local function buatScrollFlex(parent, tinggiDefault, isiMin)
+  local s = buat("ScrollingFrame", {
+    Size = UDim2.new(1, 0, 0, tinggiDefault),
+    BackgroundColor3 = Warna.Hitam2,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 4,
+    ScrollBarImageColor3 = Warna.Emas,
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    ScrollingDirection = Enum.ScrollingDirection.Y,
+    LayoutOrder = nextOrder(),
+    ZIndex = 102,
+  }, parent)
+  buat("UICorner", { CornerRadius = UDim.new(0, 8) }, s)
+  local flex = Instance.new("UIFlexItem")
+  flex.FlexMode = Enum.UIFlexMode.GrowAndShrink
+  flex.Parent = s
+  local batas = Instance.new("UISizeConstraint")
+  batas.MinSize = Vector2.new(0, isiMin or 100)
+  batas.Parent = s
+  return s
+end
 
 -- ===== Halaman 1: BALAPAN =====
 local statusKartu = buatKartu(halaman1, "Status: Siaga")
-buatJudul(halaman1, "Kontrol Host")
-buatTombol(halaman1, "ATUR TITIK START", Warna.Emas, function() aksiAturStart() end)
-buatTombol(halaman1, "ATUR TITIK FINISH", Warna.Biru, function() aksiAturFinish() end)
-buatTombol(halaman1, "UNDANG & MULAI BALAPAN  [M]", Warna.Hijau, function() aksiMulai() end)
-buatTombol(halaman1, "RESET  [R]", Warna.Merah, function() aksiReset() end)
-buatJudul(halaman1, "Hasil")
-local tombolHasil = buatTombol(halaman1, "TAMPILKAN HASIL  [H]", Warna.Item, function() aksiToggleHasil() end)
-buatKartu(halaman1,
-  "Cara kerja:\n"
-  .. "1. Atur START & FINISH (berdiri di tanah, bukan di kendaraan)\n"
-  .. "2. Tekan UNDANG & MULAI → 1 pesan chat dikirim\n"
-  .. "3. Pengguna script dapat pop-up SETUJU / TOLAK\n"
-  .. "4. Siapa pun di dalam tabung saat pendaftaran tutup = peserta\n"
-  .. "5. Hitung mundur & GO berjalan otomatis")
+buatJudul(halaman1, "Kontrol Lomba")
+buatTombol(halaman1, "MULAI BALAPAN", Warna.Hijau, function() aksiMulai() end)
+buatTombol(halaman1, "LEWATI PENUNGGU (LANGSUNG 3-2-1)", Warna.Item, function()
+  if race and state == "COUNTDOWN" then
+    race.skipPrep = true
+    toast("Penunggu dilewati — hitung mundur akhir segera", Warna.Biru)
+  else
+    toast("Tidak ada penunggu yang berjalan (klik MULAI dulu)", Warna.Merah)
+  end
+end)
+buatTombol(halaman1, "RACE SUDAH SELESAI!", Warna.Oranye, function() aksiSelesai() end)
+buatTombol(halaman1, "RESET SESI", Warna.Merah, function() aksiReset() end)
+buatTombol(halaman1, "KIRIM DAFTAR PESERTA KE CHAT", Warna.Biru, function()
+  local racers = dapatRacers()
+  if #racers == 0 then
+    toast("Belum ada PESERTA untuk dikirim", Warna.Merah)
+    return
+  end
+  kirimDaftarPeserta(racers)
+  toast("Daftar peserta dikirim ke chat server", Warna.Hijau)
+end)
 
--- ===== Halaman 2: PESERTA =====
-buatJudul(halaman2, "Semua peserta yang ikut")
-local pesertaScroll = buat("ScrollingFrame", {
-  Size = UDim2.new(1, 0, 0, 250),
+buatJudul(halaman1, "Pop-up Tambahan")
+local btnToggleLB = buatTombol(halaman1, "LIVE LEADERBOARD: SEMBUNYI", Warna.Item, function() end)
+local btnToggleHasil = buatTombol(halaman1, "HASIL AKHIR: SEMBUNYI", Warna.Item, function() end)
+local btnToggleFPS = buatTombol(halaman1, "FPS MONITOR: SEMBUNYI", Warna.Item, function() end)
+
+buatJudul(halaman1, "Sistem")
+local btnHapus = buatTombol(halaman1, "HAPUS SCRIPT (UNLOAD)", Warna.Merah, function() aksiHapusScript() end)
+buatKartu(halaman1,
+  "Semua pengumuman lomba (daftar peserta, hitung mundur, CP tercepat, "
+  .. "finish, hasil akhir) dikirim ke CHAT SERVER, bukan notif layar — "
+  .. "tampil tanpa nama pengirim, langsung isi pesannya di baris sendiri.")
+
+-- ===== Halaman 2: TITIK =====
+buatJudul(halaman2, "Selector Mode Titik")
+local selectorRow = buat("Frame", {
+  Size = UDim2.new(1, 0, 0, 30),
+  BackgroundTransparency = 1,
+  BorderSizePixel = 0,
+  LayoutOrder = nextOrder(),
+  ZIndex = 102,
+}, halaman2)
+
+local selectorBtns = {}
+local selectorMode = { "START", "CP", "FINISH" }
+local function setModeTitik(m)
+  modeTitik = m
+  for i, mm in ipairs(selectorMode) do
+    local b = selectorBtns[i]
+    local aktif = (mm == m)
+    b.BackgroundColor3 = aktif and Warna.Emas or Warna.Item
+    b.TextColor3 = aktif and Warna.Hitam or Warna.Redup
+  end
+end
+
+for i, mm in ipairs(selectorMode) do
+  local b = buat("TextButton", {
+    Size = UDim2.new(1 / 3, -3, 1, 0),
+    Position = UDim2.new((i - 1) / 3, (i - 1) * 3, 0, 0),
+    BackgroundColor3 = Warna.Item,
+    BorderSizePixel = 0,
+    Font = Enum.Font.GothamBold,
+    Text = mm,
+    TextColor3 = Warna.Redup,
+    TextSize = 12,
+    AutoButtonColor = false,
+    ZIndex = 103,
+  }, selectorRow)
+  buat("UICorner", { CornerRadius = UDim.new(0, 7) }, b)
+  selectorBtns[i] = b
+  local modeLokal = mm
+  track(b.MouseButton1Click:Connect(function()
+    setModeTitik(modeLokal)
+    toast("Mode selector: " .. modeLokal, Warna.Biru)
+  end))
+end
+setModeTitik("START")
+
+local btnVisibilitas = buatTombol(halaman2, "TITIK DI MAP: TAMPIL", Warna.Item, function() end)
+
+buatKartu(halaman2,
+  "PC: Ctrl+Klik di tanah = pasang • Ctrl+Klik tahan di titik = geser • "
+  .. "Klik 2x di titik = hapus • START & FINISH timpa • CP nambah (maks 50). "
+  .. "HP: pakai Salin / Muat Data Titik di bawah.")
+
+buatJudul(halaman2, "Transfer Lintas Perangkat")
+local tombolSalin = buatTombol(halaman2, "SALIN DATA TITIK (EXPORT)", Warna.Biru, function() end)
+local kotakKode = buat("TextBox", {
+  Size = UDim2.new(1, 0, 0, 44),
   BackgroundColor3 = Warna.Hitam2,
   BorderSizePixel = 0,
-  ScrollBarThickness = 4,
-  ScrollBarImageColor3 = Warna.Emas,
-  CanvasSize = UDim2.new(0, 0, 0, 0),
-  AutomaticCanvasSize = Enum.AutomaticSize.Y,
-  ScrollingDirection = Enum.ScrollingDirection.Y,
-  LayoutOrder = nextOrder(),
-}, halaman2)
-buat("UICorner", { CornerRadius = UDim.new(0, 8) }, pesertaScroll)
-buat("UIListLayout", {
-  SortOrder = Enum.SortOrder.LayoutOrder,
-  Padding = UDim.new(0, 4),
-}, pesertaScroll)
-buat("UIPadding", {
-  PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 8),
-  PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6),
-}, pesertaScroll)
-local pesertaJumlah = buatKartu(halaman2, "Peserta: 0")
-
-setTab(1)
-
---// ================= POP-UP UNDANGAN =================
-local invitePopup = buat("Frame", {
-  Name = "InvitePopup",
-  AnchorPoint = Vector2.new(0.5, 0.5),
-  Position = UDim2.new(0.5, 0, 0.4, 0),
-  Size = UDim2.fromOffset(380, 180),
-  BackgroundColor3 = Warna.Hitam,
-  BorderSizePixel = 0,
-  Visible = false,
-  ZIndex = 900,
-}, screenGui)
-buat("UICorner", { CornerRadius = UDim.new(0, 14) }, invitePopup)
-buat("UIStroke", { Color = Warna.Emas, Thickness = 1.5, Transparency = 0.2 }, invitePopup)
-local popupScale = buat("UIScale", { Scale = 1 }, invitePopup)
-
-buat("TextLabel", {
-  BackgroundTransparency = 1,
-  Position = UDim2.new(0, 16, 0, 10),
-  Size = UDim2.new(1, -32, 0, 26),
-  Font = Enum.Font.GothamBold,
-  Text = "🏁 UNDANGAN BALAPAN",
-  TextColor3 = Warna.Emas,
-  TextSize = 17,
-  TextXAlignment = Enum.TextXAlignment.Left,
-  ZIndex = 901,
-}, invitePopup)
-
-local inviteInfoLbl = buat("TextLabel", {
-  BackgroundTransparency = 1,
-  Position = UDim2.new(0, 16, 0, 42),
-  Size = UDim2.new(1, -32, 0, 56),
   Font = Enum.Font.GothamMedium,
-  Text = "",
+  TextSize = 11,
   TextColor3 = Warna.Teks,
-  TextSize = 15,
+  PlaceholderText = "Tempel kode lintasan di sini untuk import…",
+  PlaceholderColor3 = Warna.Redup,
+  Text = "",
   TextWrapped = true,
+  ClearTextOnFocus = false,
   TextXAlignment = Enum.TextXAlignment.Left,
   TextYAlignment = Enum.TextYAlignment.Top,
-  ZIndex = 901,
-}, invitePopup)
+  LayoutOrder = nextOrder(),
+  ZIndex = 102,
+}, halaman2)
+buat("UICorner", { CornerRadius = UDim.new(0, 8) }, kotakKode)
+buat("UIPadding", {
+  PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8),
+  PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6),
+}, kotakKode)
+buatTombol(halaman2, "MUAT DATA TITIK (IMPORT)", Warna.Hijau, function()
+  local ok, pesan = imporKode(kotakKode.Text)
+  if ok then
+    toast("Data titik berhasil dimuat — Start/CP/Finish dimuat ulang", Warna.Hijau)
+    kotakKode.Text = ""
+  else
+    toast("Gagal muat: " .. pesan, Warna.Merah)
+  end
+end)
 
-local inviteTimerLbl = buat("TextLabel", {
-  BackgroundTransparency = 1,
-  Position = UDim2.new(0, 16, 0, 98),
-  Size = UDim2.new(1, -32, 0, 16),
-  Font = Enum.Font.GothamSemibold,
-  Text = "",
-  TextColor3 = Warna.Redup,
-  TextSize = 11,
-  TextXAlignment = Enum.TextXAlignment.Left,
-  ZIndex = 901,
-}, invitePopup)
+buatJudul(halaman2, "Daftar Titik (Auto-Saved ✓) — area ini membesar")
+local titikScroll = buatScrollFlex(halaman2, 180, 100)
 
-local btnSetuju = buat("TextButton", {
-  Size = UDim2.new(0.5, -22, 0, 40),
-  Position = UDim2.new(0, 16, 1, -54),
-  BackgroundColor3 = Warna.Hijau,
-  Font = Enum.Font.GothamBold,
-  Text = "SETUJU",
-  TextColor3 = Warna.Putih,
-  TextSize = 15,
-  BorderSizePixel = 0,
-  AutoButtonColor = true,
-  ZIndex = 902,
-}, invitePopup)
-buat("UICorner", { CornerRadius = UDim.new(0, 10) }, btnSetuju)
+-- ===== Halaman 3: PESERTA =====
+buatTombol(halaman3, "PILIH SEMUA JADI PESERTA", Warna.Hijau, function()
+  local n = 0
+  for _, p in ipairs(Players:GetPlayers()) do
+    if p ~= localPlayer then
+      roles[p.UserId] = "PESERTA"
+      konfirmasiUbah[p.UserId] = nil
+      n += 1
+    end
+  end
+  if renderRoster then renderRoster() end
+  if refreshUI then refreshUI() end
+  toast(n .. " pemain ditetapkan jadi PESERTA", Warna.Hijau)
+end)
 
-local btnTolak = buat("TextButton", {
-  Size = UDim2.new(0.5, -22, 0, 40),
-  Position = UDim2.new(0.5, 6, 1, -54),
-  BackgroundColor3 = Warna.Merah,
-  Font = Enum.Font.GothamBold,
-  Text = "TOLAK",
-  TextColor3 = Warna.Putih,
-  TextSize = 15,
-  BorderSizePixel = 0,
-  AutoButtonColor = true,
-  ZIndex = 902,
-}, invitePopup)
-buat("UICorner", { CornerRadius = UDim.new(0, 10) }, btnTolak)
+local btnHostIkut = buatTombol(halaman3,
+  "IKUT BALAP SEBAGAI PESERTA (HOST): TIDAK", Warna.Item, function() end)
+
+buatJudul(halaman3, "Daftar Pemain & Role — area ini membesar")
+local rosterScroll = buatScrollFlex(halaman3, 160, 90)
+
+buatJudul(halaman3, "Aturan Role")
+buatKartu(halaman3,
+  "HOST = kamu (penjalan script), boleh ikut balap via tombol di atas. "
+  .. "PANITIA = tim host, tidak dihitung pembalap. PESERTA = pembalap resmi. "
+  .. "Role PESERTA TERKUNCI: hanya bisa dibuka dengan klik role 2x cepat "
+  .. "(konfirmasi Host), atau otomatis lepas saat pemain keluar server.")
 
 --// ================= KOTAK COUNTDOWN =================
 local countdownBox = buat("TextLabel", {
@@ -672,571 +1489,401 @@ local countdownBox = buat("TextLabel", {
 buat("UICorner", { CornerRadius = UDim.new(0, 16) }, countdownBox)
 buat("UIStroke", { Color = Warna.Emas, Thickness = 1, Transparency = 0.3 }, countdownBox)
 
---// ================= JENDELA HASIL (bisa ditampilkan / ditutup) =================
-local resultsFrame = buat("Frame", {
-  Name = "HasilBalapan",
-  Position = UDim2.new(0, 12, 0.3, 0),
-  Size = UDim2.fromOffset(290, 0),
-  AutomaticSize = Enum.AutomaticSize.Y,
-  BackgroundColor3 = Warna.Panel,
-  BorderSizePixel = 0,
-  Visible = false,
-  Active = true,
-  ZIndex = 50,
-}, screenGui)
-buat("UICorner", { CornerRadius = UDim.new(0, 12) }, resultsFrame)
-buat("UIStroke", { Color = Warna.Garis, Thickness = 1, Transparency = 0.2 }, resultsFrame)
-buat("UIListLayout", {
-  SortOrder = Enum.SortOrder.LayoutOrder,
-  Padding = UDim.new(0, 5),
-}, resultsFrame)
-buat("UIPadding", {
-  PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10),
-  PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10),
-}, resultsFrame)
+--// ================= FACTORY JENDELA POP-UP (drag + resize + close) =================
+local function buatJendelaPopup(nama, judulTeks, posisi, ukuran, minW, minH)
+  local f = buat("Frame", {
+    Name = nama,
+    Position = posisi,
+    Size = ukuran,
+    BackgroundColor3 = Warna.Panel,
+    BorderSizePixel = 0,
+    Visible = false,
+    Active = true,
+    ZIndex = 200,
+  }, screenGui)
+  buat("UICorner", { CornerRadius = UDim.new(0, 12) }, f)
+  buat("UIStroke", { Color = Warna.Garis, Thickness = 1, Transparency = 0.2 }, f)
 
-local hasilJudul = buat("Frame", {
-  Size = UDim2.new(1, 0, 0, 22),
-  BackgroundTransparency = 1,
-  BorderSizePixel = 0,
-  LayoutOrder = 1,
-  ZIndex = 51,
-  Active = true,
-}, resultsFrame)
-buat("TextLabel", {
-  BackgroundTransparency = 1,
-  Size = UDim2.new(1, -30, 1, 0),
-  Font = Enum.Font.GothamBold,
-  Text = "🏆 HASIL BALAPAN",
-  TextColor3 = Warna.Emas,
-  TextSize = 14,
-  TextXAlignment = Enum.TextXAlignment.Left,
-  ZIndex = 52,
-}, hasilJudul)
-local hasilTutup = buat("TextButton", {
-  Size = UDim2.fromOffset(22, 22),
-  Position = UDim2.new(1, -22, 0, 0),
-  BackgroundColor3 = Warna.Hitam,
-  BorderSizePixel = 0,
-  Font = Enum.Font.GothamBold,
-  Text = "X",
-  TextColor3 = Warna.Putih,
-  TextSize = 12,
-  AutoButtonColor = true,
-  ZIndex = 53,
-}, hasilJudul)
-buat("UICorner", { CornerRadius = UDim.new(0, 6) }, hasilTutup)
-
--- Geser jendela hasil
-do
-  local dragging = false
-  local dragStart = nil
-  local startPos = nil
-  track(hasilJudul.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-      dragging = true
-      dragStart = input.Position
-      startPos = resultsFrame.Position
-    end
-  end))
-  track(UserInputService.InputChanged:Connect(function(input)
-    if not dragging then return end
-    if input.UserInputType == Enum.UserInputType.MouseMovement
-    or input.UserInputType == Enum.UserInputType.Touch then
-      local d = input.Position - dragStart
-      resultsFrame.Position = UDim2.new(
-        startPos.X.Scale, startPos.X.Offset + d.X,
-        startPos.Y.Scale, startPos.Y.Offset + d.Y)
-    end
-  end))
-  track(UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-      dragging = false
-    end
-  end))
-end
-
-local kolomHasil = {
-  { x = 0.00, w = 0.16 },
-  { x = 0.16, w = 0.46 },
-  { x = 0.62, w = 0.38 },
-}
-
-local headerHasil = buat("Frame", {
-  Size = UDim2.new(1, 0, 0, 22),
-  BackgroundColor3 = Warna.Hitam2,
-  BorderSizePixel = 0,
-  LayoutOrder = 2,
-  ZIndex = 51,
-}, resultsFrame)
-buat("UICorner", { CornerRadius = UDim.new(0, 6) }, headerHasil)
-for i, teks in ipairs({ "Juara", "Nama", "Waktu" }) do
+  local judul = buat("Frame", {
+    Size = UDim2.new(1, 0, 0, 26),
+    BackgroundColor3 = Warna.Hitam2,
+    BorderSizePixel = 0,
+    ZIndex = 201,
+    Active = true,
+  }, f)
+  buat("UICorner", { CornerRadius = UDim.new(0, 12) }, judul)
   buat("TextLabel", {
     BackgroundTransparency = 1,
-    Position = UDim2.new(kolomHasil[i].x, 6, 0, 0),
-    Size = UDim2.new(kolomHasil[i].w, -6, 1, 0),
+    Position = UDim2.new(0, 10, 0, 0),
+    Size = UDim2.new(1, -46, 1, 0),
     Font = Enum.Font.GothamBold,
-    Text = teks,
-    TextColor3 = Warna.BiruMuda,
-    TextSize = 11,
+    Text = judulTeks,
+    TextColor3 = Warna.Emas,
+    TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
-    ZIndex = 52,
-  }, headerHasil)
-end
+    ZIndex = 202,
+  }, judul)
+  local tutup = buat("TextButton", {
+    Size = UDim2.fromOffset(22, 22),
+    Position = UDim2.new(1, -26, 0.5, -11),
+    BackgroundColor3 = Warna.Hitam,
+    BorderSizePixel = 0,
+    Font = Enum.Font.GothamBold,
+    Text = "X",
+    TextColor3 = Warna.Putih,
+    TextSize = 12,
+    AutoButtonColor = true,
+    ZIndex = 203,
+  }, judul)
+  buat("UICorner", { CornerRadius = UDim.new(0, 6) }, tutup)
 
-local hasilCells = {}
-local medali = { "🥇 1", "🥈 2", "🥉 3" }
-local warnaJuara = { Warna.Emas, Warna.Redup, Warna.Oranye }
-for rank = 1, 3 do
-  local row = buat("Frame", {
-    Size = UDim2.new(1, 0, 0, 32),
+  local grip = buat("TextButton", {
+    Size = UDim2.fromOffset(16, 16),
+    Position = UDim2.new(1, -18, 1, -18),
     BackgroundColor3 = Warna.Item,
     BorderSizePixel = 0,
-    LayoutOrder = 2 + rank,
-    ZIndex = 51,
-  }, resultsFrame)
-  buat("UICorner", { CornerRadius = UDim.new(0, 6) }, row)
-  buat("UIStroke", { Color = warnaJuara[rank], Thickness = 1, Transparency = 0.45 }, row)
-  local cells = {}
-  for i = 1, 3 do
-    cells[i] = buat("TextLabel", {
-      BackgroundTransparency = 1,
-      Position = UDim2.new(kolomHasil[i].x, 6, 0, 0),
-      Size = UDim2.new(kolomHasil[i].w, -6, 1, 0),
-      Font = Enum.Font.GothamSemibold,
-      Text = (i == 1) and medali[rank] or "-",
-      TextColor3 = Warna.Teks,
-      TextSize = 12,
-      TextTruncate = Enum.TextTruncate.AtEnd,
-      TextXAlignment = Enum.TextXAlignment.Left,
-      ZIndex = 52,
-    }, row)
+    Font = Enum.Font.GothamBold,
+    Text = "◢",
+    TextColor3 = Warna.Redup,
+    TextSize = 11,
+    AutoButtonColor = true,
+    ZIndex = 204,
+  }, f)
+  buat("UICorner", { CornerRadius = UDim.new(0, 5) }, grip)
+
+  -- Geser jendela lewat header
+  do
+    local dragging = false
+    local dragStart = nil
+    local startPos = nil
+    track(judul.InputBegan:Connect(function(input)
+      if input.UserInputType == Enum.UserInputType.MouseButton1
+      or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = f.Position
+      end
+    end))
+    track(UserInputService.InputChanged:Connect(function(input)
+      if not dragging then return end
+      if input.UserInputType == Enum.UserInputType.MouseMovement
+      or input.UserInputType == Enum.UserInputType.Touch then
+        local d = input.Position - dragStart
+        f.Position = UDim2.new(
+          startPos.X.Scale, startPos.X.Offset + d.X,
+          startPos.Y.Scale, startPos.Y.Offset + d.Y)
+      end
+    end))
+    track(UserInputService.InputEnded:Connect(function(input)
+      if input.UserInputType == Enum.UserInputType.MouseButton1
+      or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+      end
+    end))
   end
-  hasilCells[rank] = cells
+
+  -- Ubah ukuran lewat grip kanan-bawah
+  do
+    local resizing = false
+    local mulaiPos = nil
+    local mulaiUkuran = nil
+    track(grip.InputBegan:Connect(function(input)
+      if input.UserInputType == Enum.UserInputType.MouseButton1
+      or input.UserInputType == Enum.UserInputType.Touch then
+        resizing = true
+        mulaiPos = input.Position
+        mulaiUkuran = f.Size
+      end
+    end))
+    track(UserInputService.InputChanged:Connect(function(input)
+      if not resizing then return end
+      if input.UserInputType == Enum.UserInputType.MouseMovement
+      or input.UserInputType == Enum.UserInputType.Touch then
+        local d = input.Position - mulaiPos
+        local w = math.clamp(mulaiUkuran.X.Offset + d.X, minW, 900)
+        local h = math.clamp(mulaiUkuran.Y.Offset + d.Y, minH, 900)
+        f.Size = UDim2.fromOffset(w, h)
+      end
+    end))
+    track(UserInputService.InputEnded:Connect(function(input)
+      if input.UserInputType == Enum.UserInputType.MouseButton1
+      or input.UserInputType == Enum.UserInputType.Touch then
+        resizing = false
+      end
+    end))
+  end
+
+  return f, tutup
 end
 
-local hasilFooter = buat("TextLabel", {
+--// ================= JENDELA: LIVE LEADERBOARD =================
+local lbFrame, lbTutup = buatJendelaPopup(
+  "LiveLeaderboard", "🏆 LIVE LEADERBOARD",
+  UDim2.new(0, 12, 0.32, 0), UDim2.fromOffset(300, 210), 230, 130)
+
+local lbScroll = buat("ScrollingFrame", {
+  Position = UDim2.new(0, 8, 0, 30),
+  Size = UDim2.new(1, -16, 1, -40),
   BackgroundTransparency = 1,
-  Size = UDim2.new(1, 0, 0, 16),
+  BorderSizePixel = 0,
+  ScrollBarThickness = 4,
+  ScrollBarImageColor3 = Warna.Emas,
+  CanvasSize = UDim2.new(0, 0, 0, 0),
+  AutomaticCanvasSize = Enum.AutomaticSize.Y,
+  ScrollingDirection = Enum.ScrollingDirection.Y,
+  ZIndex = 202,
+}, lbFrame)
+buat("UIListLayout", {
+  SortOrder = Enum.SortOrder.LayoutOrder,
+  Padding = UDim.new(0, 3),
+}, lbScroll)
+
+--// ================= JENDELA: HASIL AKHIR =================
+local hasilFrame, hasilTutup = buatJendelaPopup(
+  "HasilAkhir", "🏆 HASIL AKHIR BALAPAN",
+  UDim2.new(0, 12, 0.28, 0), UDim2.fromOffset(300, 300), 240, 200)
+
+local hasilPodium = buat("Frame", {
+  Position = UDim2.new(0, 8, 0, 30),
+  Size = UDim2.new(1, -16, 0, 78),
+  BackgroundTransparency = 1,
+  BorderSizePixel = 0,
+  ZIndex = 202,
+}, hasilFrame)
+
+local medali = { "🥇 #1", "🥈 #2", "🥉 #3" }
+local warnaJuara = { Warna.Emas, Warna.Redup, Warna.Oranye }
+local hasilPodiumCells = {}
+for rank = 1, 3 do
+  local row = buat("Frame", {
+    Size = UDim2.new(1, 0, 0, 24),
+    Position = UDim2.new(0, 0, 0, (rank - 1) * 26),
+    BackgroundColor3 = Warna.Item,
+    BorderSizePixel = 0,
+    ZIndex = 202,
+  }, hasilPodium)
+  buat("UICorner", { CornerRadius = UDim.new(0, 6) }, row)
+  buat("UIStroke", { Color = warnaJuara[rank], Thickness = 1, Transparency = 0.45 }, row)
+  local nama = buat("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(0, 6, 0, 0),
+    Size = UDim2.new(0.62, -6, 1, 0),
+    Font = Enum.Font.GothamSemibold,
+    Text = medali[rank] .. "  —",
+    TextColor3 = Warna.Teks,
+    TextSize = 12,
+    TextTruncate = Enum.TextTruncate.AtEnd,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 203,
+  }, row)
+  local waktu = buat("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(0.62, 0, 0, 0),
+    Size = UDim2.new(0.38, -6, 1, 0),
+    Font = Enum.Font.GothamSemibold,
+    Text = "-",
+    TextColor3 = Warna.Redup,
+    TextSize = 12,
+    TextXAlignment = Enum.TextXAlignment.Right,
+    ZIndex = 203,
+  }, row)
+  hasilPodiumCells[rank] = { nama = nama, waktu = waktu }
+end
+
+local hasilListJudul = buat("TextLabel", {
+  Position = UDim2.new(0, 8, 0, 110),
+  Size = UDim2.new(1, -16, 0, 14),
+  BackgroundTransparency = 1,
+  Font = Enum.Font.GothamBold,
+  Text = "CATATAN WAKTU LENGKAP",
+  TextColor3 = Warna.Emas,
+  TextSize = 10,
+  TextXAlignment = Enum.TextXAlignment.Left,
+  ZIndex = 202,
+}, hasilFrame)
+
+local hasilScroll = buat("ScrollingFrame", {
+  Position = UDim2.new(0, 8, 0, 126),
+  Size = UDim2.new(1, -16, 1, -134),
+  BackgroundTransparency = 1,
+  BorderSizePixel = 0,
+  ScrollBarThickness = 4,
+  ScrollBarImageColor3 = Warna.Emas,
+  CanvasSize = UDim2.new(0, 0, 0, 0),
+  AutomaticCanvasSize = Enum.AutomaticSize.Y,
+  ScrollingDirection = Enum.ScrollingDirection.Y,
+  ZIndex = 202,
+}, hasilFrame)
+buat("UIListLayout", {
+  SortOrder = Enum.SortOrder.LayoutOrder,
+  Padding = UDim.new(0, 3),
+}, hasilScroll)
+
+--// ================= JENDELA: FPS MONITOR =================
+local fpsFrame, fpsTutup = buatJendelaPopup(
+  "FpsMonitor", "FPS",
+  UDim2.new(0, 12, 0.75, 0), UDim2.fromOffset(130, 90), 80, 56)
+
+local fpsLabel = buat("TextLabel", {
+  Position = UDim2.new(0, 4, 0, 28),
+  Size = UDim2.new(1, -8, 1, -34),
+  BackgroundTransparency = 1,
+  Font = Enum.Font.GothamBold,
+  Text = "60",
+  TextColor3 = Warna.HijauMuda,
+  TextScaled = true,
+  ZIndex = 202,
+}, fpsFrame)
+
+buat("TextLabel", {
+  Position = UDim2.new(0, 4, 1, -18),
+  Size = UDim2.new(1, -8, 0, 14),
+  BackgroundTransparency = 1,
   Font = Enum.Font.GothamMedium,
+  Text = "FRAME / DETIK",
+  TextColor3 = Warna.Redup,
+  TextSize = 9,
+  ZIndex = 202,
+}, fpsFrame)
+
+--// ================= DIALOG RENAME TITIK =================
+local renameTarget = nil  -- idKey titik yang sedang di-rename
+local renameFrame = buat("Frame", {
+  Name = "RenameDialog",
+  AnchorPoint = Vector2.new(0.5, 0.5),
+  Position = UDim2.new(0.5, 0, 0.45, 0),
+  Size = UDim2.fromOffset(320, 160),
+  BackgroundColor3 = Warna.Hitam,
+  BorderSizePixel = 0,
+  Visible = false,
+  ZIndex = 900,
+}, screenGui)
+buat("UICorner", { CornerRadius = UDim.new(0, 12) }, renameFrame)
+buat("UIStroke", { Color = Warna.Emas, Thickness = 1.5, Transparency = 0.2 }, renameFrame)
+
+buat("TextLabel", {
+  BackgroundTransparency = 1,
+  Position = UDim2.new(0, 14, 0, 10),
+  Size = UDim2.new(1, -28, 0, 20),
+  Font = Enum.Font.GothamBold,
+  Text = "✏️ RENAME TITIK",
+  TextColor3 = Warna.Emas,
+  TextSize = 15,
+  TextXAlignment = Enum.TextXAlignment.Left,
+  ZIndex = 901,
+}, renameFrame)
+
+local renameInput = buat("TextBox", {
+  Position = UDim2.new(0, 14, 0, 38),
+  Size = UDim2.new(1, -28, 0, 36),
+  BackgroundColor3 = Warna.Panel,
+  BorderSizePixel = 0,
+  Font = Enum.Font.GothamMedium,
+  TextSize = 14,
+  TextColor3 = Warna.Putih,
+  PlaceholderText = "Tulis nama titik…",
+  PlaceholderColor3 = Warna.Redup,
   Text = "",
+  ClearTextOnFocus = false,
+  ZIndex = 901,
+}, renameFrame)
+buat("UICorner", { CornerRadius = UDim.new(0, 8) }, renameInput)
+buat("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, renameInput)
+
+local renameInfo = buat("TextLabel", {
+  BackgroundTransparency = 1,
+  Position = UDim2.new(0, 14, 0, 78),
+  Size = UDim2.new(1, -28, 0, 14),
+  Font = Enum.Font.GothamMedium,
+  Text = "Kosongkan untuk kembali ke nama default.",
   TextColor3 = Warna.Redup,
   TextSize = 11,
   TextXAlignment = Enum.TextXAlignment.Left,
-  LayoutOrder = 10,
-  ZIndex = 51,
-}, resultsFrame)
+  ZIndex = 901,
+}, renameFrame)
 
-local function setHasilVisible(v)
-  resultsFrame.Visible = v
-  tombolHasil.Text = v and "SEMBUNYIKAN HASIL  [H]" or "TAMPILKAN HASIL  [H]"
+local renameOk = buat("TextButton", {
+  Size = UDim2.new(0.5, -22, 0, 34),
+  Position = UDim2.new(0, 14, 1, -46),
+  BackgroundColor3 = Warna.Hijau,
+  Font = Enum.Font.GothamBold,
+  Text = "SIMPAN",
+  TextColor3 = Warna.Putih,
+  TextSize = 13,
+  BorderSizePixel = 0,
+  AutoButtonColor = true,
+  ZIndex = 902,
+}, renameFrame)
+buat("UICorner", { CornerRadius = UDim.new(0, 8) }, renameOk)
+
+local renameBatal = buat("TextButton", {
+  Size = UDim2.new(0.5, -22, 0, 34),
+  Position = UDim2.new(0.5, 8, 1, -46),
+  BackgroundColor3 = Warna.Merah,
+  Font = Enum.Font.GothamBold,
+  Text = "BATAL",
+  TextColor3 = Warna.Putih,
+  TextSize = 13,
+  BorderSizePixel = 0,
+  AutoButtonColor = true,
+  ZIndex = 902,
+}, renameFrame)
+buat("UICorner", { CornerRadius = UDim.new(0, 8) }, renameBatal)
+
+local function bukaRename(idKey)
+  local data = posisiTitik(idKey)
+  if not data then return end
+  renameTarget = idKey
+  local namaSekarang = ""
+  if idKey == "start" then
+    namaSekarang = titik.start.name or ""
+  elseif idKey == "finish" then
+    namaSekarang = titik.finish.name or ""
+  else
+    namaSekarang = data.obj.name or ""
+  end
+  renameInput.Text = namaSekarang
+  renameFrame.Visible = true
 end
 
-track(hasilTutup.MouseButton1Click:Connect(function()
-  setHasilVisible(false)
+local function terapkanRename()
+  if not renameTarget then renameFrame.Visible = false return end
+  local idKey = renameTarget
+  local data = posisiTitik(idKey)
+  if not data then renameFrame.Visible = false return end
+  local namaBaru = renameInput.Text:gsub("[\r\n]", " "):gsub("^%s+", ""):gsub("%s+$", "")
+  if #namaBaru > 20 then namaBaru = namaBaru:sub(1, 20) end
+  if namaBaru == "" then namaBaru = nil end
+  if idKey == "start" then
+    titik.start.name = namaBaru
+  elseif idKey == "finish" then
+    titik.finish.name = namaBaru
+  else
+    data.obj.name = namaBaru
+  end
+  renameTarget = nil
+  renameFrame.Visible = false
+  rebuildVisual(idKey)
+  simpanTitik()
+  if renderTitikList then renderTitikList() end
+  toast("Nama titik diganti → " .. (namaBaru or "default") .. " • tersimpan ✓", Warna.Biru)
+end
+
+track(renameOk.MouseButton1Click:Connect(terapkanRename))
+track(renameBatal.MouseButton1Click:Connect(function()
+  renameTarget = nil
+  renameFrame.Visible = false
 end))
 
-aksiToggleHasil = function()
-  setHasilVisible(not resultsFrame.Visible)
-end
-
---// ================= SIMPAN / MUAT TITIK =================
-local function bisaFile()
-  return typeof(writefile) == "function"
-    and typeof(readfile) == "function"
-    and typeof(isfile) == "function"
-end
-
-local function simpanTitik()
-  if not bisaFile() then return end
-  local payload = {}
-  if savedStartPos then
-    payload.start = { savedStartPos.X, savedStartPos.Y, savedStartPos.Z }
-  end
-  if savedFinishPos then
-    payload.finish = { savedFinishPos.X, savedFinishPos.Y, savedFinishPos.Z }
-  end
-  pcall(function()
-    writefile(CONFIG.SAVE_FILE, HttpService:JSONEncode(payload))
-  end)
-end
-
-local function muatTitik()
-  if not bisaFile() then return end
-  local ok, raw = pcall(function()
-    if isfile(CONFIG.SAVE_FILE) then
-      return readfile(CONFIG.SAVE_FILE)
-    end
-    return nil
-  end)
-  if not (ok and raw and raw ~= "") then return end
-  local okDec, data = pcall(function()
-    return HttpService:JSONDecode(raw)
-  end)
-  if not (okDec and type(data) == "table") then return end
-  if type(data.start) == "table" and #data.start == 3 then
-    savedStartPos = Vector3.new(data.start[1], data.start[2], data.start[3])
-  end
-  if type(data.finish) == "table" and #data.finish == 3 then
-    savedFinishPos = Vector3.new(data.finish[1], data.finish[2], data.finish[3])
-  end
-end
-
-muatTitik()
-
---// ================= RAYCAST TANAH & OFFSET KAKI =================
-local function raycastGround(x, fromY, z, depth)
-  local params = RaycastParams.new()
-  params.FilterType = Enum.RaycastFilterType.Exclude
-  local exclude = { arenaFolder }
-  for _, p in ipairs(Players:GetPlayers()) do
-    if p.Character then
-      table.insert(exclude, p.Character)
-      local h = p.Character:FindFirstChildOfClass("Humanoid")
-      local seat = h and h.SeatPart
-      if seat then
-        -- kendaraan yang dinaiki ikut diabaikan agar ray menembus ke tanah
-        local model = seat:FindFirstAncestorOfClass("Model")
-        table.insert(exclude, model or seat)
-      end
-    end
-  end
-  params.FilterDescendantsInstances = exclude
-  pcall(function() params.RespectCanCollide = true end)
-  local hasil = Workspace:Raycast(
-    Vector3.new(x, fromY, z),
-    Vector3.new(0, -depth, 0),
-    params)
-  if hasil then
-    return hasil.Position.Y
-  end
-  return nil
-end
-
--- Jarak dari pusat HumanoidRootPart ke telapak kaki
-local function feetOffset(char)
-  local hum = char and char:FindFirstChildOfClass("Humanoid")
-  local hrp = char and char:FindFirstChild("HumanoidRootPart")
-  if not (hum and hrp) then return 3 end
-  if hum.RigType == Enum.HumanoidRigType.R15 then
-    return hum.HipHeight + hrp.Size.Y / 2
-  end
-  local kaki = char:FindFirstChild("Left Leg")
-  local tinggiKaki = kaki and kaki.Size.Y or 2
-  return tinggiKaki + hrp.Size.Y / 2
-end
-
-local function ambilTitikSekarang()
-  local char, hrp = getChar()
-  if not hrp then return nil end
-  local gy = raycastGround(hrp.Position.X, hrp.Position.Y + 2, hrp.Position.Z, 300)
-  if not gy then
-    gy = hrp.Position.Y - feetOffset(char)
-  end
-  return Vector3.new(hrp.Position.X, gy, hrp.Position.Z)
-end
-
---// ================= BUILDER ARENA (tanpa neon) =================
-local function destroyList(list)
-  for _, p in ipairs(list) do
-    if p and p.Parent then p:Destroy() end
-  end
-  table.clear(list)
-end
-
-local function bangunLabelBillboard(cf, teks, lebar)
-  local anchor = buat("Part", {
-    Name = "LabelAnchor",
-    Size = Vector3.new(0.5, 0.5, 0.5),
-    Anchored = true,
-    CanCollide = false,
-    CanQuery = false,
-    Transparency = 1,
-    CFrame = cf,
-  }, arenaFolder)
-  local bb = buat("BillboardGui", {
-    Size = UDim2.fromOffset(lebar or 160, 40),
-    AlwaysOnTop = true,
-    MaxDistance = 400,
-  }, anchor)
-  buat("TextLabel", {
-    BackgroundTransparency = 1,
-    Size = UDim2.fromScale(1, 1),
-    Font = Enum.Font.GothamBold,
-    Text = teks,
-    TextColor3 = Warna.Emas,
-    TextStrokeColor3 = Warna.Hitam,
-    TextStrokeTransparency = 0.3,
-    TextScaled = true,
-  }, bb)
-  return anchor
-end
-
-local function hapusTabung()
-  destroyList(tubeParts)
-end
-
-local function bangunStart(startCF)
-  local radius = CONFIG.TUBE_RADIUS
-  local tinggi = CONFIG.TUBE_HEIGHT
-  local segs = CONFIG.TUBE_SEGMENTS
-
-  local disc = buat("Part", {
-    Name = "StartDisc",
-    Shape = Enum.PartType.Cylinder,
-    Size = Vector3.new(0.3, radius * 2, radius * 2),
-    Anchored = true,
-    CanCollide = false,
-    CanQuery = false,
-    Material = Enum.Material.SmoothPlastic,
-    Color = Warna.Hitam2,
-    Transparency = 0.35,
-    CFrame = startCF * CFrame.new(0, 0.15, 0) * CFrame.Angles(0, 0, math.rad(90)),
-  }, arenaFolder)
-  table.insert(tubeParts, disc)
-
-  local segW = (2 * math.pi * radius / segs) + 0.7
-  for i = 1, segs do
-    local ang = (i - 1) * (2 * math.pi / segs)
-    local wall = buat("Part", {
-      Name = "StartTube_" .. i,
-      Size = Vector3.new(segW, tinggi, 1.2),
-      Anchored = true,
-      CanCollide = true,
-      Transparency = 0.6,
-      Material = Enum.Material.Glass,
-      Color = Warna.BiruMuda,
-      Reflectance = 0.05,
-      CFrame = startCF * CFrame.Angles(0, ang, 0) * CFrame.new(0, tinggi / 2, -radius),
-    }, arenaFolder)
-    table.insert(tubeParts, wall)
-  end
-
-  local ringSegs = 24
-  local rr = radius + 0.4
-  local ringW = (2 * math.pi * rr / ringSegs) + 0.3
-  for _, h in ipairs({ 0.3, tinggi - 0.3 }) do
-    for i = 1, ringSegs do
-      local ang = (i - 1) * (2 * math.pi / ringSegs)
-      local blk = buat("Part", {
-        Name = "TubeRing_" .. i,
-        Size = Vector3.new(ringW, 0.5, 0.8),
-        Anchored = true,
-        CanCollide = false,
-        CanQuery = false,
-        Material = Enum.Material.Metal,
-        Color = Warna.Emas,
-        Reflectance = 0.12,
-        CFrame = startCF * CFrame.Angles(0, ang, 0) * CFrame.new(0, h, -rr),
-      }, arenaFolder)
-      table.insert(tubeParts, blk)
-    end
-  end
-
-  local lineCF = startCF * CFrame.new(0, 0.1, -(radius + 3))
-  local cols, rows, cellW, cellD = 12, 2, 2, 1.5
-  for row = 1, rows do
-    for col = 1, cols do
-      local putih = ((row + col) % 2 == 0)
-      local blk = buat("Part", {
-        Name = "StartChecker",
-        Size = Vector3.new(cellW, 0.2, cellD),
-        Anchored = true,
-        CanCollide = false,
-        CanQuery = false,
-        Material = Enum.Material.SmoothPlastic,
-        Color = putih and Warna.BiruMuda or Warna.Hitam,
-        CFrame = lineCF * CFrame.new((col - (cols + 1) / 2) * cellW, 0, (row - 1.5) * cellD),
-      }, arenaFolder)
-      table.insert(tubeParts, blk)
-    end
-  end
-
-  local label = bangunLabelBillboard(startCF * CFrame.new(0, tinggi + 4, 0), "START", 140)
-  table.insert(tubeParts, label)
-end
-
-local function bangunFinish(finCF)
-  local gy = raycastGround(finCF.Position.X, finCF.Position.Y + 30, finCF.Position.Z, 200)
-    or finCF.Position.Y
-  local base = CFrame.new(finCF.Position.X, gy, finCF.Position.Z) * finCF.Rotation
-
-  local cols, rows, cellW, cellD = 14, 2, 2, 1.5
-  for row = 1, rows do
-    for col = 1, cols do
-      local putih = ((row + col) % 2 == 0)
-      buat("Part", {
-        Name = "FinishChecker",
-        Size = Vector3.new(cellW, 0.2, cellD),
-        Anchored = true,
-        CanCollide = false,
-        CanQuery = false,
-        Material = Enum.Material.SmoothPlastic,
-        Color = putih and Warna.BiruMuda or Warna.Hitam,
-        CFrame = base * CFrame.new((col - (cols + 1) / 2) * cellW, 0.1, (row - 1.5) * cellD),
-      }, arenaFolder)
-    end
-  end
-
-  local sisi = cols * cellW / 2 + 1
-  for s = -1, 1, 2 do
-    buat("Part", {
-      Name = "FinishPilar",
-      Size = Vector3.new(1.4, 18, 1.4),
-      Anchored = true,
-      CanCollide = false,
-      Material = Enum.Material.Metal,
-      Color = Warna.Emas,
-      Reflectance = 0.15,
-      CFrame = base * CFrame.new(s * sisi, 9, 0),
-    }, arenaFolder)
-  end
-  buat("Part", {
-    Name = "FinishBalok",
-    Size = Vector3.new(sisi * 2 + 1.4, 1.6, 1.2),
-    Anchored = true,
-    CanCollide = false,
-    Material = Enum.Material.Metal,
-    Color = Warna.EmasGelap,
-    Reflectance = 0.15,
-    CFrame = base * CFrame.new(0, 18.4, 0),
-  }, arenaFolder)
-  bangunLabelBillboard(base * CFrame.new(0, 22, 0), "FINISH", 140)
-end
-
-local function bersihkanArena()
-  for _, c in ipairs(arenaFolder:GetChildren()) do
-    c:Destroy()
-  end
-  table.clear(tubeParts)
-end
-
---// ================= UI: STATUS, PESERTA, HASIL =================
-local namaState = {
-  IDLE = "Siaga",
-  INVITING = "Pendaftaran peserta",
-  COUNTDOWN = "Hitung mundur",
-  RACING = "BALAPAN!",
-  FINISHED = "Selesai",
-}
-
-local function jumlahPeserta()
-  local n = 0
-  for _ in pairs(participants) do n += 1 end
-  return n
-end
-
-local function renderPeserta()
-  for _, c in ipairs(pesertaScroll:GetChildren()) do
-    if c:IsA("TextLabel") then c:Destroy() end
-  end
-
-  -- Urutan: yang sudah finish (berdasar waktu), lalu sisanya (berdasar nama)
-  local peringkat = {}
-  for i, rec in ipairs(results) do
-    peringkat[rec.userId] = i
-  end
-  local daftar = {}
-  for uid, info in pairs(participants) do
-    table.insert(daftar, { uid = uid, name = info.name, disp = info.disp })
-  end
-  table.sort(daftar, function(a, b)
-    local ra, rb = peringkat[a.uid], peringkat[b.uid]
-    if ra and rb then return ra < rb end
-    if ra then return true end
-    if rb then return false end
-    return a.disp:lower() < b.disp:lower()
-  end)
-
-  for i, d in ipairs(daftar) do
-    local rank = peringkat[d.uid]
-    local status
-    if rank then
-      status = string.format("🏁 Finish #%d — %s", rank, formatWaktu(results[rank].time))
-    elseif state == "RACING" then
-      status = "🏎️ Sedang balapan"
-    elseif state == "FINISHED" then
-      status = "DNF"
-    else
-      status = "✅ Siap di tabung Start"
-    end
-    local row = buat("TextLabel", {
-      Size = UDim2.new(1, 0, 0, 40),
-      BackgroundColor3 = Warna.Item,
-      BorderSizePixel = 0,
-      Font = Enum.Font.GothamMedium,
-      Text = string.format("%d. %s (@%s)\n%s", i, d.disp, d.name, status),
-      TextColor3 = Warna.Teks,
-      TextSize = 12,
-      TextXAlignment = Enum.TextXAlignment.Left,
-      TextTruncate = Enum.TextTruncate.AtEnd,
-      LayoutOrder = i,
-    }, pesertaScroll)
-    buat("UICorner", { CornerRadius = UDim.new(0, 6) }, row)
-    buat("UIPadding", { PaddingLeft = UDim.new(0, 8) }, row)
-  end
-
-  pesertaJumlah.Text = string.format("Peserta: %d • Finish: %d", #daftar, #results)
-end
-
-local function renderHasil()
-  table.sort(results, function(a, b) return a.time < b.time end)
-  local pertama = results[1] and results[1].time or nil
-  for rank = 1, 3 do
-    local cells = hasilCells[rank]
-    local rec = results[rank]
-    cells[1].Text = medali[rank]
-    if rec then
-      cells[2].Text = rec.disp
-      if rank == 1 or not pertama then
-        cells[3].Text = formatWaktu(rec.time)
-      else
-        cells[3].Text = string.format("%s (+%.2f)", formatWaktu(rec.time), rec.time - pertama)
-      end
-    else
-      cells[2].Text = "-"
-      cells[3].Text = "-"
-    end
-  end
-  hasilFooter.Text = string.format("Finish: %d / %d peserta", #results, jumlahPeserta())
-end
-
-local function refreshUI()
-  local ekstra = ""
-  if state == "INVITING" then
-    ekstra = string.format("\nPendaftaran ditutup dalam %d detik", math.max(0, sisaDaftar))
-  end
-  statusKartu.Text = string.format(
-    "Status: %s%s\nStart: %s • Finish: %s%s",
-    namaState[state] or state,
-    ekstra,
-    savedStartPos and "SET" or "BELUM",
-    savedFinishPos and "SET" or "BELUM",
-    (race and race.isHost) and "\nKamu adalah HOST" or ""
-  )
-  renderPeserta()
-end
-
---// ================= TELEPORT KE TABUNG START =================
-local function teleportKeStart()
+--// ================= TELEPORT PRIBADI (karakter host sendiri) =================
+local function teleportKeTitik(idKey)
   task.spawn(function()
-    if not race then return end
-    local currentRace = race
-    local startCF = currentRace.start
-    local uid = localPlayer.UserId
-
-    -- Tiap pemain mendapat slot berbeda di dalam tabung
-    local sudut = ((uid % 12) / 12) * math.pi * 2
-    local jari = 4 + (uid % 3) * 3
-    local slot = startCF * CFrame.new(math.sin(sudut) * jari, 0, math.cos(sudut) * jari)
-    local wp = slot.Position
-
+    local data = posisiTitik(idKey)
+    if not data then return end
+    local pos = data.pos
     pcall(function()
-      localPlayer:RequestStreamAroundAsync(wp, 3)
+      localPlayer:RequestStreamAroundAsync(pos, 3)
     end)
-
     local char, hrp, hum
     for _ = 1, 40 do
       char, hrp, hum = getChar()
@@ -1247,26 +1894,20 @@ local function teleportKeStart()
       toast("Teleport gagal: karakter belum siap", Warna.Merah)
       return
     end
-    if race ~= currentRace then return end
-
-    -- RAYCAST ke bawah dari atas titik start agar menapak permukaan
-    local gy = raycastGround(wp.X, startCF.Position.Y + 10, wp.Z, 80)
-      or startCF.Position.Y
+    local gy = raycastTanah(pos.X, pos.Y + 10, pos.Z, 80) or pos.Y
     local off = feetOffset(char)
-
     pcall(function() hum.Sit = false end)
-    char:PivotTo(CFrame.new(wp.X, gy + off + 0.1, wp.Z) * CFrame.Angles(0, currentRace.yaw, 0))
+    char:PivotTo(CFrame.new(pos.X, gy + off + 0.1, pos.Z))
     pcall(function()
       hrp.AssemblyLinearVelocity = Vector3.zero
       hrp.AssemblyAngularVelocity = Vector3.zero
     end)
-    task.wait(0.35)
-
-    -- Koreksi: pastikan telapak kaki pas di permukaan (tidak tenggelam / melayang)
+    task.wait(0.3)
+    -- Koreksi supaya telapak kaki pas di permukaan
     for _ = 1, 3 do
-      char, hrp, hum = getChar()
+      char, hrp = getChar()
       if not (char and hrp) then break end
-      local fy = raycastGround(hrp.Position.X, hrp.Position.Y + 1, hrp.Position.Z, 12)
+      local fy = raycastTanah(hrp.Position.X, hrp.Position.Y + 1, hrp.Position.Z, 12)
       if not fy then break end
       local kaki = hrp.Position.Y - feetOffset(char)
       if math.abs(kaki - fy) > 0.6 then
@@ -1276,64 +1917,372 @@ local function teleportKeStart()
         break
       end
     end
-
-    toast("Kamu masuk tabung Start — tunggu hitung mundur!", Warna.Hijau)
+    toast("Teleport ke titik selesai", Warna.Biru)
   end)
 end
 
---// ================= KODE HURUF (tahan filter chat) =================
--- Angka di chat bisa diubah Roblox menjadi ####. Data penting dikirim sebagai
--- huruf A-P (basis 16, 5 huruf per angka) sehingga tidak ikut terfilter.
-local HURUF = "ABCDEFGHIJKLMNOP"
+--// ================= RENDER: DAFTAR TITIK (TAB TITIK) =================
+local function buatRowTitik(scroll, order, judul, warnaAksen, idKey, bisaRename)
+  local row = buat("Frame", {
+    Size = UDim2.new(1, 0, 0, 44),
+    BackgroundColor3 = Warna.Item,
+    BorderSizePixel = 0,
+    LayoutOrder = order,
+    ZIndex = 103,
+  }, scroll)
+  buat("UICorner", { CornerRadius = UDim.new(0, 6) }, row)
+  buat("UIStroke", { Color = warnaAksen, Thickness = 1, Transparency = 0.6 }, row)
 
-local function encInt(n)
-  n = math.max(0, math.floor(n + 0.5))
-  local out = ""
-  for _ = 1, 5 do
-    local d = n % 16
-    out = HURUF:sub(d + 1, d + 1) .. out
-    n = math.floor(n / 16)
+  buat("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(0, 8, 0, 2),
+    Size = UDim2.new(1, -70, 0, 16),
+    Font = Enum.Font.GothamBold,
+    Text = judul,
+    TextColor3 = warnaAksen,
+    TextSize = 12,
+    TextTruncate = Enum.TextTruncate.AtEnd,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 104,
+  }, row)
+  buat("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(1, -60, 0, 2),
+    Size = UDim2.new(0, 54, 0, 16),
+    Font = Enum.Font.GothamMedium,
+    Text = "✓ Auto-Saved",
+    TextColor3 = Warna.HijauMuda,
+    TextSize = 9,
+    TextXAlignment = Enum.TextXAlignment.Right,
+    ZIndex = 104,
+  }, row)
+  buat("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(0, 8, 0, 16),
+    Size = UDim2.new(1, -16, 0, 12),
+    Font = Enum.Font.GothamMedium,
+    Text = string.format("Posisi: %.0f, %.0f, %.0f",
+      math.floor(posisiTitik(idKey).pos.X), math.floor(posisiTitik(idKey).pos.Y), math.floor(posisiTitik(idKey).pos.Z)),
+    TextColor3 = Warna.Redup,
+    TextSize = 10,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 104,
+  }, row)
+
+  local btnRow = buat("Frame", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(0, 6, 0, 27),
+    Size = UDim2.new(1, -12, 0, 15),
+    BorderSizePixel = 0,
+    ZIndex = 104,
+  }, row)
+  buat("UIListLayout", {
+    FillDirection = Enum.FillDirection.Horizontal,
+    Padding = UDim.new(0, 4),
+    SortOrder = Enum.SortOrder.LayoutOrder,
+  }, btnRow)
+
+  local function tombolKecil(teks, warna, cb, order2, lebar)
+    local b = buat("TextButton", {
+      Size = UDim2.new(0, lebar, 1, 0),
+      BackgroundColor3 = warna,
+      BorderSizePixel = 0,
+      Font = Enum.Font.GothamBold,
+      Text = teks,
+      TextColor3 = teksUntuk(warna),
+      TextSize = 10,
+      AutoButtonColor = true,
+      LayoutOrder = order2,
+      ZIndex = 105,
+    }, btnRow)
+    buat("UICorner", { CornerRadius = UDim.new(0, 5) }, b)
+    track(b.MouseButton1Click:Connect(cb))
+    return b
   end
-  return out
-end
 
-local function decInt(str)
-  if type(str) ~= "string" or #str ~= 5 then return nil end
-  local n = 0
-  for i = 1, 5 do
-    local idx = HURUF:find(str:sub(i, i), 1, true)
-    if not idx then return nil end
-    n = n * 16 + (idx - 1)
+  if bisaRename then
+    tombolKecil("✏️ Rename", Warna.Biru, function()
+      bukaRename(idKey)
+    end, 1, 66)
+  else
+    local spacer = buat("Frame", {
+      Size = UDim2.new(0, 66, 1, 0),
+      BackgroundTransparency = 1,
+      LayoutOrder = 1,
+    }, btnRow)
+    spacer.Name = "Spacer"
   end
-  return n
+  tombolKecil("Teleport", Warna.Emas, function()
+    teleportKeTitik(idKey)
+  end, 2, 58)
+  tombolKecil("Hapus", Warna.Merah, function()
+    hapusTitikById(idKey)
+  end, 3, 48)
 end
 
-local function encKoord(v)
-  return encInt(v * 2 + 400000)
-end
-
-local function decKoord(str)
-  local n = decInt(str)
-  if not n then return nil end
-  return (n - 400000) / 2
-end
-
-local function idAcak()
-  local out = ""
-  for _ = 1, 6 do
-    local d = math.random(1, 16)
-    out = out .. HURUF:sub(d, d)
+renderTitikList = function()
+  for _, c in ipairs(titikScroll:GetChildren()) do
+    if c:IsA("Frame") or c:IsA("TextLabel") then c:Destroy() end
   end
-  return out
+  local order = 0
+  if titik.start then
+    order += 1
+    local label = namaTitikLabel("start", titik.start)
+    buatRowTitik(titikScroll, order, "🏁 START — " .. label, Warna.Emas, "start", true)
+  else
+    order += 1
+    local row = buat("TextLabel", {
+      Size = UDim2.new(1, 0, 0, 24),
+      BackgroundColor3 = Warna.Item,
+      BorderSizePixel = 0,
+      Font = Enum.Font.GothamMedium,
+      Text = "🏁 START — belum ada (pilih mode START lalu Ctrl+Klik)",
+      TextColor3 = Warna.Redup,
+      TextSize = 11,
+      TextXAlignment = Enum.TextXAlignment.Left,
+      LayoutOrder = order,
+      ZIndex = 103,
+    }, titikScroll)
+    buat("UICorner", { CornerRadius = UDim.new(0, 6) }, row)
+    buat("UIPadding", { PaddingLeft = UDim.new(0, 8) }, row)
+  end
+  for i, cp in ipairs(titik.cps) do
+    order += 1
+    local idKey = "cp:" .. cp.uid
+    local label = namaTitikLabel(idKey, cp, i)
+    buatRowTitik(titikScroll, order, "⭕ CP " .. i .. " — " .. label, Warna.CPPutih, idKey, true)
+  end
+  if #titik.cps == 0 then
+    order += 1
+    local row = buat("TextLabel", {
+      Size = UDim2.new(1, 0, 0, 24),
+      BackgroundColor3 = Warna.Item,
+      BorderSizePixel = 0,
+      Font = Enum.Font.GothamMedium,
+      Text = "⭕ CP — belum ada (pilih mode CP lalu Ctrl+Klik, maks 50)",
+      TextColor3 = Warna.Redup,
+      TextSize = 11,
+      TextXAlignment = Enum.TextXAlignment.Left,
+      LayoutOrder = order,
+      ZIndex = 103,
+    }, titikScroll)
+    buat("UICorner", { CornerRadius = UDim.new(0, 6) }, row)
+    buat("UIPadding", { PaddingLeft = UDim.new(0, 8) }, row)
+  end
+  if titik.finish then
+    order += 1
+    local label = namaTitikLabel("finish", titik.finish)
+    buatRowTitik(titikScroll, order, "🏆 FINISH — " .. label, Warna.BiruMuda, "finish", true)
+  else
+    order += 1
+    local row = buat("TextLabel", {
+      Size = UDim2.new(1, 0, 0, 24),
+      BackgroundColor3 = Warna.Item,
+      BorderSizePixel = 0,
+      Font = Enum.Font.GothamMedium,
+      Text = "🏆 FINISH — belum ada (pilih mode FINISH lalu Ctrl+Klik)",
+      TextColor3 = Warna.Redup,
+      TextSize = 11,
+      TextXAlignment = Enum.TextXAlignment.Left,
+      LayoutOrder = order,
+      ZIndex = 103,
+    }, titikScroll)
+    buat("UICorner", { CornerRadius = UDim.new(0, 6) }, row)
+    buat("UIPadding", { PaddingLeft = UDim.new(0, 8) }, row)
+  end
 end
 
---// ================= CHAT: KIRIM (antrean) =================
+--// ================= RENDER: ROSTER ROLE (TAB PESERTA) =================
+local function jumlahRole()
+  local peserta, panitia = 0, 0
+  for _, p in ipairs(Players:GetPlayers()) do
+    if p ~= localPlayer then
+      if roles[p.UserId] == "PESERTA" then
+        peserta += 1
+      else
+        panitia += 1
+      end
+    end
+  end
+  return peserta, panitia
+end
+
+renderRoster = function()
+  for _, c in ipairs(rosterScroll:GetChildren()) do
+    if c:IsA("Frame") or c:IsA("TextLabel") then c:Destroy() end
+  end
+
+  local daftar = {}
+  for _, p in ipairs(Players:GetPlayers()) do
+    table.insert(daftar, p)
+  end
+  table.sort(daftar, function(a, b)
+    if (a == localPlayer) ~= (b == localPlayer) then
+      return a == localPlayer
+    end
+    return a.DisplayName:lower() < b.DisplayName:lower()
+  end)
+
+  for i, p in ipairs(daftar) do
+    local row = buat("Frame", {
+      Size = UDim2.new(1, 0, 0, 38),
+      BackgroundColor3 = Warna.Item,
+      BorderSizePixel = 0,
+      LayoutOrder = i,
+      ZIndex = 103,
+    }, rosterScroll)
+    buat("UICorner", { CornerRadius = UDim.new(0, 6) }, row)
+
+    local role = (p == localPlayer) and "HOST" or (roles[p.UserId] or "PANITIA")
+    local warnaRole = Warna.Emas
+    if role == "PESERTA" then warnaRole = Warna.HijauMuda end
+    if role == "PANITIA" then warnaRole = Warna.BiruMuda end
+
+    buat("TextLabel", {
+      BackgroundTransparency = 1,
+      Position = UDim2.new(0, 8, 0, 3),
+      Size = UDim2.new(1, -140, 0, 16),
+      Font = Enum.Font.GothamSemibold,
+      Text = p.DisplayName .. " (@" .. p.Name .. ")",
+      TextColor3 = Warna.Teks,
+      TextSize = 11,
+      TextTruncate = Enum.TextTruncate.AtEnd,
+      TextXAlignment = Enum.TextXAlignment.Left,
+      ZIndex = 104,
+    }, row)
+    buat("TextLabel", {
+      BackgroundTransparency = 1,
+      Position = UDim2.new(0, 8, 0, 18),
+      Size = UDim2.new(1, -140, 0, 14),
+      Font = Enum.Font.GothamBold,
+      Text = (role == "PESERTA") and ("🏷️ " .. role .. " 🔒") or ("🏷️ " .. role),
+      TextColor3 = warnaRole,
+      TextSize = 10,
+      TextXAlignment = Enum.TextXAlignment.Left,
+      ZIndex = 104,
+    }, row)
+
+    local btnRow = buat("Frame", {
+      BackgroundTransparency = 1,
+      AnchorPoint = Vector2.new(1, 0.5),
+      Position = UDim2.new(1, -6, 0.5, 0),
+      Size = UDim2.new(0, 128, 0, 24),
+      BorderSizePixel = 0,
+      ZIndex = 104,
+    }, row)
+    buat("UIListLayout", {
+      FillDirection = Enum.FillDirection.Horizontal,
+      Padding = UDim.new(0, 3),
+      SortOrder = Enum.SortOrder.LayoutOrder,
+    }, btnRow)
+
+    if p == localPlayer then
+      local badge = buat("TextLabel", {
+        Size = UDim2.new(1, 0, 1, 0),
+        BackgroundColor3 = Warna.Hitam2,
+        BorderSizePixel = 0,
+        Font = Enum.Font.GothamBold,
+        Text = hostIkutPeserta and "👑 HOST (kamu) 🤝 ikut balap" or "👑 HOST (kamu)",
+        TextColor3 = hostIkutPeserta and Warna.HijauMuda or Warna.Emas,
+        TextSize = 10,
+        ZIndex = 105,
+      }, btnRow)
+      buat("UICorner", { CornerRadius = UDim.new(0, 5) }, badge)
+    else
+      local function tombolRole(teks, target)
+        return buat("TextButton", {
+          Size = UDim2.new(0.5, -2, 1, 0),
+          BackgroundColor3 = (role == target) and Warna.Hitam2 or Warna.Item,
+          BorderSizePixel = 0,
+          Font = Enum.Font.GothamBold,
+          Text = teks,
+          TextColor3 = (role == target) and warnaRole or Warna.Redup,
+          TextSize = 10,
+          AutoButtonColor = true,
+          ZIndex = 105,
+        }, btnRow)
+      end
+      local bPanitia = tombolRole("PANITIA", "PANITIA")
+      buat("UICorner", { CornerRadius = UDim.new(0, 5) }, bPanitia)
+      local bPeserta = tombolRole("PESERTA", "PESERTA")
+      buat("UICorner", { CornerRadius = UDim.new(0, 5) }, bPeserta)
+
+      local function cobaUbahRole(target)
+        local uid = p.UserId
+        if role == target then return end
+        -- Role lock: PESERTA hanya bisa diubah lewat konfirmasi Host 2x klik
+        if role == "PESERTA" then
+          local k = konfirmasiUbah[uid]
+          if k and k.target == target and (os.clock() - k.t) <= 3 then
+            konfirmasiUbah[uid] = nil
+            roles[uid] = target
+            toast(p.DisplayName .. " dibuka kuncinya (konfirmasi Host) → " .. target, Warna.Oranye)
+            renderRoster()
+            if refreshUI then refreshUI() end
+            return
+          end
+          konfirmasiUbah[uid] = { target = target, t = os.clock() }
+          toast("🔒 " .. p.DisplayName .. " PESERTA terkunci — klik sekali lagi (≤3 detik) untuk konfirmasi Host", Warna.Merah)
+          return
+        end
+        konfirmasiUbah[uid] = nil
+        roles[uid] = target
+        renderRoster()
+        if refreshUI then refreshUI() end
+        toast(p.DisplayName .. " → " .. target, Warna.Biru)
+      end
+
+      track(bPanitia.MouseButton1Click:Connect(function()
+        cobaUbahRole("PANITIA")
+      end))
+      track(bPeserta.MouseButton1Click:Connect(function()
+        cobaUbahRole("PESERTA")
+      end))
+    end
+  end
+
+  if #daftar == 0 then
+    local row = buat("TextLabel", {
+      Size = UDim2.new(1, 0, 0, 24),
+      BackgroundTransparency = 1,
+      Font = Enum.Font.GothamMedium,
+      Text = "Belum ada pemain di server…",
+      TextColor3 = Warna.Redup,
+      TextSize = 11,
+      LayoutOrder = 1,
+      ZIndex = 103,
+    }, rosterScroll)
+    row.Name = "Kosong"
+  end
+end
+
+--// ================= RENDER: STATUS (TAB BALAPAN) =================
+refreshUI = function()
+  local waktu = "—"
+  if race and race.t0 > 0 and (state == "RACING" or state == "FINISHED") then
+    waktu = formatWaktu((race.waktuAkhir or os.clock()) - race.t0)
+  end
+  local peserta, panitia = jumlahRole()
+  statusKartu.Text = table.concat({
+    "Status: " .. namaStateSesi(),
+    "Waktu: " .. waktu,
+    string.format("Titik: START %s • CP %d/%d • FINISH %s",
+      titik.start and "✓" or "✗",
+      #titik.cps, CONFIG.MAX_CP,
+      titik.finish and "✓" or "✗"),
+    string.format("Peserta: %d%s • Panitia: %d",
+      peserta, hostIkutPeserta and " (+host ikut)" or "", panitia),
+  }, "\n")
+end
+
+--// ================= CHAT SERVER (tanpa identitas pengirim) =================
 local chatQueue = {}
 local chatWorkerAktif = false
+local suppressBubbleUntil = 0
+local bubbleSudahDitutup = false
 
 local function kirimMentah(teks)
   local ok = false
-  -- Jalur 1: TextChatService
   pcall(function()
     local channels = TextChatService and TextChatService:FindFirstChild("TextChannels")
     local ch = channels and (channels:FindFirstChild("RBXGeneral")
@@ -1344,7 +2293,6 @@ local function kirimMentah(teks)
     end
   end)
   if ok then return true end
-  -- Jalur 2: Legacy Chat
   pcall(function()
     local ev = ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
     local say = ev and ev:FindFirstChild("SayMessageRequest")
@@ -1356,525 +2304,742 @@ local function kirimMentah(teks)
   return ok
 end
 
+-- Pengumuman dikirim sebagai pesan chat dengan newline di depan: di jendela
+-- chat Roblox, nama pengirim tampil di baris atas lalu ISI PESAN berdiri
+-- sendiri di baris baru — jadi pembaca lain langsung melihat isi pesannya.
 local function kirimChat(teks)
-  chatQueue[#chatQueue + 1] = teks
+  chatQueue[#chatQueue + 1] = "\n" .. teks
+  suppressBubbleUntil = os.clock() + CONFIG.CHAT_GAP + 2.0
   if chatWorkerAktif then return end
   chatWorkerAktif = true
   task.spawn(function()
     while #chatQueue > 0 do
       local pesan = table.remove(chatQueue, 1)
-      local ok = kirimMentah(pesan)
-      if not ok then
-        toast("Chat tidak tersedia — sinkronisasi gagal", Warna.Merah)
-      end
+      kirimMentah(pesan)
       task.wait(CONFIG.CHAT_GAP)
     end
     chatWorkerAktif = false
   end)
 end
 
--- CHAT #1: satu pesan saat host mulai (undangan + data lintasan)
-local function kirimStart(sesi)
-  local sp, fp = sesi.start.Position, sesi.finish.Position
-  kirimChat("[RACE_START] 🏁 Balapan dimulai oleh " .. localPlayer.DisplayName
-    .. "! Masuk tabung Start. Kode: " .. sesi.id .. " "
-    .. encKoord(sp.X) .. encKoord(sp.Y) .. encKoord(sp.Z)
-    .. encKoord(fp.X) .. encKoord(fp.Y) .. encKoord(fp.Z))
-end
-
--- CHAT #2: satu pesan tiap ada yang finish (dikirim host)
-local function kirimFinish(sesi, plr, detik)
-  kirimChat(string.format("[RACE_FIN] 🏁 %s finish dengan waktu %s  # %s %s %s",
-    plr.DisplayName, formatWaktu(detik), sesi.id, plr.Name,
-    encInt(math.floor(detik * 1000 + 0.5))))
-end
-
---// ================= LOGIKA SESI =================
-local resetAll
-
-local function buatSesi(id, hostPlayer, isHost, sp, fp, t0)
-  local d = Vector3.new(fp.X - sp.X, 0, fp.Z - sp.Z)
-  if d.Magnitude < 5 then
-    return nil
+-- Cegah bubble chat muncul di atas kepala host saat pengumuman terkirim
+track(RunService.Heartbeat:Connect(function()
+  local char = localPlayer.Character
+  local hum = char and char:FindFirstChildOfClass("Humanoid")
+  if not hum then
+    bubbleSudahDitutup = false
+    return
   end
-  local yaw = math.atan2(-d.X, -d.Z)
-  local startCF = CFrame.new(sp) * CFrame.Angles(0, yaw, 0)
-  local finishCF = CFrame.new(fp) * CFrame.Angles(0, yaw, 0)
-  local relZ = finishCF:PointToObjectSpace(sp).Z
+  local inginTutup = os.clock() < suppressBubbleUntil
+  if inginTutup ~= bubbleSudahDitutup then
+    bubbleSudahDitutup = inginTutup
+    pcall(function()
+      hum.DisplayDistanceType = inginTutup
+        and Enum.HumanoidDisplayDistanceType.None
+        or Enum.HumanoidDisplayDistanceType.Viewer
+    end)
+  end
+end))
+
+pcall(function()
+  if TextChatService then
+    TextChatService.OnBubbleAdded = function(message, targetTextbox)
+      local uid = -1
+      pcall(function()
+        if message and message.TextSource then
+          uid = message.TextSource.UserId
+        end
+      end)
+      if os.clock() < suppressBubbleUntil and uid == localPlayer.UserId then
+        local props = Instance.new("TextChatMessageProperties")
+        props.Text = ""
+        return props
+      end
+      return nil
+    end
+  end
+end)
+
+--// ================= LOGIKA SESI BALAPAN =================
+-- (dapatRacers forward-declared di p1: dipakai juga tombol UI di p3)
+dapatRacers = function()
+  local out = {}
+  for _, p in ipairs(Players:GetPlayers()) do
+    if p ~= localPlayer and roles[p.UserId] == "PESERTA" then
+      out[#out + 1] = { uid = p.UserId, name = p.Name, disp = p.DisplayName, host = false }
+    end
+  end
+  -- Host bisa ikut balapan sebagai peserta juga (toggle di Tab PESERTA)
+  if hostIkutPeserta then
+    out[#out + 1] = {
+      uid = localPlayer.UserId, name = localPlayer.Name,
+      disp = localPlayer.DisplayName, host = true,
+    }
+  end
+  table.sort(out, function(a, b)
+    return a.disp:lower() < b.disp:lower()
+  end)
+  return out
+end
+
+-- Kirim daftar peserta ke chat server (dipecah per 6 nama agar tak kepanjangan)
+kirimDaftarPeserta = function(racers)
+  if type(racers) ~= "table" or #racers == 0 then return end
+  kirimChat("📋 DAFTAR PESERTA BALAPAN — total " .. #racers .. " orang:")
+  local nama = {}
+  for _, r in ipairs(racers) do
+    nama[#nama + 1] = r.disp .. (r.host and " (host)" or "")
+  end
+  local perChunk = 6
+  local total = math.ceil(#nama / perChunk)
+  local idx = 0
+  for i = 1, #nama, perChunk do
+    idx += 1
+    kirimChat(string.format("📋 (%d/%d): %s", idx, total,
+      table.concat(nama, ", ", i, math.min(i + perChunk - 1, #nama))))
+  end
+end
+
+local function jumlahFinish()
+  local n = 0
+  for _ in pairs(race and race.selesai or {}) do n += 1 end
+  return n
+end
+
+-- Progres satu pembalap: CP terakhir + fraksi jarak lurus ke target berikutnya
+local function infoProgres(r)
+  if not race then return nil end
+  local p = Players:GetPlayerByUserId(r.uid)
+  local hrp = p and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+  if not hrp then return nil end
+  local passed = race.cpCount[r.uid] or 0
+  local cps = race.cps
+  local target, segAsal
+  if passed >= #cps then
+    target = race.finishPos
+    if passed > 0 then
+      segAsal = cps[#cps].pos
+    else
+      segAsal = race.startPos
+    end
+  else
+    target = cps[passed + 1].pos
+    if passed == 0 then
+      segAsal = race.startPos
+    else
+      segAsal = cps[passed].pos
+    end
+  end
+  local dx1 = hrp.Position.X - target.X
+  local dz1 = hrp.Position.Z - target.Z
+  local dist = math.sqrt(dx1 * dx1 + dz1 * dz1)
+  local dx2 = segAsal.X - target.X
+  local dz2 = segAsal.Z - target.Z
+  local seg = math.sqrt(dx2 * dx2 + dz2 * dz2)
+  local frac = 1
+  if seg > 1 then
+    frac = math.clamp(1 - dist / seg, 0, 1)
+  end
   return {
-    id = id,
-    hostId = hostPlayer.UserId,
-    hostName = hostPlayer.Name,
-    hostDisp = hostPlayer.DisplayName,
-    isHost = isHost,
-    start = startCF,
-    finish = finishCF,
-    yaw = yaw,
-    startSide = (relZ >= 0) and 1 or -1,
-    t0 = t0,
+    cp = passed,
+    total = #cps,
+    dist = dist,
+    progres = passed + frac,
   }
 end
 
--- Peserta = semua pemain yang berada di dalam tabung Start (posisi
--- karakter terreplikasi, jadi semua client menghitung daftar yang sama)
-local function scanPeserta()
+-- Hasil akhir lengkap dikirim ke chat server (3 baris per pesan)
+local function kirimHasilChat()
   if not race then return end
-  local sp = race.start.Position
-  local batas = CONFIG.TUBE_RADIUS + 2
-  table.clear(participants)
-  for _, p in ipairs(Players:GetPlayers()) do
-    local hrp = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-    if hrp then
-      local dx = hrp.Position.X - sp.X
-      local dz = hrp.Position.Z - sp.Z
-      if math.sqrt(dx * dx + dz * dz) <= batas and math.abs(hrp.Position.Y - sp.Y) < 30 then
-        participants[p.UserId] = { name = p.Name, disp = p.DisplayName }
+  local baris = {}
+  for i, rec in ipairs(results) do
+    baris[#baris + 1] = string.format("#%d %s (%s)", i, rec.disp, formatWaktu(rec.time))
+  end
+  for _, r in ipairs(race.racers) do
+    if dnfSet[r.uid] and not race.selesai[r.uid] then
+      baris[#baris + 1] = "DNF " .. r.disp
+    end
+  end
+  if #baris == 0 then return end
+  kirimChat("🏆 BALAPAN SELESAI — HASIL AKHIR:")
+  local perChunk = 3
+  local total = math.ceil(#baris / perChunk)
+  local idx = 0
+  for i = 1, #baris, perChunk do
+    idx += 1
+    kirimChat(string.format("🏆 (%d/%d): %s", idx, total,
+      table.concat(baris, " • ", i, math.min(i + perChunk - 1, #baris))))
+  end
+end
+
+local function akhiriBalapan(pesanToast)
+  if not race then return end
+  race.waktuAkhir = os.clock()
+  state = "FINISHED"
+  refreshUI()
+  renderLeaderboard()
+  renderHasil()
+  kirimHasilChat()  -- pengumuman hasil ke chat server agar semua orang tahu
+  hasilFrame.Visible = true
+  if btnToggleHasil then
+    btnToggleHasil.Text = "HASIL AKHIR: TAMPIL"
+  end
+  if pesanToast then
+    toast(pesanToast, Warna.Hijau)
+  end
+end
+
+local function cekSemuaSelesai()
+  if race and state == "RACING" and #race.racers > 0 and jumlahFinish() >= #race.racers then
+    akhiriBalapan("Semua peserta sudah finish! 🏁")
+  end
+end
+
+local function selesaikanRacer(r, elapsed)
+  if not race or race.selesai[r.uid] then return end
+  local rank = jumlahFinish() + 1
+  race.selesai[r.uid] = { time = elapsed, rank = rank }
+  results[#results + 1] = {
+    uid = r.uid, name = r.name, disp = r.disp,
+    time = elapsed, rank = rank,
+  }
+  kirimChat(string.format("🏁 %s FINISH! #%d — %s", r.disp, rank, formatWaktu(elapsed)))
+  renderLeaderboard()
+  renderHasil()
+  refreshUI()
+  cekSemuaSelesai()
+end
+
+-- Deteksi lewat CP (berurutan): 3 tercepat per CP dikirim ke chat
+local function deteksiCP()
+  if not race then return end
+  if #race.cps == 0 then return end
+  for _, r in ipairs(race.racers) do
+    if not race.selesai[r.uid] then
+      local p = Players:GetPlayerByUserId(r.uid)
+      local hrp = p and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+      if hrp then
+        local idx = (race.cpCount[r.uid] or 0) + 1
+        if idx <= #race.cps then
+          local tp = race.cps[idx].pos
+          local dx = hrp.Position.X - tp.X
+          local dz = hrp.Position.Z - tp.Z
+          local dy = hrp.Position.Y - tp.Y
+          if math.sqrt(dx * dx + dz * dz) <= CONFIG.CP_PASS_RADIUS
+            and math.abs(dy) <= CONFIG.CP_PASS_HEIGHT then
+            race.cpCount[r.uid] = idx
+            local n = (race.first3[idx] or 0) + 1
+            race.first3[idx] = n
+            local namaCP = race.cps[idx].name and race.cps[idx].name ~= ""
+              and race.cps[idx].name or ("CP " .. idx)
+            if n == 1 then
+              kirimChat("Posisi Terdepan Menuju " .. namaCP .. " #1 " .. r.disp)
+            elseif n == 2 then
+              kirimChat("#2 " .. r.disp)
+            elseif n == 3 then
+              kirimChat("#3 " .. r.disp)
+            end
+            renderLeaderboard()
+          end
+        end
       end
     end
   end
 end
 
-local function cekSemuaSelesai()
-  local total = jumlahPeserta()
-  if total > 0 and #results >= total and state == "RACING" then
-    state = "FINISHED"
-    refreshUI()
-    toast("Semua peserta sudah finish!", Warna.Hijau)
+-- Deteksi finish: menyeberang bidang gerbang finish (orientasi arah datang)
+local function deteksiFinish(now)
+  if not race or race.t0 <= 0 then return end
+  for _, r in ipairs(race.racers) do
+    if not race.selesai[r.uid] then
+      local p = Players:GetPlayerByUserId(r.uid)
+      local hrp = p and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+      if hrp then
+        local rel = race.finishCF:PointToObjectSpace(hrp.Position)
+        local prev = prevRelMap[r.uid]
+        if prev
+          and math.abs(rel.X) <= race.halfW + 2
+          and rel.Y > -12 and rel.Y < 45
+          and (prev * race.side) > 0 and (rel.Z * race.side) <= 0 then
+          selesaikanRacer(r, now - race.t0)
+        end
+        prevRelMap[r.uid] = rel.Z
+      end
+    end
   end
 end
 
--- Jadwal otomatis dari waktu pesan START: pendaftaran -> hitung mundur -> GO
-local function jalankanJadwal(sesi)
+aksiMulai = function()
+  if state ~= "IDLE" then
+    toast("Sesi masih berjalan — tekan RESET SESI dulu", Warna.Merah)
+    return
+  end
+  if not (titik.start and titik.finish) then
+    toast("Pasang titik START dan FINISH dulu (Tab TITIK)", Warna.Merah)
+    return
+  end
+  local racers = dapatRacers()
+  if #racers == 0 then
+    toast("Belum ada PESERTA — atur role di Tab PESERTA dulu", Warna.Merah)
+    return
+  end
+
+  local cpsCopy = {}
+  for i, cp in ipairs(titik.cps) do
+    cpsCopy[i] = { pos = cp.pos, name = cp.name }
+  end
+  local finishCF = CFrame.new(titik.finish.pos) * CFrame.Angles(0, hitungYawFinish(), 0)
+  local asal = (#cpsCopy > 0) and cpsCopy[#cpsCopy].pos or titik.start.pos
+  local relAsal = finishCF:PointToObjectSpace(asal)
+
+  race = {
+    racers = racers,
+    cps = cpsCopy,
+    startPos = titik.start.pos,
+    finishPos = titik.finish.pos,
+    finishCF = finishCF,
+    halfW = CONFIG.FINISH_HALF_WIDTH,
+    side = (relAsal.Z >= 0) and 1 or -1,
+    t0 = 0,
+    cpCount = {},
+    first3 = {},
+    selesai = {},
+    waktuAkhir = nil,
+    skipPrep = false,
+  }
+
+  table.clear(results)
+  table.clear(dnfSet)
+  table.clear(prevRelMap)
+  state = "COUNTDOWN"
+  refreshUI()
+  renderLeaderboard()
+  renderHasil()
+  toast("Balapan disiapkan — daftar peserta dikirim ke chat (penunggu "
+    .. CONFIG.PREP_SECONDS .. " detik, bisa dilewati)", Warna.Emas)
+
+  local sesi = race
   task.spawn(function()
-    local akhirDaftar = sesi.t0 + CONFIG.REG_WINDOW
-    while os.clock() < akhirDaftar do
-      if race ~= sesi then return end
-      sisaDaftar = math.ceil(akhirDaftar - os.clock())
-      scanPeserta()
-      renderHasil()
-      refreshUI()
-      task.wait(0.5)
-    end
-    if race ~= sesi then return end
-
-    scanPeserta()
-    if jumlahPeserta() == 0 then
-      resetAll("Tidak ada peserta di tabung — balapan dibatalkan")
-      return
-    end
-
-    -- Hitung mundur
-    state = "COUNTDOWN"
-    table.clear(results)
-    table.clear(finishedSet)
-    prevRelMap = {}
-    renderHasil()
-    refreshUI()
+    -- 1) Daftar peserta langsung dikirim ke chat (jauh di bawah 60 detik)
+    kirimDaftarPeserta(sesi.racers)
+    kirimChat("⏱ Persiapan " .. CONFIG.PREP_SECONDS
+      .. " detik — segera menuju garis start!")
     countdownBox.Visible = true
     countdownBox.TextColor3 = Warna.Emas
+
+    -- 2) Penunggu 60 detik (bisa dilewati: klik MULAI BALAPAN sekali lagi)
+    local sisa = CONFIG.PREP_SECONDS
+    while sisa > 0 do
+      if race ~= sesi then countdownBox.Visible = false return end
+      if sesi.skipPrep then break end
+      countdownBox.Text = tostring(sisa)
+      if sisa == 30 then
+        kirimChat("⏱ 30 detik lagi — siapkan posisi!")
+      elseif sisa == 10 then
+        kirimChat("⏱ 10 detik lagi — ke garis start!")
+      end
+      task.wait(1)
+      sisa -= 1
+    end
+    if race ~= sesi then countdownBox.Visible = false return end
+
+    -- 3) Hitung mundur akhir: READY → 3, 2, 1 → GO
+    kirimChat("READY")
     for t = CONFIG.COUNTDOWN_SECONDS, 1, -1 do
-      if race ~= sesi then return end
+      if race ~= sesi then countdownBox.Visible = false return end
       countdownBox.Text = tostring(t)
       task.wait(1)
     end
-    if race ~= sesi then return end
+    if race ~= sesi then countdownBox.Visible = false return end
 
-    -- GO
+    -- GO: chat "1, 2, 3 Lesgooo" + buka dinding tabung + timer jalan
+    kirimChat("1, 2, 3 Lesgooo")
+    bukaDindingStart()
+    sesi.t0 = os.clock()
+    table.clear(prevRelMap)
+    state = "RACING"
     countdownBox.Text = "GO!"
     countdownBox.TextColor3 = Warna.Hijau
-    hapusTabung()
-    raceStartClock = os.clock()
-    prevRelMap = {}
-    state = "RACING"
     refreshUI()
-
+    renderLeaderboard()
     task.delay(1.2, function()
       if race == sesi then
         countdownBox.Visible = false
       end
     end)
-
-    task.delay(CONFIG.MAX_RACE_SECONDS, function()
-      if race == sesi and state == "RACING" then
-        state = "FINISHED"
-        refreshUI()
-        toast("Waktu habis — yang belum finish dianggap DNF", Warna.Merah)
-      end
-    end)
   end)
 end
 
-local function pasangSesi(sesi)
-  race = sesi
-  state = "INVITING"
-  table.clear(participants)
-  table.clear(results)
-  table.clear(finishedSet)
-  prevRelMap = {}
-  bersihkanArena()
-  bangunStart(race.start)
-  bangunFinish(race.finish)
-  sisaDaftar = CONFIG.REG_WINDOW
-  renderHasil()
-  refreshUI()
-  teleportKeStart()
-  jalankanJadwal(sesi)
-end
-
-resetAll = function(pesan)
-  inviteToken += 1
-  state = "IDLE"
-  race = nil
-  pendingInvite = nil
-  prevRelMap = {}
-  table.clear(participants)
-  table.clear(results)
-  table.clear(finishedSet)
-  countdownBox.Visible = false
-  invitePopup.Visible = false
-  bersihkanArena()
-  renderHasil()
-  refreshUI()
-  if pesan then
-    toast(pesan, Warna.Merah)
-  end
-end
-
---// ================= UNDANGAN: TAMPIL / TUTUP =================
-local function tutupPopup()
-  inviteToken += 1
-  invitePopup.Visible = false
-  pendingInvite = nil
-end
-
-local function tampilkanUndangan(inv)
-  pendingInvite = inv
-  inviteToken += 1
-  local myToken = inviteToken
-
-  inviteInfoLbl.Text = string.format(
-    "Akan ada balapan yang diundang oleh %s\n(@%s)",
-    tostring(inv.host.DisplayName), tostring(inv.host.Name))
-  invitePopup.Visible = true
-  popupScale.Scale = 0.6
-  tween(popupScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
-  toast("Undangan balapan dari " .. tostring(inv.host.DisplayName) .. "!", Warna.Emas)
-
-  task.spawn(function()
-    while myToken == inviteToken do
-      local sisa = math.ceil(inv.t0 + CONFIG.REG_WINDOW - os.clock())
-      if sisa <= 0 then break end
-      inviteTimerLbl.Text = string.format("Pendaftaran ditutup dalam %d detik", sisa)
-      task.wait(0.5)
-    end
-    if myToken == inviteToken then
-      tutupPopup()
-      toast("Pendaftaran balapan ditutup", Warna.Redup)
-    end
-  end)
-end
-
-track(btnSetuju.MouseButton1Click:Connect(function()
-  local inv = pendingInvite
-  if not inv then
-    tutupPopup()
+aksiSelesai = function()
+  if state ~= "RACING" or not race then
+    toast("Tidak ada balapan yang sedang berjalan", Warna.Merah)
     return
   end
-  tutupPopup()
-  if race then return end
-  if os.clock() >= inv.t0 + CONFIG.REG_WINDOW then
-    toast("Pendaftaran sudah ditutup", Warna.Merah)
-    return
-  end
-
-  local sesi = buatSesi(inv.id, inv.host, false, inv.sp, inv.fp, inv.t0)
-  if not sesi then
-    toast("Data undangan tidak valid (start & finish terlalu dekat)", Warna.Merah)
-    return
-  end
-  pasangSesi(sesi)   -- bangun arena + TELEPORT ke tabung + jadwal otomatis
-  toast("Kamu ikut balapan — masuk tabung Start", Warna.Hijau)
-end))
-
-track(btnTolak.MouseButton1Click:Connect(function()
-  local inv = pendingInvite
-  if inv then
-    declinedIds[inv.id] = true
-  end
-  tutupPopup()
-  toast("Undangan ditolak", Warna.Merah)
-end))
-
---// ================= CHAT: TERIMA & PROSES (hanya 2 jenis) =================
-local seenMsg = {}
-local function sudahDilihat(kunci)
-  local now = os.clock()
-  local t = seenMsg[kunci]
-  if t and (now - t) < 2 then return true end
-  seenMsg[kunci] = now
-  if math.random(1, 20) == 1 then
-    for k, v in pairs(seenMsg) do
-      if (now - v) > 15 then seenMsg[k] = nil end
+  -- Sisa peserta yang belum finish ditandai DNF
+  for _, r in ipairs(race.racers) do
+    if not race.selesai[r.uid] then
+      dnfSet[r.uid] = true
     end
   end
-  return false
-end
-
-local function prosesProtokol(teks, plr)
-  if type(teks) ~= "string" then return end
-  if not plr or plr == localPlayer then return end
-  local cmd, payload = teks:match("^%s*%[RACE_(%u+)%]%s*(.-)%s*$")
-  if not cmd then return end
-  if sudahDilihat(plr.UserId .. ":" .. teks) then return end
-
-  if cmd == "START" then
-    local id, kode = payload:match("(%a+)%s+(%a+)%s*$")
-    local sx, sy, sz, fx, fy, fz
-    if id and kode and #kode == 30 then
-      sx, sy, sz = decKoord(kode:sub(1, 5)), decKoord(kode:sub(6, 10)), decKoord(kode:sub(11, 15))
-      fx, fy, fz = decKoord(kode:sub(16, 20)), decKoord(kode:sub(21, 25)), decKoord(kode:sub(26, 30))
-    end
-    if not (id and sx and sy and sz and fx and fy and fz) then
-      toast("Undangan dari " .. plr.DisplayName .. " tidak terbaca (terfilter chat)", Warna.Merah)
-      return
-    end
-    if race then return end
-    if declinedIds[id] then return end
-    if pendingInvite and pendingInvite.id == id then return end
-    tampilkanUndangan({
-      id = id,
-      host = plr,
-      sp = Vector3.new(sx, sy, sz),
-      fp = Vector3.new(fx, fy, fz),
-      t0 = os.clock(),
-    })
-
-  elseif cmd == "FIN" then
-    -- Hasil finish HANYA dari host (jam tunggal -> adil untuk semua pemain)
-    local id, nama, kode = payload:match("#%s*(%a+)%s+([%w_]+)%s+(%a+)%s*$")
-    local ms = decInt(kode)
-    if not (race and id and race.id == id and plr.UserId == race.hostId and nama and ms) then return end
-    local pf = Players:FindFirstChild(nama)
-    if not (pf and pf:IsA("Player")) then return end
-    if finishedSet[pf.UserId] then return end
-    finishedSet[pf.UserId] = true
-    if not participants[pf.UserId] then
-      participants[pf.UserId] = { name = pf.Name, disp = pf.DisplayName }
-    end
-    table.insert(results, {
-      userId = pf.UserId,
-      name = pf.Name,
-      disp = pf.DisplayName,
-      time = ms / 1000,
-    })
-    renderHasil()
-    refreshUI()
-    toast(pf.DisplayName .. " FINISH! " .. formatWaktu(ms / 1000), Warna.Biru)
-    cekSemuaSelesai()
-  end
-end
-
--- TextChatService (baru)
-local function dariTextChat(msg)
-  local teks = ""
-  pcall(function() teks = tostring(msg.Text) end)
-  if teks:sub(1, 6) ~= "[RACE_" then return end
-  local plr = nil
-  pcall(function()
-    if msg.TextSource then
-      plr = Players:GetPlayerByUserId(msg.TextSource.UserId)
-    end
-  end)
-  task.spawn(prosesProtokol, teks, plr)
-end
-
-pcall(function()
-  if TextChatService then
-    track(TextChatService.MessageReceived:Connect(dariTextChat))
-  end
-end)
-
-pcall(function()
-  local channels = TextChatService and TextChatService:FindFirstChild("TextChannels")
-  if not channels then return end
-  local function pasangChannel(ch)
-    if ch:IsA("TextChannel") then
-      track(ch.MessageReceived:Connect(dariTextChat))
-    end
-  end
-  for _, ch in ipairs(channels:GetChildren()) do
-    pasangChannel(ch)
-  end
-  track(channels.ChildAdded:Connect(pasangChannel))
-end)
-
--- Legacy Chat (Player.Chatted)
-local function pasangChatted(plr)
-  pcall(function()
-    track(plr.Chatted:Connect(function(msg)
-      if type(msg) == "string" and msg:sub(1, 6) == "[RACE_" then
-        task.spawn(prosesProtokol, msg, plr)
-      end
-    end))
-  end)
-end
-for _, p in ipairs(Players:GetPlayers()) do
-  pasangChatted(p)
-end
-track(Players.PlayerAdded:Connect(pasangChatted))
-
-track(Players.PlayerRemoving:Connect(function(plr)
-  if race and plr.UserId == race.hostId and not race.isHost then
-    resetAll("Host keluar — balapan dibatalkan")
-    return
-  end
-  if participants[plr.UserId] then
-    participants[plr.UserId] = nil
-    refreshUI()
-    renderHasil()
-  end
-end))
-
--- Rapikan tampilan chat untuk pengguna script (TextChatService):
--- kode data di ekor pesan disembunyikan.
-pcall(function()
-  if not TextChatService then return end
-  TextChatService.OnIncomingMessage = function(message)
-    local teks = ""
-    pcall(function() teks = tostring(message.Text) end)
-    if teks:sub(1, 6) ~= "[RACE_" then
-      return nil
-    end
-    local props = Instance.new("TextChatMessageProperties")
-    if teks:match("^%[RACE_START%]") then
-      props.Text = "🏁 mengundang semua pemain ke balapan! Masuk ke tabung Start."
-    elseif teks:match("^%[RACE_FIN%]") then
-      local bersih = teks:gsub("^%[RACE_FIN%]%s*", "")
-      bersih = bersih:gsub("%s*#.*$", "")
-      props.Text = bersih
-    else
-      props.Text = ""
-    end
-    return props
-  end
-end)
-
---// ================= AKSI TOMBOL HOST =================
-local function bolehUbahTitik()
-  if state ~= "IDLE" then
-    toast("Reset sesi dulu sebelum mengubah titik", Warna.Merah)
-    return false
-  end
-  return true
-end
-
-aksiAturStart = function()
-  if not bolehUbahTitik() then return end
-  local titik = ambilTitikSekarang()
-  if not titik then
-    toast("Karakter belum siap", Warna.Merah)
-    return
-  end
-  savedStartPos = titik
-  simpanTitik()
-  refreshUI()
-  toast("Titik START disimpan", Warna.Emas)
-end
-
-aksiAturFinish = function()
-  if not bolehUbahTitik() then return end
-  local titik = ambilTitikSekarang()
-  if not titik then
-    toast("Karakter belum siap", Warna.Merah)
-    return
-  end
-  savedFinishPos = titik
-  simpanTitik()
-  refreshUI()
-  toast("Titik FINISH disimpan", Warna.Biru)
-end
-
--- UNDANG & MULAI: mengirim 1 pesan chat [RACE_START]; sisanya otomatis
-aksiMulai = function()
-  if state ~= "IDLE" then
-    toast("Sesi sedang berjalan — tekan RESET dulu", Warna.Merah)
-    return
-  end
-  if not (savedStartPos and savedFinishPos) then
-    toast("Atur titik START dan FINISH dulu", Warna.Merah)
-    return
-  end
-  local sesi = buatSesi(idAcak(), localPlayer, true, savedStartPos, savedFinishPos, os.clock())
-  if not sesi then
-    toast("Start dan finish terlalu dekat (min. 5 stud)", Warna.Merah)
-    return
-  end
-  pasangSesi(sesi)
-  kirimStart(sesi)
-  toast("Undangan dikirim — pendaftaran dibuka " .. CONFIG.REG_WINDOW .. " detik", Warna.Emas)
+  akhiriBalapan("Balapan diakhiri manual — sisa peserta ditandai DNF")
 end
 
 aksiReset = function()
-  if race then
-    resetAll(race.isHost and "Sesi balapan direset" or "Kamu keluar dari sesi balapan")
-  else
-    resetAll(nil)
-    toast("Tidak ada sesi aktif", Warna.Redup)
-  end
-end
-
---// ================= DETEKSI FINISH (oleh HOST, jam tunggal) =================
-local function catatFinish(plr, elapsed)
-  if finishedSet[plr.UserId] then return end
-  finishedSet[plr.UserId] = true
-  table.insert(results, {
-    userId = plr.UserId,
-    name = plr.Name,
-    disp = plr.DisplayName,
-    time = elapsed,
-  })
-  renderHasil()
+  race = nil
+  state = "IDLE"
+  table.clear(results)
+  table.clear(dnfSet)
+  table.clear(prevRelMap)
+  countdownBox.Visible = false
+  startDindingTerbuka = false
+  rebuildSemua()  -- dinding tabung Start kembali tertutup
   refreshUI()
-  toast(plr.DisplayName .. " FINISH! " .. formatWaktu(elapsed), Warna.Hijau)
-  if race then
-    kirimFinish(race, plr, elapsed)   -- CHAT #2
-  end
-  cekSemuaSelesai()
+  renderLeaderboard()
+  renderHasil()
+  toast("Sesi direset — koordinat titik lintasan tetap tersimpan", Warna.Biru)
 end
 
-local timerAkhir = 0
-track(RunService.Heartbeat:Connect(function()
-  if state ~= "RACING" or not race then
-    if next(prevRelMap) then prevRelMap = {} end
+local hapusSiap = false
+aksiHapusScript = function()
+  -- Konfirmasi 2x klik agar tidak terhapus tanpa sengaja
+  if not hapusSiap then
+    hapusSiap = true
+    btnHapus.Text = "YAKIN? KLIK SEKALI LAGI"
+    task.delay(3, function()
+      if hapusSiap and btnHapus and btnHapus.Parent then
+        hapusSiap = false
+        btnHapus.Text = "HAPUS SCRIPT (UNLOAD)"
+      end
+    end)
+    return
+  end
+  hapusSiap = false
+  pcall(function()
+    if env.__FiturBalapCleanup then
+      env.__FiturBalapCleanup()
+      env.__FiturBalapCleanup = nil
+    end
+  end)
+end
+
+--// ================= RENDER: LIVE LEADERBOARD =================
+local lbUpdateAkhir = 0
+
+renderLeaderboard = function()
+  for _, c in ipairs(lbScroll:GetChildren()) do
+    if c:IsA("Frame") or c:IsA("TextLabel") then c:Destroy() end
+  end
+
+  local function barisTeks(teks, warna, order)
+    local row = buat("TextLabel", {
+      Size = UDim2.new(1, 0, 0, 22),
+      BackgroundColor3 = Warna.Item,
+      BorderSizePixel = 0,
+      Font = Enum.Font.GothamSemibold,
+      Text = teks,
+      TextColor3 = warna or Warna.Teks,
+      TextSize = 12,
+      TextTruncate = Enum.TextTruncate.AtEnd,
+      TextXAlignment = Enum.TextXAlignment.Left,
+      LayoutOrder = order,
+      ZIndex = 203,
+    }, lbScroll)
+    buat("UICorner", { CornerRadius = UDim.new(0, 5) }, row)
+    buat("UIPadding", { PaddingLeft = UDim.new(0, 7) }, row)
+  end
+
+  if not race or state == "IDLE" or #race.racers == 0 then
+    if state == "IDLE" then
+      barisTeks("Menunggu balapan dimulai…", Warna.Redup, 1)
+      barisTeks("PESERTA: " .. jumlahRole() .. " • tekan MULAI BALAPAN", Warna.Redup, 2)
+    else
+      barisTeks("Belum ada PESERTA di sesi ini", Warna.Redup, 1)
+    end
     return
   end
 
-  local now = os.clock()
-  if now - timerAkhir > 0.15 then
-    timerAkhir = now
-    statusKartu.Text = string.format(
-      "Status: %s\nWaktu: %s", namaState[state], formatWaktu(now - raceStartClock))
+  local baris = {}
+  for _, r in ipairs(race.racers) do
+    local s = race.selesai[r.uid]
+    if s then
+      baris[#baris + 1] = { uid = r.uid, disp = r.disp, finis = true, waktu = s.time, rank = s.rank }
+    else
+      local inf = infoProgres(r)
+      baris[#baris + 1] = {
+        uid = r.uid,
+        disp = r.disp,
+        finis = false,
+        t = inf and inf.progres or -1,
+        d = inf and inf.dist or 1e9,
+        cp = inf and inf.cp or 0,
+        total = inf and inf.total or 0,
+      }
+    end
+  end
+  table.sort(baris, function(a, b)
+    if a.finis and b.finis then return a.waktu < b.waktu end
+    if a.finis then return true end
+    if b.finis then return false end
+    if a.t ~= b.t then return a.t > b.t end
+    return a.d < b.d
+  end)
+
+  for i, b in ipairs(baris) do
+    local warna = Warna.Teks
+    if i == 1 then warna = Warna.Emas end
+    if i == 2 then warna = Warna.BiruMuda end
+    if i == 3 then warna = Warna.Oranye end
+    local info
+    if b.finis then
+      info = "🏁 FINISH — " .. formatWaktu(b.waktu)
+    elseif state == "FINISHED" then
+      info = "DNF"
+    elseif b.total > 0 then
+      info = string.format("CP %d/%d • %.0fm ke target", b.cp, b.total, b.d)
+    else
+      info = string.format("%.0fm ke FINISH", b.d)
+    end
+    barisTeks(string.format("%s %d. %s — %s",
+      (i == 1 and "🥇") or (i == 2 and "🥈") or (i == 3 and "🥉") or "·",
+      i, b.disp, info), warna, i)
+  end
+end
+
+--// ================= RENDER: HASIL AKHIR =================
+renderHasil = function()
+  -- Podium 3 besar
+  for rank = 1, 3 do
+    local cells = hasilPodiumCells[rank]
+    local rec = results[rank]
+    if rec then
+      cells.nama.Text = medali[rank] .. "  " .. rec.disp
+      cells.waktu.Text = formatWaktu(rec.time)
+    else
+      cells.nama.Text = medali[rank] .. "  —"
+      cells.waktu.Text = "-"
+    end
   end
 
-  if not race.isHost then return end
+  for _, c in ipairs(hasilScroll:GetChildren()) do
+    if c:IsA("Frame") or c:IsA("TextLabel") then c:Destroy() end
+  end
 
-  for uid in pairs(participants) do
-    if not finishedSet[uid] then
-      local p = Players:GetPlayerByUserId(uid)
-      local char = p and p.Character
-      local hrp = char and char:FindFirstChild("HumanoidRootPart")
-      if hrp then
-        local rel = race.finish:PointToObjectSpace(hrp.Position)
-        local prev = prevRelMap[uid]
-        if prev and math.abs(rel.X) <= CONFIG.FINISH_HALF_WIDTH + 2
-        and rel.Y > -12 and rel.Y < 45
-        and (prev * race.startSide) > 0 and (rel.Z * race.startSide) <= 0 then
-          catatFinish(p, now - raceStartClock)
-        end
-        prevRelMap[uid] = rel.Z
+  if #results == 0 and next(dnfSet) == nil then
+    local row = buat("TextLabel", {
+      Size = UDim2.new(1, 0, 0, 22),
+      BackgroundTransparency = 1,
+      Font = Enum.Font.GothamMedium,
+      Text = "Belum ada hasil — mulai balapan dulu.",
+      TextColor3 = Warna.Redup,
+      TextSize = 12,
+      TextXAlignment = Enum.TextXAlignment.Left,
+      LayoutOrder = 1,
+      ZIndex = 203,
+    }, hasilScroll)
+    row.Name = "Kosong"
+    return
+  end
+
+  local order = 0
+  local waktuPertama = results[1] and results[1].time or nil
+  for i, rec in ipairs(results) do
+    order += 1
+    local diff = ""
+    if i > 1 and waktuPertama then
+      diff = string.format(" (+%.2f)", rec.time - waktuPertama)
+    end
+    local row = buat("TextLabel", {
+      Size = UDim2.new(1, 0, 0, 22),
+      BackgroundColor3 = Warna.Item,
+      BorderSizePixel = 0,
+      Font = Enum.Font.GothamSemibold,
+      Text = string.format("%d. %s — %s%s", i, rec.disp, formatWaktu(rec.time), diff),
+      TextColor3 = Warna.Teks,
+      TextSize = 12,
+      TextTruncate = Enum.TextTruncate.AtEnd,
+      TextXAlignment = Enum.TextXAlignment.Left,
+      LayoutOrder = order,
+      ZIndex = 203,
+    }, hasilScroll)
+    buat("UICorner", { CornerRadius = UDim.new(0, 5) }, row)
+    buat("UIPadding", { PaddingLeft = UDim.new(0, 7) }, row)
+  end
+  -- DNF
+  for _, r in ipairs(race and race.racers or {}) do
+    if dnfSet[r.uid] and not race.selesai[r.uid] then
+      order += 1
+      local row = buat("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 22),
+        BackgroundColor3 = Warna.Item,
+        BorderSizePixel = 0,
+        Font = Enum.Font.GothamMedium,
+        Text = "DNF — " .. r.disp,
+        TextColor3 = Warna.Redup,
+        TextSize = 12,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        LayoutOrder = order,
+        ZIndex = 203,
+      }, hasilScroll)
+      buat("UICorner", { CornerRadius = UDim.new(0, 5) }, row)
+      buat("UIPadding", { PaddingLeft = UDim.new(0, 7) }, row)
+    end
+  end
+end
+
+--// ================= TOGGLE POP-UP (TAB BALAPAN) =================
+local function setLbVisible(v)
+  lbFrame.Visible = v
+  btnToggleLB.Text = v and "LIVE LEADERBOARD: TAMPIL" or "LIVE LEADERBOARD: SEMBUNYI"
+end
+local function setHasilVisible(v)
+  hasilFrame.Visible = v
+  btnToggleHasil.Text = v and "HASIL AKHIR: TAMPIL" or "HASIL AKHIR: SEMBUNYI"
+end
+local function setFpsVisible(v)
+  fpsFrame.Visible = v
+  btnToggleFPS.Text = v and "FPS MONITOR: TAMPIL" or "FPS MONITOR: SEMBUNYI"
+end
+
+track(btnToggleLB.MouseButton1Click:Connect(function()
+  setLbVisible(not lbFrame.Visible)
+end))
+track(btnToggleHasil.MouseButton1Click:Connect(function()
+  setHasilVisible(not hasilFrame.Visible)
+end))
+track(btnToggleFPS.MouseButton1Click:Connect(function()
+  setFpsVisible(not fpsFrame.Visible)
+end))
+track(lbTutup.MouseButton1Click:Connect(function()
+  setLbVisible(false)
+end))
+track(hasilTutup.MouseButton1Click:Connect(function()
+  setHasilVisible(false)
+end))
+track(fpsTutup.MouseButton1Click:Connect(function()
+  setFpsVisible(false)
+end))
+
+-- Toggle visibilitas titik (Tab TITIK)
+track(btnVisibilitas.MouseButton1Click:Connect(function()
+  setTitikTampil(not titikTampil)
+  btnVisibilitas.Text = titikTampil and "TITIK DI MAP: TAMPIL" or "TITIK DI MAP: SEMBUNYI"
+  toast(titikTampil and "Titik ditampilkan di map" or "Titik disembunyikan dari map", Warna.Biru)
+end))
+
+-- Toggle host ikut balap sebagai peserta (Tab PESERTA)
+track(btnHostIkut.MouseButton1Click:Connect(function()
+  hostIkutPeserta = not hostIkutPeserta
+  btnHostIkut.Text = hostIkutPeserta
+    and "IKUT BALAP SEBAGAI PESERTA (HOST): YA"
+    or "IKUT BALAP SEBAGAI PESERTA (HOST): TIDAK"
+  btnHostIkut.BackgroundColor3 = hostIkutPeserta and Warna.Hijau or Warna.Item
+  btnHostIkut.TextColor3 = hostIkutPeserta and Warna.Putih or teksUntuk(Warna.Item)
+  if renderRoster then renderRoster() end
+  if refreshUI then refreshUI() end
+  toast(hostIkutPeserta
+    and "Kamu ikut balapan sebagai peserta (masuk daftar & klasemen)"
+    or "Kamu kembali menjadi panitia penuh (tidak dihitung pembalap)",
+    hostIkutPeserta and Warna.Hijau or Warna.Biru)
+end))
+
+-- Salin data titik (export)
+track(tombolSalin.MouseButton1Click:Connect(function()
+  local kode = kodeExport()
+  if not kode then
+    toast("Gagal membuat kode lintasan", Warna.Merah)
+    return
+  end
+  kotakKode.Text = kode
+  local tersalin = false
+  pcall(function()
+    if typeof(setclipboard) == "function" then
+      setclipboard(kode)
+      tersalin = true
+    elseif typeof(toclipboard) == "function" then
+      toclipboard(kode)
+      tersalin = true
+    end
+  end)
+  if tersalin then
+    toast("Kode lintasan tersalin ke clipboard — tempel di perangkat lain", Warna.Hijau)
+  else
+    toast("Clipboard tidak tersedia — salin manual teks di kotak", Warna.Oranye)
+  end
+end))
+
+--// ================= FPS MONITOR LOOP =================
+-- Realtime per-frame: setiap frame dihitung langsung dari delta waktu frame
+-- itu (1/dt), bukan rata-rata per detik — layar 60 fps menampilkan 60,
+-- layar 240 fps menampilkan 240.
+track(RunService.RenderStepped:Connect(function(dt)
+  local fps = (dt > 0) and math.floor(1 / dt + 0.5) or 0
+  if fpsFrame.Visible then
+    fpsLabel.Text = tostring(fps)
+    if fps >= 50 then
+      fpsLabel.TextColor3 = Warna.HijauMuda
+    elseif fps >= 30 then
+      fpsLabel.TextColor3 = Warna.Emas
+    else
+      fpsLabel.TextColor3 = Warna.Merah
+    end
+  end
+end))
+
+--// ================= HEARTBEAT UTAMA (deteksi CP, finish, timer) =================
+local hbAkhir = 0
+track(RunService.Heartbeat:Connect(function()
+  if state == "RACING" and race then
+    local now = os.clock()
+    deteksiCP()
+    deteksiFinish(now)
+    if now - hbAkhir > 0.15 then
+      hbAkhir = now
+      refreshUI()
+    end
+    if now - lbUpdateAkhir > CONFIG.LB_UPDATE then
+      lbUpdateAkhir = now
+      if lbFrame.Visible then
+        renderLeaderboard()
+      end
+    end
+  elseif state == "COUNTDOWN" and race then
+    local now = os.clock()
+    if now - hbAkhir > 0.15 then
+      hbAkhir = now
+      refreshUI()
+    end
+  end
+end))
+
+--// ================= EVENT PEMAIN =================
+track(Players.PlayerAdded:Connect(function(p)
+  if p ~= localPlayer and roles[p.UserId] == nil then
+    roles[p.UserId] = "PANITIA"
+  end
+  renderRoster()
+  refreshUI()
+end))
+
+track(Players.PlayerRemoving:Connect(function(p)
+  local uid = p.UserId
+  roles[uid] = nil
+  konfirmasiUbah[uid] = nil
+  dnfSet[uid] = nil
+  prevRelMap[uid] = nil
+  if race then
+    for i, r in ipairs(race.racers) do
+      if r.uid == uid then
+        table.remove(race.racers, i)
+        break
       end
     end
   end
+  renderRoster()
+  refreshUI()
+  renderLeaderboard()
+  renderHasil()
+  cekSemuaSelesai()
 end))
 
 --// ================= KEYBIND =================
@@ -1882,35 +3047,44 @@ track(UserInputService.InputBegan:Connect(function(input, gameProcessed)
   if gameProcessed then return end
   if input.KeyCode == Enum.KeyCode.G then
     root.Visible = not root.Visible
-  elseif input.KeyCode == Enum.KeyCode.M then
-    aksiMulai()
-  elseif input.KeyCode == Enum.KeyCode.R then
-    aksiReset()
-  elseif input.KeyCode == Enum.KeyCode.H then
-    aksiToggleHasil()
   end
 end))
 
---// ================= PEMBERSIHAN SAAT EKSEKUSI ULANG =================
+--// ================= PEMBERSIHAN SAAT EKSEKUSI ULANG / UNLOAD =================
 env.__FiturBalapCleanup = function()
   for _, c in ipairs(allConnections) do
     pcall(function() c:Disconnect() end)
   end
-  pcall(function() screenGui:Destroy() end)
-  pcall(function() arenaFolder:Destroy() end)
+  allConnections = {}
   pcall(function()
-    if TextChatService then
-      TextChatService.OnIncomingMessage = nil
+    local char = localPlayer.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    if hum then
+      hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
     end
   end)
+  pcall(function()
+    if TextChatService then
+      TextChatService.OnBubbleAdded = nil
+    end
+  end)
+  pcall(function() screenGui:Destroy() end)
+  pcall(function() visFolder:Destroy() end)
+  pcall(function() handleFolder:Destroy() end)
 end
 
 --// ================= INIT =================
+muatTitik()
+rebuildSemua()
+renderTitikList()
+renderRoster()
+renderLeaderboard()
 renderHasil()
 refreshUI()
-toast("FITUR BALAP v.3 siap — [G] menu • [M] mulai • [R] reset • [H] hasil", Warna.Emas)
-task.delay(2, function()
-  if not (savedStartPos and savedFinishPos) then
-    toast("Berdiri di titik awal lalu tekan ATUR TITIK START", Warna.Biru)
+setTab(1)
+toast("FITUR BALAP v.4 (HOST) siap — [G] panel • Ctrl+Klik pasang titik • Auto-save ON", Warna.Emas)
+task.delay(2.5, function()
+  if not (titik.start and titik.finish) then
+    toast("Tab TITIK: pilih mode START lalu Ctrl + Klik Kiri di tanah", Warna.Biru)
   end
 end)
