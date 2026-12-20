@@ -1,5 +1,27 @@
 --========================================================
---  FITUR BALAP v.5.0 — HOST EDITION (single file, client executor)
+--  FITUR BALAP v.6.0 — HOST EDITION (single file, client executor)
+--
+--  BARU di v.6.0 — SEMUA NOTIFIKASI LEWAT CHAT SERVER:
+--   • Toast layar host DIHAPUS TOTAL — tidak ada notifikasi apa pun di layar.
+--   • Semua notifikasi dialihkan ke CHAT SERVER (seperti chat daftar peserta
+--     & chat finish): info panel, peringatan, dan pengumuman lomba.
+--   • Sebelum race dimulai: DAFTAR PESERTA dikirim ke chat (per 6 nama).
+--   • Saat MULAI/GO: chat "MULAI — 1, 2, 3 Lesgooo!" muncul di chat server.
+--   • 3 pemain PERTAMA yang mencapai tiap CP diumumkan ke chat (#1/#2/#3).
+--   • SELURUH pemain yang mencapai finish diumumkan ke chat satu per satu.
+--   • Saat race SELESAI: chat pengumuman selesai + hasil akhir lengkap.
+--
+--  v.5.1 — PERBAIKAN CHAT SERVER:
+--   • Jalur chat ditulis ulang: status kirim dibaca benar, tiap pesan
+--     diverifikasi muncul di chat, retry otomatis (flood / pesan hilang),
+--     multi-jalur (TextChatService / legacy), pesan panjang dipecah.
+--   • Jendela LOG SIARAN (Tab PESERTA) = status tiap pesan; TES CHAT kini
+--     menguji tiap jalur dan menunggu pesan benar-benar muncul.
+--   • Pesan CP digabung & berprioritas rendah; READY/GO/finish didahulukan.
+--   • Setelan "Detail pengumuman chat": ringkas / CP #1 / lengkap.
+--   • Deteksi CP berbasis ruas (pembalap sangat cepat tak lagi 'melompati' CP).
+--   • Toast di layar host untuk juara tiap CP & tiap finish (walau chat gagal).
+--   • Tombol KIRIM ULANG HASIL AKHIR KE CHAT.
 --
 --  BARU di v.5.0 (di atas v.4.1):
 --   • MULTI-LAP: jumlah lap bisa diatur (Tab SETEL). Tiap lap wajib lewat
@@ -121,7 +143,7 @@ local CONFIG = {
   CP_RING_RADIUS    = 9,
   CP_PASS_RADIUS    = 16,
   CP_PASS_HEIGHT    = 30,
-  CHAT_GAP          = 1.2,
+  CHAT_GAP          = 1.4,
   UI_WIDTH          = 320,
   UI_HEIGHT         = 665,
   UI_MIN_W          = 300,
@@ -324,71 +346,11 @@ local handleFolder = Instance.new("Folder")
 handleFolder.Name = "FiturBalapV4Handles"
 handleFolder.Parent = Workspace
 
---// ================= TOAST (notifikasi layar) =================
-local notifHolder = buat("Frame", {
-  Name = "NotifHolder",
-  AnchorPoint = Vector2.new(0.5, 0),
-  Position = UDim2.new(0.5, 0, 0, 10),
-  Size = UDim2.fromOffset(340, 300),
-  BackgroundTransparency = 1,
-  BorderSizePixel = 0,
-  ZIndex = 980,
-}, screenGui)
-buat("UIListLayout", {
-  Padding = UDim.new(0, 6),
-  SortOrder = Enum.SortOrder.LayoutOrder,
-  HorizontalAlignment = Enum.HorizontalAlignment.Center,
-  VerticalAlignment = Enum.VerticalAlignment.Top,
-}, notifHolder)
-
-local notifCounter = 0
-local function toast(teks, aksen)
-  notifCounter += 1
-  local warna = aksen or Warna.Emas
-  local t = buat("Frame", {
-    Size = UDim2.fromOffset(330, 32),
-    BackgroundColor3 = Warna.Hitam2,
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ZIndex = 981,
-    LayoutOrder = notifCounter,
-  }, notifHolder)
-  buat("UICorner", { CornerRadius = UDim.new(0, 9) }, t)
-  local st = buat("UIStroke", { Color = warna, Thickness = 1, Transparency = 1 }, t)
-  local lb = buat("TextLabel", {
-    BackgroundTransparency = 1,
-    Position = UDim2.new(0, 10, 0, 0),
-    Size = UDim2.new(1, -20, 1, 0),
-    Font = Enum.Font.GothamSemibold,
-    Text = tostring(teks or ""),
-    TextColor3 = Warna.Putih,
-    TextSize = 12,
-    TextTransparency = 1,
-    TextTruncate = Enum.TextTruncate.AtEnd,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    ZIndex = 982,
-  }, t)
-  local ti = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-  tween(t, ti, { BackgroundTransparency = 0.08 })
-  tween(st, ti, { Transparency = 0.4 })
-  tween(lb, ti, { TextTransparency = 0 })
-  task.delay(3.2, function()
-    local to = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-    tween(t, to, { BackgroundTransparency = 1 })
-    tween(st, to, { Transparency = 1 })
-    tween(lb, to, { TextTransparency = 1 })
-    task.delay(0.3, function()
-      if t then t:Destroy() end
-    end)
-  end)
-  local daftar = {}
-  for _, c in ipairs(notifHolder:GetChildren()) do
-    if c:IsA("Frame") then table.insert(daftar, c) end
-  end
-  if #daftar > 5 then
-    daftar[1]:Destroy()
-  end
-end
+--// ================= NOTIFIKASI (v.6: LEWAT CHAT SERVER) =================
+-- Toast layar DIHAPUS TOTAL: tidak ada lagi frame NotifHolder / fungsi
+-- notif(). Fungsi penggantinya, notif(), didefinisikan SETELAH deklarasi
+-- kirimChat di bawah — semua pemanggilan toast lama diganti jadi notif(),
+-- yang mengirim pesan ke CHAT SERVER.
 
 --// ================= STATE =================
 -- state: IDLE | COUNTDOWN | RACING | FINISHED
@@ -418,6 +380,20 @@ local refreshUI, renderTitikList, renderRoster, renderLeaderboard, renderHasil
 local aksiMulai, aksiSelesai, aksiReset, aksiHapusScript
 local rebuildSemua, setTitikTampil
 local kirimDaftarPeserta, dapatRacers, kirimChat, tesChatDiagnostik
+
+--// ================= NOTIFIKASI → CHAT SERVER (v.6) =================
+-- Pengganti toast: TIDAK ada lagi notifikasi di layar host. Semua info
+-- (panel, editor titik, peringatan, lomba) dikirim ke CHAT SERVER.
+-- kirimChat dideklarasikan di atas & diisi di bagian bawah file — notif()
+-- baru dipanggil saat runtime (lewat tombol/event), jadi isinya sudah ada.
+-- Argumen kedua (warna aksen lama) diterima tapi diabaikan.
+local function notif(teks, _aksen)
+  if kirimChat then
+    kirimChat(tostring(teks), { prio = 2, gabung = true })
+  else
+    print("[BalapV6] " .. tostring(teks))
+  end
+end
 
 local function namaStateSesi()
   if state == "IDLE" then return "Siaga" end
@@ -998,7 +974,7 @@ local function tempatkanTitik(pos)
     simpanTitik()
     if renderTitikList then renderTitikList() end
     if refreshUI then refreshUI() end
-    toast("Titik START dipasang (menimpa posisi lama) • tersimpan ✓", Warna.Emas)
+    notif("Titik START dipasang (menimpa posisi lama) • tersimpan ✓", Warna.Emas)
   elseif modeTitik == "FINISH" then
     local namaLama = titik.finish and titik.finish.name or nil
     titik.finish = { pos = pos, name = namaLama }
@@ -1006,10 +982,10 @@ local function tempatkanTitik(pos)
     simpanTitik()
     if renderTitikList then renderTitikList() end
     if refreshUI then refreshUI() end
-    toast("Titik FINISH dipasang (menimpa posisi lama) • tersimpan ✓", Warna.Emas)
+    notif("Titik FINISH dipasang (menimpa posisi lama) • tersimpan ✓", Warna.Emas)
   else
     if #titik.cps >= CONFIG.MAX_CP then
-      toast("Maksimal " .. CONFIG.MAX_CP .. " CP — hapus salah satu dulu", Warna.Merah)
+      notif("Maksimal " .. CONFIG.MAX_CP .. " CP — hapus salah satu dulu", Warna.Merah)
       return
     end
     titik.cps[#titik.cps + 1] = { pos = pos, uid = nextCpUid, name = nil }
@@ -1018,7 +994,7 @@ local function tempatkanTitik(pos)
     simpanTitik()
     if renderTitikList then renderTitikList() end
     if refreshUI then refreshUI() end
-    toast("CP " .. #titik.cps .. " dipasang • tersimpan ✓", Warna.HijauMuda)
+    notif("CP " .. #titik.cps .. " dipasang • tersimpan ✓", Warna.HijauMuda)
   end
 end
 
@@ -1026,11 +1002,11 @@ local function hapusTitikById(idKey)
   if idKey == "start" then
     if not titik.start then return end
     titik.start = nil
-    toast("Titik START dihapus • tersimpan ✓", Warna.Merah)
+    notif("Titik START dihapus • tersimpan ✓", Warna.Merah)
   elseif idKey == "finish" then
     if not titik.finish then return end
     titik.finish = nil
-    toast("Titik FINISH dihapus • tersimpan ✓", Warna.Merah)
+    notif("Titik FINISH dihapus • tersimpan ✓", Warna.Merah)
   elseif idKey:sub(1, 3) == "cp:" then
     local uid = tonumber(idKey:sub(4))
     local idxHapus = nil
@@ -1040,7 +1016,7 @@ local function hapusTitikById(idKey)
     if not idxHapus then return end
     local nama = namaCPDefault(titik.cps[idxHapus], idxHapus)
     table.remove(titik.cps, idxHapus)  -- CP di belakang otomatis rapikan urutan
-    toast(nama .. " dihapus — urutan CP dirapikan • tersimpan ✓", Warna.Merah)
+    notif(nama .. " dihapus — urutan CP dirapikan • tersimpan ✓", Warna.Merah)
   else
     return
   end
@@ -1119,7 +1095,7 @@ track(UserInputService.InputEnded:Connect(function(input)
     simpanTitik()
     if renderTitikList then renderTitikList() end
     if refreshUI then refreshUI() end
-    toast("Titik digeser mengikuti tanah • tersimpan ✓", Warna.HijauMuda)
+    notif("Titik digeser mengikuti tanah • tersimpan ✓", Warna.HijauMuda)
   end
 end))
 
@@ -1151,7 +1127,7 @@ buat("TextLabel", {
   Position = UDim2.new(0, 12, 0, 0),
   Size = UDim2.new(1, -60, 1, 0),
   Font = Enum.Font.GothamBold,
-  Text = "FITUR BALAP v.5 — HOST",
+  Text = "FITUR BALAP v.6 — HOST",
   TextColor3 = Warna.Emas,
   TextSize = 15,
   TextXAlignment = Enum.TextXAlignment.Left,
@@ -1444,9 +1420,9 @@ buatTombol(halaman1, "MULAI BALAPAN", Warna.Hijau, function() aksiMulai() end)
 buatTombol(halaman1, "LEWATI PENUNGGU (LANGSUNG 3-2-1)", Warna.Item, function()
   if race and state == "COUNTDOWN" then
     race.skipPrep = true
-    toast("Penunggu dilewati — hitung mundur akhir segera", Warna.Biru)
+    notif("Penunggu dilewati — hitung mundur akhir segera", Warna.Biru)
   else
-    toast("Tidak ada penunggu yang berjalan (klik MULAI dulu)", Warna.Merah)
+    notif("Tidak ada penunggu yang berjalan (klik MULAI dulu)", Warna.Merah)
   end
 end)
 buatTombol(halaman1, "RACE SUDAH SELESAI!", Warna.Oranye, function() aksiSelesai() end)
@@ -1454,11 +1430,10 @@ buatTombol(halaman1, "RESET SESI", Warna.Merah, function() aksiReset() end)
 buatTombol(halaman1, "KIRIM DAFTAR PESERTA KE CHAT", Warna.Biru, function()
   local racers = dapatRacers()
   if #racers == 0 then
-    toast("Belum ada PESERTA untuk dikirim", Warna.Merah)
+    notif("Belum ada PESERTA untuk dikirim", Warna.Merah)
     return
   end
   kirimDaftarPeserta(racers)
-  toast("Daftar peserta dikirim ke chat server", Warna.Hijau)
 end)
 
 buatJudul(halaman1, "Pop-up Tambahan")
@@ -1469,9 +1444,9 @@ local btnToggleFPS = buatTombol(halaman1, "FPS MONITOR: SEMBUNYI", Warna.Item, f
 buatJudul(halaman1, "Sistem")
 local btnHapus = buatTombol(halaman1, "HAPUS SCRIPT (UNLOAD)", Warna.Merah, function() aksiHapusScript() end)
 buatKartu(halaman1,
-  "Semua pengumuman lomba (daftar peserta, hitung mundur, CP tercepat, "
-  .. "finish, hasil akhir) dikirim ke CHAT SERVER, bukan notif layar — "
-  .. "tampil tanpa nama pengirim, langsung isi pesannya di baris sendiri.")
+  "v.6: TIDAK ADA notifikasi layar. Semua notifikasi dikirim ke CHAT "
+  .. "SERVER: daftar peserta, MULAI (Lesgooo), 3 tercepat tiap CP, semua "
+  .. "finish, pengumuman selesai + hasil akhir, plus info & peringatan panel.")
 
 -- ===== Halaman 2: TITIK =====
 buatJudul(halaman2, "Selector Mode Titik")
@@ -1513,7 +1488,7 @@ for i, mm in ipairs(selectorMode) do
   local modeLokal = mm
   track(b.MouseButton1Click:Connect(function()
     setModeTitik(modeLokal)
-    toast("Mode selector: " .. modeLokal, Warna.Biru)
+    notif("Mode selector: " .. modeLokal, Warna.Biru)
   end))
 end
 setModeTitik("START")
@@ -1552,10 +1527,10 @@ buat("UIPadding", {
 buatTombol(halaman2, "MUAT DATA TITIK (IMPORT)", Warna.Hijau, function()
   local ok, pesan = imporKode(kotakKode.Text)
   if ok then
-    toast("Data titik berhasil dimuat — Start/CP/Finish dimuat ulang", Warna.Hijau)
+    notif("Data titik berhasil dimuat — Start/CP/Finish dimuat ulang", Warna.Hijau)
     kotakKode.Text = ""
   else
-    toast("Gagal muat: " .. pesan, Warna.Merah)
+    notif("Gagal muat: " .. pesan, Warna.Merah)
   end
 end)
 
@@ -1566,6 +1541,17 @@ local titikScroll = buatScrollFlex(halaman2, 180, 100)
 buatTombol(halaman3, "TES CHAT — CEK PENGUMUMAN KE SERVER", Warna.Item, function()
   if tesChatDiagnostik then
     tesChatDiagnostik()
+  end
+end)
+buatTombol(halaman3, "LOG SIARAN CHAT (STATUS TIAP PESAN)", Warna.Biru, function()
+  V5.chat.tampil(not (V5.chat.frame and V5.chat.frame.Visible))
+end)
+buatTombol(halaman3, "KIRIM ULANG HASIL AKHIR KE CHAT", Warna.Item, function()
+  if race and #results > 0 then
+    V5.kirimHasil()
+    notif("Hasil akhir dikirim ulang ke chat", Warna.Hijau)
+  else
+    notif("Belum ada hasil untuk dikirim", Warna.Merah)
   end
 end)
 
@@ -1580,7 +1566,7 @@ buatTombol(halaman3, "PILIH SEMUA JADI PESERTA", Warna.Hijau, function()
   end
   if renderRoster then renderRoster() end
   if refreshUI then refreshUI() end
-  toast(n .. " pemain ditetapkan jadi PESERTA", Warna.Hijau)
+  notif(n .. " pemain ditetapkan jadi PESERTA", Warna.Hijau)
 end)
 
 local btnHostIkut = buatTombol(halaman3,
@@ -1638,16 +1624,16 @@ V5.simpanLintasan = function(nama)
   nama = nama:sub(1, 24)
   if nama == "" then nama = V5.aktif or "" end
   if nama == "" then
-    toast("Isi nama lintasan dulu", Warna.Merah)
+    notif("Isi nama lintasan dulu", Warna.Merah)
     return
   end
   if not (titik.start and titik.finish) then
-    toast("Pasang START dan FINISH dulu sebelum menyimpan lintasan", Warna.Merah)
+    notif("Pasang START dan FINISH dulu sebelum menyimpan lintasan", Warna.Merah)
     return
   end
   local idx = V5.cariLintasan(nama)
   if not idx and #V5.lintasan >= 30 then
-    toast("Maksimal 30 lintasan tersimpan — hapus salah satu dulu", Warna.Merah)
+    notif("Maksimal 30 lintasan tersimpan — hapus salah satu dulu", Warna.Merah)
     return
   end
   local entri = { nama = nama, data = dataTitikTabel() }
@@ -1662,18 +1648,18 @@ V5.simpanLintasan = function(nama)
   V5.renderLintasan()
   V5.renderRekor()
   refreshUI()
-  toast((idx and "Lintasan diperbarui: " or "Lintasan disimpan: ") .. nama, Warna.Hijau)
+  notif((idx and "Lintasan diperbarui: " or "Lintasan disimpan: ") .. nama, Warna.Hijau)
 end
 
 V5.muatLintasan = function(nama)
   if state ~= "IDLE" then
-    toast("Reset sesi dulu sebelum mengganti lintasan", Warna.Merah)
+    notif("Reset sesi dulu sebelum mengganti lintasan", Warna.Merah)
     return
   end
   local idx = V5.cariLintasan(nama)
   if not idx then return end
   if not terapkanData(V5.lintasan[idx].data) then
-    toast("Data lintasan rusak — tidak bisa dimuat", Warna.Merah)
+    notif("Data lintasan rusak — tidak bisa dimuat", Warna.Merah)
     return
   end
   V5.aktif = nama
@@ -1683,7 +1669,7 @@ V5.muatLintasan = function(nama)
   V5.renderLintasan()
   V5.renderRekor()
   refreshUI()
-  toast("Lintasan dimuat: " .. nama, Warna.Hijau)
+  notif("Lintasan dimuat: " .. nama, Warna.Hijau)
 end
 
 V5.hapusLintasan = function(nama)
@@ -1697,21 +1683,21 @@ V5.hapusLintasan = function(nama)
     simpanTitik()
     V5.renderLintasan()
     refreshUI()
-    toast("Lintasan dihapus: " .. nama, Warna.Biru)
+    notif("Lintasan dihapus: " .. nama, Warna.Biru)
   else
     V5.hapusPending = { nama = nama, t = os.clock() }
-    toast("Klik HAPUS sekali lagi (3 detik) untuk menghapus " .. nama, Warna.Oranye)
+    notif("Klik HAPUS sekali lagi (3 detik) untuk menghapus " .. nama, Warna.Oranye)
   end
 end
 
 V5.resetRekor = function()
   local key = V5.kunciAktif()
   if not key then
-    toast("Pasang START dan FINISH dulu", Warna.Merah)
+    notif("Pasang START dan FINISH dulu", Warna.Merah)
     return
   end
   if not V5.rekor[key] then
-    toast("Lintasan ini belum punya rekor", Warna.Redup)
+    notif("Lintasan ini belum punya rekor", Warna.Redup)
     return
   end
   if V5.resetPending and os.clock() - V5.resetPending < 3 then
@@ -1719,10 +1705,10 @@ V5.resetRekor = function()
     V5.rekor[key] = nil
     simpanTitik()
     V5.renderRekor()
-    toast("Rekor lintasan ini direset", Warna.Biru)
+    notif("Rekor lintasan ini direset", Warna.Biru)
   else
     V5.resetPending = os.clock()
-    toast("Klik RESET REKOR sekali lagi (3 detik) untuk konfirmasi", Warna.Oranye)
+    notif("Klik RESET REKOR sekali lagi (3 detik) untuk konfirmasi", Warna.Oranye)
   end
 end
 
@@ -1830,7 +1816,7 @@ V5.renderRekor = function()
 end
 
 -- ===== Halaman 5: SETEL =====
-V5.stepper = function(parent, label, kunci, minV, maxV, langkah)
+V5.stepper = function(parent, label, kunci, minV, maxV, langkah, fmt)
   local row = buat("Frame", {
     Size = UDim2.new(1, 0, 0, 30),
     BackgroundColor3 = Warna.Item,
@@ -1872,15 +1858,17 @@ V5.stepper = function(parent, label, kunci, minV, maxV, langkah)
     Position = UDim2.new(1, -84, 0, 0),
     Size = UDim2.fromOffset(52, 30),
     Font = Enum.Font.GothamBold,
-    Text = tostring(V5.S[kunci]),
+    Text = fmt and fmt(V5.S[kunci]) or tostring(V5.S[kunci]),
     TextColor3 = Warna.Emas,
     TextSize = 13,
+    TextScaled = true,
     ZIndex = 103,
   }, row)
+  buat("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 7 }, nilai)
   local plus = tombolKecil("+", -30)
   local function ubah(delta)
     V5.S[kunci] = math.clamp(V5.S[kunci] + delta, minV, maxV)
-    nilai.Text = tostring(V5.S[kunci])
+    nilai.Text = fmt and fmt(V5.S[kunci]) or tostring(V5.S[kunci])
     simpanTitik()
     V5.renderLintasan()
     V5.renderRekor()
@@ -1919,14 +1907,15 @@ V5.toggle(V5.h5, "Auto-DQ teleport", "autoDQ")
 V5.stepper(V5.h5, "Batas lompatan (stud)", "lompat", 50, 1000, 25)
 buatKartu(V5.h5,
   "Lompatan posisi sebesar batas ini dalam satu frame dianggap curiga teleport. "
-  .. "Auto-DQ MATI = hanya peringatan ⚠ ke host (disarankan; lag berat bisa memicu "
-  .. "deteksi palsu). Respawn tidak dihitung.")
+  .. "Auto-DQ MATI = hanya peringatan ⚠ di chat server (disarankan; lag berat "
+  .. "bisa memicu deteksi palsu). Respawn tidak dihitung.")
 buatJudul(V5.h5, "Lainnya")
 V5.toggle(V5.h5, "Umumkan tiap lap ke chat", "lapChat")
 V5.toggle(V5.h5, "Suara hitung mundur & finish", "suara")
 buatKartu(V5.h5,
-  "Semua pengaturan tersimpan otomatis. Mengubah jumlah lap atau titik membuat "
-  .. "rekor dihitung terpisah (lintasan dianggap berbeda).")
+  "Tersimpan otomatis. Ubah lap/titik = rekor lintasan terpisah. "
+  .. "Urutan pengumuman chat: daftar peserta → hitung mundur → MULAI "
+  .. "(Lesgooo) → 3 tercepat tiap CP → semua finish → hasil akhir.")
 
 -- ===== Penyetel tinggi daftar (menggantikan UIFlexItem) =====
 -- Saat panel di-resize, daftar titik & pemain ikut memanjang mengisi sisa
@@ -2411,7 +2400,7 @@ local function terapkanRename()
   rebuildVisual(idKey)
   simpanTitik()
   if renderTitikList then renderTitikList() end
-  toast("Nama titik diganti → " .. (namaBaru or "default") .. " • tersimpan ✓", Warna.Biru)
+  notif("Nama titik diganti → " .. (namaBaru or "default") .. " • tersimpan ✓", Warna.Biru)
 end
 
 track(renameOk.MouseButton1Click:Connect(terapkanRename))
@@ -2436,7 +2425,7 @@ local function teleportKeTitik(idKey)
       task.wait(0.25)
     end
     if not (char and hrp and hum) then
-      toast("Teleport gagal: karakter belum siap", Warna.Merah)
+      notif("Teleport gagal: karakter belum siap", Warna.Merah)
       return
     end
     local gy = raycastTanah(pos.X, pos.Y + 10, pos.Z, 80) or pos.Y
@@ -2462,7 +2451,7 @@ local function teleportKeTitik(idKey)
         break
       end
     end
-    toast("Teleport ke titik selesai", Warna.Biru)
+    notif("Teleport ke titik selesai", Warna.Biru)
   end)
 end
 
@@ -2761,20 +2750,20 @@ renderRoster = function()
           if k and k.target == target and (os.clock() - k.t) <= 3 then
             konfirmasiUbah[uid] = nil
             roles[uid] = target
-            toast(p.DisplayName .. " dibuka kuncinya (konfirmasi Host) → " .. target, Warna.Oranye)
+            notif(p.DisplayName .. " dibuka kuncinya (konfirmasi Host) → " .. target, Warna.Oranye)
             renderRoster()
             if refreshUI then refreshUI() end
             return
           end
           konfirmasiUbah[uid] = { target = target, t = os.clock() }
-          toast("🔒 " .. p.DisplayName .. " PESERTA terkunci — klik sekali lagi (≤3 detik) untuk konfirmasi Host", Warna.Merah)
+          notif("🔒 " .. p.DisplayName .. " PESERTA terkunci — klik sekali lagi (≤3 detik) untuk konfirmasi Host", Warna.Merah)
           return
         end
         konfirmasiUbah[uid] = nil
         roles[uid] = target
         renderRoster()
         if refreshUI then refreshUI() end
-        toast(p.DisplayName .. " → " .. target, Warna.Biru)
+        notif(p.DisplayName .. " → " .. target, Warna.Biru)
       end
 
       track(bPanitia.MouseButton1Click:Connect(function()
@@ -2822,257 +2811,573 @@ refreshUI = function()
   }, "\n")
 end
 
---// ================= CHAT SERVER (jalur utama = salinan persis v.3) =================
-local chatQueue = {}
-local chatWorkerAktif = false
+--// ================= CHAT SERVER v.5 (terverifikasi • anti-flood • multi-jalur) =================
+-- PERBAIKAN dibanding v.4 (penyebab pengumuman tidak muncul):
+--  • Status kirim dulu dibandingkan lewat tostring(EnumItem) ("Enum.TextChat
+--    MessageStatus.Success") sehingga hasil kirim salah dibaca. Sekarang
+--    memakai .Name dan SEMUA status ditampilkan apa adanya di LOG SIARAN.
+--  • SendAsync yang ditolak (Floodchecked, TextFilterFailed, privasi akun,
+--    dll.) dulu dianggap "terkirim" dan tak pernah dicoba ulang.
+--  • Tiap pesan DICEK apakah benar muncul di chat (echo pesan milik host).
+--    Pesan yang hilang diam-diam dikirim ulang lewat jalur lain.
+--  • Batas kecepatan chat: jeda naik otomatis + kirim ulang. Pesan CP
+--    digabung jadi satu dan READY/GO/finish didahulukan.
+--  • Pesan > 190 karakter dipecah rapi. Bila semua jalur gagal, pengumuman
+--    tetap tampil LOKAL di chat host + jendela LOG SIARAN (v.6 tanpa toast).
 local suppressBubbleUntil = 0
 local bubbleSudahDitutup = false
-local chatGagalDilaporkan = false
 
--- Cari channel chat yang paling pas di game ini:
--- RBXGeneral → TargetTextChannel (channel yang sedang dipakai kotak ketik)
--- → channel TextChannel pertama sebagai jaring pengaman.
-local function cariChannelTCS()
-  if not TextChatService then return nil end
-  local channels = TextChatService:FindFirstChild("TextChannels")
-  if channels then
-    local g = channels:FindFirstChild("RBXGeneral")
-    if g then return g end
-    local cib = TextChatService:FindFirstChild("ChatInputBarConfiguration")
-    local t = cib and cib:FindFirstChild("TargetTextChannel")
-    if t then return t end
-    return channels:FindFirstChildWhichIsA("TextChannel")
-  end
-  return nil
-end
+V5.chat = {
+  antrian = {}, aktif = false, mati = false,
+  gap = CONFIG.CHAT_GAP, rute = nil,
+  echoOk = false, lastEcho = 0, kalibrasi = 0,
+  gagalBeruntun = 0, sukses = 0, laporT = -99, bukaOtomatis = false,
+  log = {}, frame = nil, scroll = nil, ringkas = nil,
+  tesFrame = nil, tesTeks = nil,
+}
 
--- Baca Status hasil SendAsync dengan AMAN. SendAsync mengembalikan
--- TextChatMessage; Status-nya Enum.TextChatMessageStatus (Success/Sending/
--- TextFilterFailed/Failure/...). DULU saya periksa dengan enum fiktif
--- Enum.TextChatSendStatus → throw → jalur 1 selalu dianggap gagal.
--- Sekarang: pakai tostring, tanpa menyentuh enum apa pun.
-local function statusKirim(res)
-  if res == nil then return "TERKIRIM" end  -- client lama: tanpa hasil
-  local st
-  pcall(function() st = tostring(res.Status) end)
-  if st == nil then return "TERKIRIM" end   -- tak bisa dibaca: anggap jalan
-  if st == "Success" or st == "Sending" then return "TERKIRIM" end
-  return st                                  -- alasan ditolaknya
-end
-
-local function kirimMentah(teks)
-  local ok = false
-  -- Jalur 1 & 2 = SALINAN PERSIS metode v.3 yang terbukti jalan di game
-  -- pengguna: fire-and-forget, TIDAK membaca hasil kirim, channel
-  -- RBXGeneral atau TextChannel pertama. Verifikasi yang saya tambahkan
-  -- sebelumnya justru mengubah perilaku — sekarang dilepas: jika v.3 bisa
-  -- mengirim, jalur ini berperilaku identik 100%.
+-- Daftar jalur kirim yang tersedia di game ini (urutan prioritas)
+V5.chat.daftarRute = function()
+  local rute = {}
+  local legacy = false
   pcall(function()
-    local channels = TextChatService and TextChatService:FindFirstChild("TextChannels")
-    local ch = channels and (channels:FindFirstChild("RBXGeneral")
-      or channels:FindFirstChildWhichIsA("TextChannel"))
-    if ch then
-      ch:SendAsync(teks)
-      ok = true
+    if TextChatService and TextChatService.ChatVersion == Enum.ChatVersion.LegacyChatService then
+      legacy = true
     end
   end)
-  if ok then return true end
-  -- Jalur 2: Legacy chat (salinan persis v.3)
-  pcall(function()
+
+  local function tambahLegacy()
     local ev = ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
     local say = ev and ev:FindFirstChild("SayMessageRequest")
     if say then
-      say:FireServer(teks, "All")
-      ok = true
+      rute[#rute + 1] = {
+        nama = "Legacy:SayMessageRequest",
+        fn = function(t) say:FireServer(t, "All") end,
+      }
     end
-  end)
-  if ok then return true end
-  -- Jalur 3 (baru, hanya jika dua jalur v.3 gagal): TargetTextChannel —
-  -- channel yang sedang dipakai kotak ketik chat
-  pcall(function()
-    local cib = TextChatService and TextChatService:FindFirstChild("ChatInputBarConfiguration")
-    local ch = cib and cib:FindFirstChild("TargetTextChannel")
-    if ch then
-      ch:SendAsync(teks)
-      ok = true
-    end
-  end)
-  if ok then return true end
-  -- Jalur 4 (terakhir): Players:Chat metode klasik executor
-  pcall(function()
-    Players:Chat(teks)
-    ok = true
-  end)
-  return ok
-end
+  end
+  if legacy then pcall(tambahLegacy) end
 
--- Kirim pesan apa adanya (teks polos). PENTING: tanpa newline di depan —
--- TextChatService menolak/merusak pesan yang diawali newline, sehingga
--- pengumuman tidak muncul di chat. Bubble di kepala host dicegah terpisah.
--- (ASSIGN ke forward-declaration p1 agar tab PESERTA bisa pakai TES CHAT.)
-kirimChat = function(teks)
-  chatQueue[#chatQueue + 1] = teks
-  suppressBubbleUntil = os.clock() + CONFIG.CHAT_GAP + 2.0
-  if chatWorkerAktif then return end
-  chatWorkerAktif = true
-  task.spawn(function()
-    while #chatQueue > 0 do
-      local pesan = table.remove(chatQueue, 1)
-      local ok = kirimMentah(pesan)
-      if not ok and not chatGagalDilaporkan then
-        chatGagalDilaporkan = true
-        toast("PENGUMUMAN GAGAL TERKIRIM — chat Roblox di game ini "
-          .. "dinonaktifkan/diganti custom. Coba tombol TES CHAT.", Warna.Merah)
-        warn("[BalapV4] Chat gagal: semua jalur kirim ditolak game ini.")
-      end
-      task.wait(CONFIG.CHAT_GAP)
-    end
-    chatWorkerAktif = false
-  end)
-end
-
--- ================= TES CHAT DIAGNOSTIK =================
--- Coba setiap jalur kirim satu per satu (berhenti di jalur yang berhasil)
--- dan TAMPILKAN LAPORANNYA di jendela popup — bukan cuma console — supaya
--- mudah dibaca/difoto. Isi laporan menunjukkan persis langkah mana yang
--- ditolak game ini.
-local jendelaTesChat, teksTesChat = nil, nil
-
-tesChatDiagnostik = function()
-  local laporan = {}
-  local jalan = false
-
-  -- Inventaris: channel TextChannel apa saja yang dimiliki game ini
-  local namaChannel = {}
   pcall(function()
     local channels = TextChatService and TextChatService:FindFirstChild("TextChannels")
-    if channels then
-      for _, ch in ipairs(channels:GetChildren()) do
-        if ch:IsA("TextChannel") then
-          namaChannel[#namaChannel + 1] = ch.Name
-        end
+    if not channels then return end
+    local sudah = {}
+    local function tambah(ch)
+      if ch and typeof(ch) == "Instance" and ch:IsA("TextChannel") and not sudah[ch] then
+        sudah[ch] = true
+        rute[#rute + 1] = {
+          nama = "TCS:" .. ch.Name,
+          fn = function(t) return ch:SendAsync(t) end,
+        }
+      end
+    end
+    tambah(channels:FindFirstChild("RBXGeneral"))
+    pcall(function()
+      local cib = TextChatService:FindFirstChild("ChatInputBarConfiguration")
+      if cib then tambah(cib.TargetTextChannel) end
+    end)
+    for _, ch in ipairs(channels:GetChildren()) do
+      local n = ch.Name
+      if ch:IsA("TextChannel")
+        and not n:find("^RBXSystem") and not n:find("^RBXWhisper") and not n:find("^RBXTeam")
+        and ch:FindFirstChild(localPlayer.Name) then
+        tambah(ch)
       end
     end
   end)
-  if #namaChannel == 0 then
-    laporan[#laporan + 1] = "Channel: TIDAK ADA — game tidak pakai chat modern"
+
+  if not legacy then pcall(tambahLegacy) end
+  rute[#rute + 1] = { nama = "Players:Chat", fn = function(t) Players:Chat(t) end }
+  return rute
+end
+
+-- Jalur yang terakhir berhasil didahulukan; jalur yang 'hilang diam-diam' dibelakangkan
+V5.chat.urut = function(daftar, hindari)
+  local C = V5.chat
+  local hasil = {}
+  if C.rute then
+    for _, r in ipairs(daftar) do
+      if r.nama == C.rute then hasil[#hasil + 1] = r end
+    end
+  end
+  for _, r in ipairs(daftar) do
+    if r.nama ~= C.rute then hasil[#hasil + 1] = r end
+  end
+  if hindari then
+    local depan, belakang = {}, {}
+    for _, r in ipairs(hasil) do
+      if r.nama == hindari then belakang[#belakang + 1] = r else depan[#depan + 1] = r end
+    end
+    for _, r in ipairs(belakang) do depan[#depan + 1] = r end
+    hasil = depan
+  end
+  return hasil
+end
+
+-- Jalankan satu jalur dengan batas waktu 6 dtk (SendAsync bisa macet selamanya).
+-- Mengembalikan nama status: Success / Floodchecked / TextFilterFailed /
+-- InvalidPrivacySettings / ... / OK (tanpa status) / Timeout / Error
+V5.chat.jalankan = function(rute, teks)
+  local h = { selesai = false }
+  task.spawn(function()
+    local ok, res = pcall(rute.fn, teks)
+    h.ok = ok
+    h.res = res
+    h.selesai = true
+  end)
+  local t0 = os.clock()
+  while not h.selesai and os.clock() - t0 < 6 do
+    task.wait(0.05)
+  end
+  if not h.selesai then return "Timeout" end
+  if not h.ok then return "Error" end
+  local st = "OK"
+  if h.res ~= nil then
+    pcall(function() st = h.res.Status.Name end)
+  end
+  return st
+end
+
+V5.chat.berhasil = function(st)
+  return st == "Success" or st == "Sending" or st == "OK" or st == "Unknown"
+end
+
+V5.chat.catat = function(teks, rute, st, detil)
+  local C = V5.chat
+  local e = { teks = teks, rute = rute, st = st, detil = detil, t = os.clock() }
+  C.log[#C.log + 1] = e
+  while #C.log > 60 do table.remove(C.log, 1) end
+  return e
+end
+
+-- Pecah pesan panjang (batas Roblox 200 karakter) di batas kata / karakter UTF-8
+V5.chat.pecah = function(teks)
+  local out = {}
+  teks = tostring(teks)
+  while #teks > 190 do
+    local potong = teks:sub(1, 190):match("^.*()%s")
+    if not potong or potong < 40 then
+      potong = 190
+      while potong > 1 and teks:byte(potong + 1)
+        and teks:byte(potong + 1) >= 128 and teks:byte(potong + 1) < 192 do
+        potong -= 1
+      end
+    end
+    out[#out + 1] = teks:sub(1, potong)
+    teks = teks:sub(potong + 1):gsub("^%s+", "")
+  end
+  if #teks > 0 then out[#out + 1] = teks end
+  return out
+end
+
+-- Antrian berprioritas: 1 = mendesak (READY/GO/hitung mundur), 2 = normal, 3 = rendah (CP)
+V5.chat.masuk = function(item)
+  local q = V5.chat.antrian
+  local pos = #q + 1
+  for i = 1, #q do
+    if q[i].prio > item.prio then pos = i break end
+  end
+  table.insert(q, pos, item)
+end
+
+-- Ambil pesan berikut; pesan 'gabung' yang berurutan dijadikan satu (hemat kuota chat)
+V5.chat.ambil = function()
+  local C = V5.chat
+  local item = table.remove(C.antrian, 1)
+  if item.gabung then
+    while C.antrian[1] and C.antrian[1].gabung
+      and #item.teks + 5 + #C.antrian[1].teks <= 190 do
+      item.teks = item.teks .. " • " .. table.remove(C.antrian, 1).teks
+    end
+  end
+  return item
+end
+
+-- Tampilkan pesan hanya di chat host (cadangan bila server menolak)
+V5.chat.lokal = function(teks)
+  pcall(function()
+    local channels = TextChatService and TextChatService:FindFirstChild("TextChannels")
+    local ch = channels and channels:FindFirstChild("RBXGeneral")
+    if ch then
+      ch:DisplaySystemMessage("📣 [hanya terlihat kamu] " .. teks)
+    end
+  end)
+end
+
+V5.chat.laporGagal = function(detil)
+  local C = V5.chat
+  local now = os.clock()
+  if now - C.laporT < 20 then return end
+  C.laporT = now
+  C.lokal("⚠ Pengumuman chat bermasalah (" .. tostring(detil or "?")
+    .. ") — lihat LOG SIARAN")
+  if not C.bukaOtomatis then
+    C.bukaOtomatis = true
+    C.tampil(true)
+  end
+end
+
+-- Echo: pesan milik host diterima kembali oleh chat = BUKTI pesan muncul
+V5.chat.echo = function()
+  local C = V5.chat
+  local now = os.clock()
+  if now - C.lastEcho < 0.2 then return end
+  C.lastEcho = now
+  C.echoOk = true
+  for _, e in ipairs(C.log) do
+    if e.st == "tunggu" and now - e.t < 20 then
+      e.st = "ok"
+      C.gagalBeruntun = 0
+      C.render()
+      return
+    end
+  end
+end
+
+V5.chat.pasangEcho = function()
+  local function dariPesan(msg)
+    local uid = nil
+    pcall(function()
+      if msg.TextSource then uid = msg.TextSource.UserId end
+    end)
+    if uid == localPlayer.UserId then V5.chat.echo() end
+  end
+  pcall(function()
+    if TextChatService then
+      track(TextChatService.MessageReceived:Connect(dariPesan))
+    end
+  end)
+  pcall(function()
+    track(localPlayer.Chatted:Connect(function() V5.chat.echo() end))
+  end)
+end
+
+-- Dipanggil 4,5 dtk setelah kirim: belum ada echo?
+V5.chat.cekEcho = function(e, item)
+  local C = V5.chat
+  if C.mati or e.st ~= "tunggu" then return end
+  local kirimUlang = false
+  if C.echoOk then
+    e.st = "hilang"                 -- jalur terbukti berfungsi, tapi pesan ini tak muncul
+    e.detil = "tidak muncul di chat"
+    C.gagalBeruntun += 1
+    kirimUlang = (item.coba or 0) < 2
   else
-    laporan[#laporan + 1] = "Channel: " .. table.concat(namaChannel, ", ")
+    e.st = "belum"                  -- konfirmasi belum pernah terlihat sama sekali
+    e.detil = "belum ada konfirmasi (mungkin chat ini tak menampilkan pesanmu)"
+    if C.kalibrasi < 2 then
+      C.kalibrasi += 1
+      kirimUlang = true
+    end
   end
+  if kirimUlang then
+    e.detil = (e.detil or "") .. " → kirim ulang via jalur lain"
+    C.masuk({
+      teks = item.teks, prio = 1, gabung = false,
+      coba = (item.coba or 0) + 1, hindari = e.rute,
+    })
+    C.mulai()
+  end
+  if C.gagalBeruntun >= 2 then
+    C.laporGagal("pesan tidak muncul di chat server")
+  elseif not C.echoOk and C.kalibrasi >= 2 then
+    C.laporGagal("belum ada konfirmasi pesan")
+  end
+  C.render()
+end
 
-  -- J0: tampil LOKAL saja (DisplaySystemMessage, tidak ke server).
-  -- Kalau baris "TES 0" MUNCUL di chatmu → jendela chat bekerja normal.
-  local st0 = "tidak ada channel"
-  pcall(function()
-    local ch = cariChannelTCS()
-    if ch then
-      ch:DisplaySystemMessage("🔍 TES 0 — tampilan lokal saja")
-      st0 = "dikirim (lihat chat)"
+-- Kirim satu item lewat jalur-jalur yang ada. e = entri log (sudah 'tunggu'
+-- SEBELUM kirim, karena echo bisa tiba sebelum SendAsync selesai).
+V5.chat.kirimDenganRute = function(item, e)
+  local C = V5.chat
+  local daftar = C.urut(C.daftarRute(), item.hindari)
+  if #daftar == 0 then return "tolak", "tidak ada jalur chat yang tersedia" end
+  local detilAkhir = "?"
+  for _, rute in ipairs(daftar) do
+    e.rute = rute.nama
+    local st = C.jalankan(rute, item.teks)
+    if C.berhasil(st) then
+      if st ~= "Success" and st ~= "OK" and st ~= "Sending" then e.detil = st end
+      return "ok", st
     end
-  end)
-  laporan[#laporan + 1] = "J0 tampil-lokal: " .. st0
-
-  -- J1: kirim ke SERVER (dengan emoji, seperti pengumuman asli)
-  local st1 = "tidak ada channel"
-  pcall(function()
-    local ch = cariChannelTCS()
-    if ch then
-      st1 = statusKirim(ch:SendAsync("✅ TES 1 — kirim ke server (dengan emoji)"))
+    if st == "Floodchecked" then
+      return "flood", st
     end
-  end)
-  laporan[#laporan + 1] = "J1 kirim-server+emoji: " .. st1
-  if st1 == "TERKIRIM" then jalan = true end
-
-  -- J1b: pembanding TANPA emoji — hanya kalau J1 ditolak, untuk melihat
-  -- apakah filter game ini menolak emoji
-  if not jalan and st1 ~= "tidak ada channel" then
-    local st1b = "?"
-    pcall(function()
-      local ch = cariChannelTCS()
-      if ch then
-        st1b = statusKirim(ch:SendAsync("TES 1b — kirim ke server TANPA emoji"))
+    if st == "TextFilterFailed" then
+      local bersih = item.teks:gsub("[\128-\255]", "")
+      bersih = bersih:gsub("^%s+", "")
+      if bersih ~= "" and bersih ~= item.teks then
+        local st2 = C.jalankan(rute, bersih)
+        if C.berhasil(st2) then
+          e.teks = bersih
+          e.detil = "difilter → dikirim tanpa emoji"
+          return "ok", st2
+        end
+        st = st2
       end
-    end)
-    laporan[#laporan + 1] = "J1b kirim-server tanpa emoji: " .. st1b
-    if st1b == "TERKIRIM" then jalan = true end
-  end
-
-  -- J1c: teks PERSIS v.3 yang terbukti tampil di chat game ini —
-  -- pembanding langsung: kalau J1c muncul di chat tapi TES 1 tidak,
-  -- penyebabnya ISI teks (filter), bukan jalur kirimnya.
-  local st1c = "?"
-  pcall(function()
-    local ch = cariChannelTCS()
-    if ch then
-      st1c = statusKirim(ch:SendAsync(
-        "🏁 mengundang semua pemain ke balapan! Masuk ke tabung Start."))
     end
-  end)
-  laporan[#laporan + 1] = "J1c teks-persis-v3: " .. st1c
-
-  -- J2: chat legacy SayMessageRequest (game chat lama)
-  if not jalan then
-    local st2 = "tidak ada (game bukan chat legacy)"
-    pcall(function()
-      local ev = ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
-      local say = ev and ev:FindFirstChild("SayMessageRequest")
-      if say then
-        say:FireServer("TES 2 — jalur legacy", "All")
-        st2 = "TERKIRIM"
-      end
-    end)
-    laporan[#laporan + 1] = "J2 chat-legacy: " .. st2
-    if st2 == "TERKIRIM" then jalan = true end
+    detilAkhir = st
   end
+  return "tolak", detilAkhir
+end
 
-  -- J3: Players:Chat metode klasik (hasilnya tidak bisa dikonfirmasi)
-  if not jalan then
-    local st3 = "GAGAL"
-    pcall(function()
-      Players:Chat("TES 3 — metode klasik executor")
-      st3 = "dikirim (lihat chat)"
-    end)
-    laporan[#laporan + 1] = "J3 Players:Chat: " .. st3
-    if st3 ~= "GAGAL" then jalan = true end
+V5.chat.kirimItem = function()
+  local C = V5.chat
+  local item = C.ambil()
+  local e = C.catat(item.teks, "-", "tunggu")
+  C.render()
+  local hasil, detil = C.kirimDenganRute(item, e)
+  if hasil == "ok" then
+    C.rute = e.rute
+    C.sukses += 1
+    if C.sukses >= 8 and C.gap > CONFIG.CHAT_GAP then
+      C.gap = math.max(CONFIG.CHAT_GAP, C.gap - 0.2)
+      C.sukses = 0
+    end
+    task.delay(4.5, function() C.cekEcho(e, item) end)
+  elseif hasil == "flood" then
+    C.gap = math.min(C.gap * 1.4, 4)
+    C.sukses = 0
+    item.coba = (item.coba or 0) + 1
+    e.st = "tolak"
+    e.detil = string.format("Floodchecked (terlalu cepat) — jeda jadi %.1fs, kirim ulang", C.gap)
+    if item.coba <= 5 then
+      table.insert(C.antrian, 1, item)
+    else
+      e.detil = "Floodchecked berulang — dibuang"
+      C.lokal(item.teks)
+    end
+    task.wait(3)
+  else
+    e.st = "tolak"
+    e.detil = tostring(detil)
+    C.gagalBeruntun += 1
+    C.lokal(item.teks)
+    C.laporGagal(detil)
   end
+  C.render()
+end
 
-  laporan[#laporan + 1] = "---------- CARA MEMBACA ----------"
-  laporan[#laporan + 1] = "TES 0 muncul di chat, TES 1 tidak ="
-  laporan[#laporan + 1] = "  jendela chat jalan, tapi game MEMBLOKIR"
-  laporan[#laporan + 1] = "  kiriman script ke server."
-  laporan[#laporan + 1] = "TES 0 juga tidak muncul ="
-  laporan[#laporan + 1] = "  chat window game ini custom/nonaktif."
-  laporan[#laporan + 1] = "Ketik pesan MANUAL di chat lalu Enter:"
-  laporan[#laporan + 1] = "  kalau pesan manual pun tidak muncul,"
-  laporan[#laporan + 1] = "  chat game ini dimatikan developernya."
+V5.chat.worker = function()
+  local C = V5.chat
+  while #C.antrian > 0 and not C.mati do
+    local ok, err = pcall(C.kirimItem)
+    if not ok then warn("[BalapV5] chat error: " .. tostring(err)) end
+    task.wait(C.gap)
+  end
+  C.aktif = false
+end
 
-  local laporanTeks = table.concat(laporan, "\n")
-  warn("[BalapV4] TES CHAT →\n" .. laporanTeks)
+V5.chat.mulai = function()
+  local C = V5.chat
+  if C.aktif or C.mati then return end
+  C.aktif = true
+  task.spawn(C.worker)
+end
 
-  -- Jendela laporan (dibuat sekali, dipakai ulang)
-  if not jendelaTesChat or not jendelaTesChat.Parent then
-    jendelaTesChat = buatJendelaPopup(
-      "TesChatReport", "🔍 HASIL TES CHAT",
-      UDim2.new(1, -370, 0, 60), UDim2.fromOffset(350, 300), 260, 140)
-    teksTesChat = buat("TextLabel", {
-      Position = UDim2.new(0, 10, 0, 32),
-      Size = UDim2.new(1, -20, 1, -42),
-      BackgroundTransparency = 1,
-      Font = Enum.Font.Gotham,
-      Text = "",
-      TextColor3 = Warna.Putih,
-      TextSize = 12,
+-- ===== Jendela LOG SIARAN =====
+V5.chat.bangunJendela = function()
+  local C = V5.chat
+  if C.frame and C.frame.Parent then return end
+  local f, tutup = buatJendelaPopup(
+    "SiaranChat", "📣 LOG SIARAN CHAT",
+    UDim2.new(0, 12, 0.5, -60), UDim2.fromOffset(340, 270), 260, 150)
+  C.frame = f
+  track(tutup.MouseButton1Click:Connect(function() f.Visible = false end))
+  C.ringkas = buat("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(0, 8, 0, 28),
+    Size = UDim2.new(1, -16, 0, 28),
+    Font = Enum.Font.GothamMedium,
+    Text = "",
+    TextColor3 = Warna.Redup,
+    TextSize = 11,
+    TextWrapped = true,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextYAlignment = Enum.TextYAlignment.Top,
+    ZIndex = 202,
+  }, f)
+  C.scroll = buat("ScrollingFrame", {
+    Position = UDim2.new(0, 8, 0, 58),
+    Size = UDim2.new(1, -16, 1, -68),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 4,
+    ScrollBarImageColor3 = Warna.Emas,
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    ScrollingDirection = Enum.ScrollingDirection.Y,
+    ZIndex = 202,
+  }, f)
+  buat("UIListLayout", {
+    SortOrder = Enum.SortOrder.LayoutOrder,
+    Padding = UDim.new(0, 3),
+  }, C.scroll)
+end
+
+V5.chat.tampil = function(v)
+  local C = V5.chat
+  C.bangunJendela()
+  C.frame.Visible = v
+  if v then C.render() end
+end
+
+V5.chat.render = function()
+  local C = V5.chat
+  if not (C.frame and C.frame.Visible and C.scroll and C.scroll.Parent) then return end
+  for _, c in ipairs(C.scroll:GetChildren()) do
+    if c:IsA("TextLabel") then c:Destroy() end
+  end
+  C.ringkas.Text = string.format(
+    "Jalur: %s • Konfirmasi chat: %s • Antrian: %d • Jeda: %.1fs\n✓ muncul • ⏳ menunggu • ❔ belum terlihat • ✗ hilang • ⚠ ditolak",
+    C.rute or "—", C.echoOk and "AKTIF" or "belum teruji", #C.antrian, C.gap)
+  local ikon = { tunggu = "⏳", ok = "✓", belum = "❔", hilang = "✗", tolak = "⚠" }
+  local warna = {
+    tunggu = Warna.Redup, ok = Warna.HijauMuda, belum = Warna.Oranye,
+    hilang = Warna.Merah, tolak = Warna.Merah,
+  }
+  local ket = {
+    tunggu = "menunggu konfirmasi…", ok = "muncul di chat server",
+    belum = "terkirim, belum terlihat di chat", hilang = "tidak muncul",
+    tolak = "ditolak",
+  }
+  local n = #C.log
+  for i = n, math.max(1, n - 39), -1 do
+    local e = C.log[i]
+    local row = buat("TextLabel", {
+      Size = UDim2.new(1, -4, 0, 0),
+      AutomaticSize = Enum.AutomaticSize.Y,
+      BackgroundColor3 = Warna.Item,
+      BorderSizePixel = 0,
+      Font = Enum.Font.GothamMedium,
+      Text = string.format("%s %s\n    via %s • %s%s",
+        ikon[e.st] or "?", e.teks, e.rute or "-", ket[e.st] or e.st,
+        e.detil and (" — " .. e.detil) or ""),
+      TextColor3 = warna[e.st] or Warna.Teks,
+      TextSize = 11,
       TextWrapped = true,
       TextXAlignment = Enum.TextXAlignment.Left,
       TextYAlignment = Enum.TextYAlignment.Top,
-      ZIndex = 202,
-    }, jendelaTesChat)
+      LayoutOrder = n - i,
+      ZIndex = 203,
+    }, C.scroll)
+    buat("UICorner", { CornerRadius = UDim.new(0, 5) }, row)
+    buat("UIPadding", {
+      PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 4),
+      PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3),
+    }, row)
   end
-  teksTesChat.Text = laporanTeks
-  jendelaTesChat.Visible = true
-
-  toast("TES CHAT selesai — laporan tampil di jendela kanan-atas", Warna.Biru)
 end
+
+-- Antarmuka kirim: teks, opsi { prio = 1..3, gabung = bool }
+kirimChat = function(teks, opsi)
+  opsi = opsi or {}
+  local C = V5.chat
+  if C.mati then return end
+  suppressBubbleUntil = os.clock() + C.gap + 2.0
+  for _, bagian in ipairs(C.pecah(teks)) do
+    C.masuk({
+      teks = bagian, prio = opsi.prio or 2,
+      gabung = opsi.gabung and true or false, coba = 0,
+    })
+  end
+  C.mulai()
+  C.render()
+end
+
+-- ================= TES CHAT (diagnostik terverifikasi) =================
+-- Menguji tiap jalur satu per satu dan MENUNGGU pesannya benar-benar muncul
+-- di chat (echo). Jalur pertama yang terbukti jadi jalur utama pengumuman.
+tesChatDiagnostik = function()
+  task.spawn(function()
+    local C = V5.chat
+    C.tampil(true)
+    local laporan = {}
+    local versi = "?"
+    pcall(function() versi = TextChatService.ChatVersion.Name end)
+    laporan[#laporan + 1] = "Versi chat game: " .. versi
+    local nama = {}
+    pcall(function()
+      local channels = TextChatService:FindFirstChild("TextChannels")
+      if channels then
+        for _, ch in ipairs(channels:GetChildren()) do
+          if ch:IsA("TextChannel") then nama[#nama + 1] = ch.Name end
+        end
+      end
+    end)
+    laporan[#laporan + 1] = "Channel: " .. (#nama > 0 and table.concat(nama, ", ") or "tidak ada")
+    C.lokal("TES 0 — tampilan lokal (kalau ini muncul, jendela chat-mu normal)")
+
+    local daftar = C.urut(C.daftarRute(), nil)
+    laporan[#laporan + 1] = "Jalur tersedia: " .. #daftar
+    local terbukti = nil
+    for _, rute in ipairs(daftar) do
+      local e = C.catat("✅ TES CHAT — jalur " .. rute.nama, rute.nama, "tunggu")
+      C.render()
+      local st = C.jalankan(rute, "✅ TES CHAT — jalur " .. rute.nama)
+      if not C.berhasil(st) then
+        e.st = "tolak"
+        e.detil = st
+        laporan[#laporan + 1] = rute.nama .. " → DITOLAK (" .. st .. ")"
+      else
+        local t0 = os.clock()
+        while e.st == "tunggu" and os.clock() - t0 < 4.5 do task.wait(0.1) end
+        if e.st == "ok" then
+          laporan[#laporan + 1] = rute.nama .. " → MUNCUL di chat ✓"
+          C.rute = rute.nama
+          terbukti = rute.nama
+        else
+          e.st = "belum"
+          laporan[#laporan + 1] = rute.nama .. " → terkirim (status " .. st .. ") tapi TIDAK terlihat"
+        end
+      end
+      C.render()
+      if terbukti then break end
+      task.wait(1.6)
+    end
+
+    if terbukti then
+      laporan[#laporan + 1] = "KESIMPULAN: jalur " .. terbukti .. " dipakai untuk semua pengumuman."
+    else
+      laporan[#laporan + 1] = "KESIMPULAN: tidak ada jalur yang terbukti. Kemungkinan:"
+      laporan[#laporan + 1] = "• chat dimatikan game / akun (pengaturan privasi)"
+      laporan[#laporan + 1] = "• game memblokir pesan dari script"
+      laporan[#laporan + 1] = "• chat custom yang tak memantulkan pesanmu"
+      laporan[#laporan + 1] = "Coba ketik manual di chat; kalau itu pun tak muncul, chat game ini mati."
+      laporan[#laporan + 1] = "Pengumuman tetap tampil LOKAL di chat-mu + LOG SIARAN."
+    end
+    local teksLaporan = table.concat(laporan, "\n")
+    warn("[BalapV5] TES CHAT →\n" .. teksLaporan)
+
+    if not (C.tesFrame and C.tesFrame.Parent) then
+      local f, tutup = buatJendelaPopup(
+        "TesChatReport", "🔍 HASIL TES CHAT",
+        UDim2.new(1, -370, 0, 60), UDim2.fromOffset(350, 300), 260, 140)
+      C.tesFrame = f
+      track(tutup.MouseButton1Click:Connect(function() f.Visible = false end))
+      C.tesTeks = buat("TextLabel", {
+        Position = UDim2.new(0, 10, 0, 32),
+        Size = UDim2.new(1, -20, 1, -42),
+        BackgroundTransparency = 1,
+        Font = Enum.Font.Gotham,
+        Text = "",
+        TextColor3 = Warna.Putih,
+        TextSize = 12,
+        TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top,
+        ZIndex = 202,
+      }, f)
+    end
+    C.tesTeks.Text = teksLaporan
+    C.tesFrame.Visible = true
+    C.lokal(terbukti and ("✅ Chat OK lewat " .. terbukti
+      .. " — dipakai untuk semua pengumuman")
+      or "⚠ Chat TIDAK terbukti — cek jendela HASIL TES CHAT & LOG SIARAN")
+  end)
+end
+
+V5.chat.pasangEcho()
 
 -- Cegah bubble chat muncul di atas kepala host saat pengumuman terkirim
 track(RunService.Heartbeat:Connect(function()
@@ -3228,7 +3533,9 @@ local function kirimHasilChat()
   end
 end
 
-local function akhiriBalapan(pesanToast)
+V5.kirimHasil = kirimHasilChat
+
+local function akhiriBalapan(pesanChat)
   if not race then return end
   race.waktuAkhir = os.clock()
   state = "FINISHED"
@@ -3242,8 +3549,8 @@ local function akhiriBalapan(pesanToast)
   if btnToggleHasil then
     btnToggleHasil.Text = "HASIL AKHIR: TAMPIL"
   end
-  if pesanToast then
-    toast(pesanToast, Warna.Hijau)
+  if pesanChat then
+    notif(pesanChat)   -- v.6: pengumuman "race selesai" lewat chat server
   end
 end
 
@@ -3278,7 +3585,23 @@ local function selesaikanRacer(r, elapsed)
   cekSemuaSelesai()
 end
 
--- Deteksi lewat CP (berurutan, per lap): 3 tercepat per CP dikirim ke chat
+-- Jarak titik p ke ruas a→b pada bidang XZ (+ selisih tinggi di titik terdekat).
+-- Dipakai agar pembalap SANGAT CEPAT tidak 'melompati' lingkaran CP di antara dua frame.
+V5.jarakSegmen = function(a, b, p)
+  local abx, abz = b.X - a.X, b.Z - a.Z
+  local l2 = abx * abx + abz * abz
+  local t = 0
+  if l2 > 1e-6 then
+    t = math.clamp(((p.X - a.X) * abx + (p.Z - a.Z) * abz) / l2, 0, 1)
+  end
+  local nx, nz = a.X + abx * t, a.Z + abz * t
+  local ny = a.Y + (b.Y - a.Y) * t
+  local dx, dz = p.X - nx, p.Z - nz
+  return math.sqrt(dx * dx + dz * dz), math.abs(p.Y - ny)
+end
+
+-- Deteksi lewat CP (berurutan, per lap). v.6: 3 pemain PERTAMA yang mencapai
+-- tiap CP SELALU diumumkan ke chat server (#1 / #2 / #3).
 local function deteksiCP()
   if not race then return end
   if #race.cps == 0 then return end
@@ -3287,14 +3610,20 @@ local function deteksiCP()
       local p = Players:GetPlayerByUserId(r.uid)
       local hrp = p and p.Character and p.Character:FindFirstChild("HumanoidRootPart")
       if hrp then
+        local pos = hrp.Position
+        local prev = race.cpPrev[r.uid]
+        race.cpPrev[r.uid] = pos
         local idx = (race.cpCount[r.uid] or 0) + 1
         if idx <= #race.cps then
           local tp = race.cps[idx].pos
-          local dx = hrp.Position.X - tp.X
-          local dz = hrp.Position.Z - tp.Z
-          local dy = hrp.Position.Y - tp.Y
-          if math.sqrt(dx * dx + dz * dz) <= CONFIG.CP_PASS_RADIUS
-            and math.abs(dy) <= CONFIG.CP_PASS_HEIGHT then
+          local jarak, dy
+          if prev and (pos - prev).Magnitude < V5.S.lompat then
+            jarak, dy = V5.jarakSegmen(prev, pos, tp)
+          else
+            local dx, dz = pos.X - tp.X, pos.Z - tp.Z
+            jarak, dy = math.sqrt(dx * dx + dz * dz), math.abs(pos.Y - tp.Y)
+          end
+          if jarak <= CONFIG.CP_PASS_RADIUS and dy <= CONFIG.CP_PASS_HEIGHT then
             race.cpCount[r.uid] = idx
             local lapNow = race.lap[r.uid] or 1
             local kunci = lapNow .. ":" .. idx
@@ -3303,12 +3632,15 @@ local function deteksiCP()
             local namaCP = race.cps[idx].name and race.cps[idx].name ~= ""
               and race.cps[idx].name or ("CP " .. idx)
             local sufiks = (race.laps > 1) and (" (Lap " .. lapNow .. ")") or ""
+            local opsiCP = { prio = 3, gabung = true }
+            -- v.6: 3 pemain pertama di tiap CP selalu masuk chat server
             if n == 1 then
-              kirimChat("Posisi Terdepan Menuju " .. namaCP .. sufiks .. " #1 " .. r.disp)
+              kirimChat("🚩 Posisi Terdepan Menuju " .. namaCP .. sufiks
+                .. " — #1 " .. r.disp, opsiCP)
             elseif n == 2 then
-              kirimChat("#2 " .. r.disp)
+              kirimChat("🥈 #2 " .. r.disp .. " (" .. namaCP .. sufiks .. ")", opsiCP)
             elseif n == 3 then
-              kirimChat("#3 " .. r.disp)
+              kirimChat("🥉 #3 " .. r.disp .. " (" .. namaCP .. sufiks .. ")", opsiCP)
             end
             renderLeaderboard()
           end
@@ -3381,7 +3713,6 @@ V5.diskualifikasi = function(r, alasan)
   V5.dq[r.uid] = true
   dnfSet[r.uid] = true
   kirimChat("🚫 " .. r.disp .. " didiskualifikasi — " .. alasan)
-  toast("🚫 " .. r.disp .. " DQ — " .. alasan, Warna.Merah)
   renderLeaderboard()
   renderHasil()
   refreshUI()
@@ -3410,7 +3741,7 @@ V5.cekTeleport = function(now)
               V5.diskualifikasi(r, "indikasi teleport (" .. math.floor(jarak) .. " stud)")
             elseif now - (race.curigaT[r.uid] or -99) > 5 then
               race.curigaT[r.uid] = now
-              toast("⚠ " .. r.disp .. " melompat " .. math.floor(jarak)
+              notif("⚠ " .. r.disp .. " melompat " .. math.floor(jarak)
                 .. " stud — curiga teleport", Warna.Oranye)
             end
           end
@@ -3506,16 +3837,16 @@ end
 
 aksiMulai = function()
   if state ~= "IDLE" then
-    toast("Sesi masih berjalan — tekan RESET SESI dulu", Warna.Merah)
+    notif("Sesi masih berjalan — tekan RESET SESI dulu", Warna.Merah)
     return
   end
   if not (titik.start and titik.finish) then
-    toast("Pasang titik START dan FINISH dulu (Tab TITIK)", Warna.Merah)
+    notif("Pasang titik START dan FINISH dulu (Tab TITIK)", Warna.Merah)
     return
   end
   local racers = dapatRacers()
   if #racers == 0 then
-    toast("Belum ada PESERTA — atur role di Tab PESERTA dulu", Warna.Merah)
+    notif("Belum ada PESERTA — atur role di Tab PESERTA dulu", Warna.Merah)
     return
   end
 
@@ -3545,7 +3876,7 @@ aksiMulai = function()
     laps = V5.S.laps,
     maxRace = V5.S.maxRace,
     lap = {}, lapStart = {}, lapTimes = {}, bestLap = {}, armed = {},
-    curiga = {}, curigaT = {},
+    curiga = {}, curigaT = {}, cpPrev = {},
     rekorDicatat = false,
   }
 
@@ -3558,7 +3889,7 @@ aksiMulai = function()
   refreshUI()
   renderLeaderboard()
   renderHasil()
-  toast("Balapan disiapkan — daftar peserta dikirim ke chat (penunggu "
+  notif("Balapan disiapkan — daftar peserta dikirim ke chat (penunggu "
     .. V5.S.prep .. " detik, bisa dilewati)", Warna.Emas)
 
   local sesi = race
@@ -3580,9 +3911,9 @@ aksiMulai = function()
       if sesi.skipPrep then break end
       countdownBox.Text = tostring(sisa)
       if sisa == 30 then
-        kirimChat("⏱ 30 detik lagi — siapkan posisi!")
+        kirimChat("⏱ 30 detik lagi — siapkan posisi!", { prio = 1 })
       elseif sisa == 10 then
-        kirimChat("⏱ 10 detik lagi — ke garis start!")
+        kirimChat("⏱ 10 detik lagi — ke garis start!", { prio = 1 })
       end
       task.wait(1)
       sisa -= 1
@@ -3590,7 +3921,7 @@ aksiMulai = function()
     if race ~= sesi then countdownBox.Visible = false return end
 
     -- 3) Hitung mundur akhir: READY → 3, 2, 1 → GO
-    kirimChat("READY")
+    kirimChat("READY", { prio = 1 })
     for t = V5.S.countdown, 1, -1 do
       if race ~= sesi then countdownBox.Visible = false return end
       countdownBox.Text = tostring(t)
@@ -3600,7 +3931,7 @@ aksiMulai = function()
     if race ~= sesi then countdownBox.Visible = false return end
 
     -- GO: chat "1, 2, 3 Lesgooo" + buka dinding tabung + timer jalan
-    kirimChat("1, 2, 3 Lesgooo")
+    kirimChat("🚦 MULAI — 1, 2, 3 Lesgooo!", { prio = 1 })
     bukaDindingStart()
     sesi.t0 = os.clock()
     table.clear(prevRelMap)
@@ -3621,7 +3952,7 @@ end
 
 aksiSelesai = function()
   if state ~= "RACING" or not race then
-    toast("Tidak ada balapan yang sedang berjalan", Warna.Merah)
+    notif("Tidak ada balapan yang sedang berjalan", Warna.Merah)
     return
   end
   -- Sisa peserta yang belum finish ditandai DNF
@@ -3641,13 +3972,14 @@ aksiReset = function()
   table.clear(prevRelMap)
   table.clear(V5.dq)
   table.clear(V5.lastPos)
+  table.clear(V5.chat.antrian)
   countdownBox.Visible = false
   startDindingTerbuka = false
   rebuildSemua()  -- dinding tabung Start kembali tertutup
   refreshUI()
   renderLeaderboard()
   renderHasil()
-  toast("Sesi direset — koordinat titik lintasan tetap tersimpan", Warna.Biru)
+  notif("Sesi direset — koordinat titik lintasan tetap tersimpan", Warna.Biru)
 end
 
 local hapusSiap = false
@@ -3886,7 +4218,7 @@ end))
 track(btnVisibilitas.MouseButton1Click:Connect(function()
   setTitikTampil(not titikTampil)
   btnVisibilitas.Text = titikTampil and "TITIK DI MAP: TAMPIL" or "TITIK DI MAP: SEMBUNYI"
-  toast(titikTampil and "Titik ditampilkan di map" or "Titik disembunyikan dari map", Warna.Biru)
+  notif(titikTampil and "Titik ditampilkan di map" or "Titik disembunyikan dari map", Warna.Biru)
 end))
 
 -- Toggle host ikut balap sebagai peserta (Tab PESERTA)
@@ -3899,7 +4231,7 @@ track(btnHostIkut.MouseButton1Click:Connect(function()
   btnHostIkut.TextColor3 = hostIkutPeserta and Warna.Putih or teksUntuk(Warna.Item)
   if renderRoster then renderRoster() end
   if refreshUI then refreshUI() end
-  toast(hostIkutPeserta
+  notif(hostIkutPeserta
     and "Kamu ikut balapan sebagai peserta (masuk daftar & klasemen)"
     or "Kamu kembali menjadi panitia penuh (tidak dihitung pembalap)",
     hostIkutPeserta and Warna.Hijau or Warna.Biru)
@@ -3909,7 +4241,7 @@ end))
 track(tombolSalin.MouseButton1Click:Connect(function()
   local kode = kodeExport()
   if not kode then
-    toast("Gagal membuat kode lintasan", Warna.Merah)
+    notif("Gagal membuat kode lintasan", Warna.Merah)
     return
   end
   kotakKode.Text = kode
@@ -3924,9 +4256,9 @@ track(tombolSalin.MouseButton1Click:Connect(function()
     end
   end)
   if tersalin then
-    toast("Kode lintasan tersalin ke clipboard — tempel di perangkat lain", Warna.Hijau)
+    notif("Kode lintasan tersalin ke clipboard — tempel di perangkat lain", Warna.Hijau)
   else
-    toast("Clipboard tidak tersedia — salin manual teks di kotak", Warna.Oranye)
+    notif("Clipboard tidak tersedia — salin manual teks di kotak", Warna.Oranye)
   end
 end))
 
@@ -4068,6 +4400,7 @@ end))
 
 --// ================= PEMBERSIHAN SAAT EKSEKUSI ULANG / UNLOAD =================
 env.__FiturBalapCleanup = function()
+  V5.chat.mati = true
   for _, c in ipairs(allConnections) do
     pcall(function() c:Disconnect() end)
   end
@@ -4106,9 +4439,9 @@ aman("renderLintasan", V5.renderLintasan)
 aman("renderRekor", V5.renderRekor)
 aman("refreshUI", refreshUI)
 setTab(1)
-toast("FITUR BALAP v.5.0 (HOST) siap — [G] panel • Ctrl+Klik pasang titik • Auto-save ON", Warna.Emas)
+notif("FITUR BALAP v.6.0 (HOST) siap — semua notifikasi lewat chat • [G] panel • Auto-save ON")
 task.delay(2.5, function()
   if not (titik.start and titik.finish) then
-    toast("Tab TITIK: pilih mode START lalu Ctrl + Klik Kiri di tanah", Warna.Biru)
+    notif("Tab TITIK: pilih mode START lalu Ctrl + Klik Kiri di tanah")
   end
 end)
