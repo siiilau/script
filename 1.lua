@@ -159,7 +159,6 @@ local State = {
   BhopDir = nil,
   TeleportOn = false,
   PipeMode = "neon",
-  PipeSifat = "tanah",
   SortByDist = false,
   CloudCode = CFG.KODE_DEFAULT,
   CloudKind = "textdb",
@@ -185,9 +184,8 @@ end
 local Setters, Switches = {}, {}
 local setFeature, togglePanel, unloadScript, toast
 local syncNotify, unloadExtras, rejoin
-local refreshList, deleteAllTubes, saveCloud, importCloud, copyCodeNow, setPipeMode, applyModeAll, setSifat
+local refreshList, deleteAllTubes, saveCloud, importCloud, copyCodeNow, setPipeMode, applyModeAll
 local ModeDots = {}
-local SifatDots = {}
 local codeBox, listHolder, countLabel
 local Tubes = {}
 local draft, tubeFolder, previewFolder, nextTubeId
@@ -718,44 +716,6 @@ local function buildUI()
     end)
     return row
   end
-  local function buatSifatRow(parent, label, modeKey)
-    local row = buat("TextButton", {
-      BackgroundColor3 = Warna.AbuItem,
-      Size = UDim2.new(1, 0, 0, 30),
-      Text = "",
-      AutoButtonColor = false,
-      LayoutOrder = nextOrder(),
-    }, parent)
-    buat("UICorner", {CornerRadius = UDim.new(0, 8)}, row)
-    local dot = buat("Frame", {
-      AnchorPoint = Vector2.new(0, 0.5),
-      Position = UDim2.new(0, 12, 0.5, 0),
-      Size = UDim2.fromOffset(14, 14),
-      BackgroundColor3 = Warna.AbuTeks,
-      BorderSizePixel = 0,
-    }, row)
-    buat("UICorner", {CornerRadius = UDim.new(1, 0)}, dot)
-    buat("UIStroke", {Color = Warna.UnguMuda, Thickness = 1}, dot)
-    local lb = buat("TextLabel", {
-      BackgroundTransparency = 1,
-      Position = UDim2.new(0, 36, 0, 0),
-      Size = UDim2.new(1, -46, 1, 0),
-      FontFace = fnt("med"),
-      TextSize = 13,
-      TextColor3 = Warna.TeksGelap,
-      TextXAlignment = Enum.TextXAlignment.Left,
-      Text = label,
-    }, row)
-    SifatDots[modeKey] = function(active)
-      dot.BackgroundColor3 = active and Warna.Ungu or Warna.AbuTeks
-      lb.TextColor3 = active and Warna.TeksGelap or Warna.AbuTeks
-    end
-    row.MouseButton1Click:Connect(function()
-      ripple(row, Warna.Putih)
-      setSifat(modeKey)
-    end)
-    return row
-  end
   local function buatSliderRow(parent, labelText, minVal, maxVal, defaultVal, onChange)
     local row = buat("Frame", {
       BackgroundColor3 = Warna.AbuItem,
@@ -940,9 +900,6 @@ local function buildUI()
   buatHeader(scrollTabung, "Mode Warna")
   buatModeRow(scrollTabung, "Neon Lembut", "neon")
   buatModeRow(scrollTabung, "Transparan (Es)", "transparan")
-  buatHeader(scrollTabung, "Sifat Tabung")
-  buatSifatRow(scrollTabung, "Tabung (Injak + Panjat)", "panjat")
-  buatSifatRow(scrollTabung, "Tanah (Injak Saja)", "tanah")
   local kontenSistem = buat("Frame", {
     Position = UDim2.new(0, 0, 0, 80),
     Size = UDim2.new(1, 0, 1, -110),
@@ -1047,15 +1004,13 @@ local function buildUI()
     .. "permukaan tempat menempel (menempel di es -> tabung licin es), dan arah\n"
     .. "licinnya sama persis mengikuti kemiringan permukaan yang kamu tarik.\n"
     .. "Tabung licin ditandai di daftar; geser tabung = licin dihitung ulang.\n"
-    .. "Sifat Tabung 2 MODE di tab TABUNG (berlaku juga ke semua tabung):\n"
-    .. "Tabung (Injak + Panjat) -> bisa diinjak di atasnya + bisa dipanjat\n"
-    .. "di sisi sampingnya (naik/turun otomatis). Tanah (Injak Saja) ->\n"
-    .. "hanya bisa diinjak; sisi samping terbaca tembok dan TIDAK bisa\n"
-    .. "dipanjat. Default: Tanah.\n"
+    .. "Tabung HANYA bisa diinjak dari ATAS (berdiri, jalan, lompat di\n"
+    .. "permukaan atasnya). Sisi samping terbaca tembok solid: mendorong\n"
+    .. "dari samping tidak memanjat apa pun, tanpa kolider tak terlihat.\n"
     .. "Teleport ke Tabung: nyalakan toggle di tab TABUNG, lalu klik tabung di\n"
     .. "daftar untuk langsung pindah ke titik terdekatnya.\n"
     .. "Tabung fleksibel client-side: bisa diinjak, hilang saat ganti server —\n"
-    .. "kode default isi otomatis dimuat; Cloud Save menyimpan licin + panjat.")
+    .. "kode default isi otomatis dimuat; Cloud Save menyimpan licinnya juga.")
   buatHeader(scrollInfo, "Info")
   do
     local userTeks = "User: " .. tostring(LocalPlayer.Name) .. " (" .. tostring(LocalPlayer.DisplayName) .. ")\n"
@@ -1373,41 +1328,6 @@ local function initLogic()
       t.ciList[#t.ciList + 1] = it.ci
       partToTube[p] = t
     end
-    if t.panjat then
-      local off = (CFG.THICK + 0.04 - CFG.THICK * 0.56) * 0.5
-      for _, it in ipairs(items) do
-        if it.kind == "cyl" then
-          local function buatClimb(mid, hadap)
-            local c = Instance.new("Part")
-            c.Size = Vector3.new(it.len + 0.3, CFG.THICK, CFG.THICK * 0.56)
-            c.CFrame = CFrame.lookAt(mid, mid + hadap)
-            c.Anchored = true
-            c.CanCollide = true
-            c.CanQuery = false
-            c.CanTouch = false
-            c.CastShadow = false
-            c.Transparency = 1
-            c.TopSurface = Enum.SurfaceType.Smooth
-            c.BottomSurface = Enum.SurfaceType.Smooth
-            c.FrontSurface = Enum.SurfaceType.Hinge
-            c.Name = "IcePipeClimb"
-            c.Parent = tubeFolder
-            table.insert(t.climb, c)
-          end
-          if t.wallMode and t.normal then
-            local mid = it.cf.Position + t.normal * off
-            buatClimb(mid, t.normal)
-          else
-            local axis = it.cf.RightVector
-            local perp = Vector3.yAxis:Cross(axis)
-            if perp.Magnitude < 0.01 then perp = Vector3.xAxis else perp = perp.Unit end
-            for _, s in ipairs({ 1, -1 }) do
-              buatClimb(it.cf.Position + perp * s * off, perp * s)
-            end
-          end
-        end
-      end
-    end
   end
   applyModeAll = function()
     for _, t in ipairs(Tubes) do
@@ -1426,34 +1346,6 @@ local function initLogic()
     for key, fn in pairs(ModeDots) do fn(key == m) end
     applyModeAll()
     toast("Mode warna: " .. (m == "neon" and "Neon Lembut" or "Transparan (Es)"), Warna.Ungu)
-  end
-  setSifat = function(m)
-    if m ~= "tanah" and m ~= "panjat" then return end
-    State.PipeSifat = m
-    for key, fn in pairs(SifatDots) do fn(key == m) end
-    for _, t in ipairs(Tubes) do
-      local baru = (m == "panjat")
-      if t.panjat ~= baru then
-        for _, p in ipairs(t.climb) do
-          pcall(function() p:Destroy() end)
-        end
-        t.climb = {}
-        if baru then
-          for _, p in ipairs(t.parts) do
-            partToTube[p] = nil
-            pcall(function() p:Destroy() end)
-          end
-          t.parts = {}
-          t.ciList = {}
-          t.panjat = true
-          renderFinal(t, pathGeometry(t.points))
-        else
-          t.panjat = false
-        end
-      end
-    end
-    refreshList()
-    toast("Sifat tabung: " .. (m == "panjat" and "Tabung (injak + panjat)" or "Tanah (injak saja)"), Warna.Ungu)
   end
   local previewPool = {cyl = {}, ball = {}}
   local function poolGet(kind, i)
@@ -1538,20 +1430,18 @@ local function initLogic()
     end
     renderPreview(draft.items, draft.ok)
   end
-  local function createTubeFromPoints(pts, mode, wallMode, normal, phys, panjat)
+  local function createTubeFromPoints(pts, mode, wallMode, normal, phys)
     if #Tubes >= CFG.MAX_TUBES then return nil end
     local t = {
       id = nextTubeId,
       name = "Tabung #" .. tostring(nextTubeId),
       points = pts,
       parts = {},
-      climb = {},
       ciList = {},
       mode = (mode == "transparan") and "transparan" or "neon",
       wallMode = wallMode and true or false,
       normal = normal,
       phys = phys,
-      panjat = panjat and true or false,
     }
     nextTubeId += 1
     renderFinal(t, pathGeometry(pts))
@@ -1561,9 +1451,6 @@ local function initLogic()
   local function deleteTube(t)
     for _, p in ipairs(t.parts) do
       partToTube[p] = nil
-      pcall(function() p:Destroy() end)
-    end
-    for _, p in ipairs(t.climb) do
       pcall(function() p:Destroy() end)
     end
     for i, tt in ipairs(Tubes) do
@@ -1582,9 +1469,6 @@ local function initLogic()
         partToTube[p] = nil
         pcall(function() p:Destroy() end)
       end
-      for _, p in ipairs(t.climb) do
-        pcall(function() p:Destroy() end)
-      end
     end
     table.clear(Tubes)
     table.clear(partToTube)
@@ -1601,14 +1485,13 @@ local function initLogic()
       toast("Dibatalkan: permukaan tidak sah (tidak boleh melayang)", Warna.Merah)
       return
     end
-    local t = createTubeFromPoints(d.points, State.PipeMode, d.anchorWall, d.anchorNormal, d.phys, State.PipeSifat == "panjat")
+    local t = createTubeFromPoints(d.points, State.PipeMode, d.anchorWall, d.anchorNormal, d.phys)
     if not t then
       toast("Maksimum " .. CFG.MAX_TUBES .. " tabung tercapai", Warna.Merah)
       return
     end
     local extraTeks = ""
     if t.phys and t.phys.licin then extraTeks = extraTeks .. " · licin ikut permukaan" end
-    if t.panjat then extraTeks = extraTeks .. " · bisa dipanjat" end
     toast(t.name .. " — " .. fmt1(d.len or 0) .. " stud" .. extraTeks, Warna.Hijau)
     refreshList()
   end
@@ -1625,11 +1508,7 @@ local function initLogic()
       partToTube[p] = nil
       pcall(function() p:Destroy() end)
     end
-    for _, p in ipairs(t.climb) do
-      pcall(function() p:Destroy() end)
-    end
     t.parts = {}
-    t.climb = {}
     t.ciList = {}
     t.points = d.points
     local hitBaru
@@ -1640,7 +1519,6 @@ local function initLogic()
     end
     if hitBaru then
       t.phys = propsDariPermukaan(hitBaru.Instance, hitBaru.Material)
-      t.panjat = (State.PipeSifat == "panjat")
     end
     renderFinal(t, pathGeometry(d.points))
     refreshList()
@@ -1906,7 +1784,7 @@ local function initLogic()
           round2(t.phys.ew or 1),
         }
       end
-      table.insert(out.tubes, {m = t.mode, w = t.wallMode and 1 or 0, n = n, f = f, c = t.panjat and 1 or 0, p = pts})
+      table.insert(out.tubes, {m = t.mode, w = t.wallMode and 1 or 0, n = n, f = f, p = pts})
     end
     return HttpService:JSONEncode(out)
   end
@@ -2061,8 +1939,7 @@ local function initLogic()
             if sudahAda[key] then
               dup += 1
             else
-              local panjat = (rt.c == 1)
-              local t = createTubeFromPoints(final, rt.m, rt.w == 1, nrm, phys, panjat)
+              local t = createTubeFromPoints(final, rt.m, rt.w == 1, nrm, phys)
               if t then
                 sudahAda[key] = true
                 n += 1
@@ -2172,9 +2049,6 @@ local function initLogic()
       }, row)
       buat("UICorner", {CornerRadius = UDim.new(0, 6)}, chip)
       local extra = (t.phys and t.phys.licin) and " · licin" or ""
-      if t.panjat then
-        extra = extra .. " · panjat"
-      end
       if State.TeleportOn then
         extra = extra .. " · klik = TP"
       end
@@ -2270,7 +2144,6 @@ local function initLogic()
     end
   end)
   for key, fn in pairs(ModeDots) do fn(key == State.PipeMode) end
-  for key, fn in pairs(SifatDots) do fn(key == State.PipeSifat) end
   refreshList()
   setTab(1)
   if #Tubes == 0 and State.CloudCode and State.CloudCode ~= "" then
