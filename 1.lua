@@ -1074,6 +1074,12 @@ local function initLogic()
   raySnapParams = RaycastParams.new()
   raySnapParams.FilterType = Enum.RaycastFilterType.Exclude
   raySnapParams.IgnoreWater = true
+  local rayBacaTabung = false
+  pcall(function()
+    rayCursorParams.RespectCanCollide = true
+    rayBacaTabung = (rayCursorParams.RespectCanCollide == true)
+    raySnapParams.RespectCanCollide = true
+  end)
   local function updateRayFilters()
     local c = getChar()
     if c then
@@ -1307,7 +1313,7 @@ local function initLogic()
       p.Anchored = true
       p.CanCollide = true
       p.CanTouch = false
-      p.CanQuery = true
+      p.CanQuery = not rayBacaTabung
       p.CastShadow = false
       p.TopSurface = Enum.SurfaceType.Smooth
       p.BottomSurface = Enum.SurfaceType.Smooth
