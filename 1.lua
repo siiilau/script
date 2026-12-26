@@ -47,6 +47,7 @@ local CFG = {
   CLICK_WINDOW = 0.35,
   SPEED_MULTIPLIER = 1.0,
   SWIM_BONUS       = 1.025,
+  SLT_SWIM_BONUS   = 1.08,
   MOON_TURN_MAX = 12, MOON_SMOOTH = 10,
   SLT_WAKTU = 0.25, SLT_DOT = 7, SLT_DOT_Y = 0.60,
   BHOP_MIN_MOVE = 0.05,
@@ -158,7 +159,7 @@ local State = {
   BhopOn = false,
   BhopDir = nil,
   TeleportOn = false,
-  PipeMode = "neon",
+  PipeMode = "transparan", -- default tabung: Transparan (Es), bisa diganti di Mode Warna
   SortByDist = false,
   CloudCode = CFG.KODE_DEFAULT,
   CloudKind = "textdb",
@@ -868,6 +869,7 @@ local function buildUI()
     TextSize = 12,
     TextColor3 = Warna.TeksGelap,
     TextXAlignment = Enum.TextXAlignment.Left,
+    TextTruncate = Enum.TextTruncate.AtEnd,
     Text = "0 tabung aktif",
   }, duo)
   local refreshBtn = buat("TextButton", {
@@ -884,10 +886,23 @@ local function buildUI()
   refreshBtn.MouseButton1Click:Connect(function()
     ripple(refreshBtn, Warna.Putih)
     State.SortByDist = true
-    if refreshList then refreshList() end
+    if refreshList then refreshList(true) end
     toast("Daftar diurutkan dari jarak terdekat", Warna.Biru)
   end)
   buatToggleRow(scrollTabung, "Teleport ke Tabung", "TP", "Teleport")
+  buat("TextLabel", {
+    BackgroundTransparency = 1,
+    Size = UDim2.new(1, 0, 0, 26),
+    FontFace = fnt("reg"),
+    TextSize = 10,
+    TextColor3 = Warna.AbuTeks,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextYAlignment = Enum.TextYAlignment.Top,
+    TextWrapped = true,
+    Text = "Tiap tabung punya tombol Rename · TP · Sisip · Hapus. Tabung baru selalu "
+      .. "muncul paling atas; Sisip = tabung berikutnya masuk setelah baris itu.",
+    LayoutOrder = nextOrder(),
+  }, scrollTabung)
   listHolder = buat("Frame", {
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
@@ -994,6 +1009,8 @@ local function buildUI()
     .. "Lompatan otomatis tetap spam saat menapak.\n"
     .. "R = Hide Player — sembunyikan semua pemain lain + kendaraan dekat\n"
     .. "(hanya di layar kamu; R lagi untuk mengembalikan)\n"
+    .. "Shiftlock Tengah + berenang = speed × 1,08 (dihitung ulang dari speed dasar\n"
+    .. "server, tidak menumpuk; kembali normal saat salah satu kondisi lepas)\n"
     .. "Catatan: Tengah & Moonwalk saling menonaktifkan, dan mati otomatis saat mati/respawn")
   buatHeader(scrollInfo, "Visual & Part")
   buatInfoCard(scrollInfo,
@@ -1008,9 +1025,14 @@ local function buildUI()
     .. "permukaan atasnya). Sisi samping terbaca tembok solid: mendorong\n"
     .. "dari samping tidak memanjat apa pun, tanpa kolider tak terlihat.\n"
     .. "Teleport ke Tabung: nyalakan toggle di tab TABUNG, lalu klik tabung di\n"
-    .. "daftar untuk langsung pindah ke titik terdekatnya.\n"
+    .. "daftar untuk langsung pindah ke titik terdekatnya. Tiap baris tabung juga\n"
+    .. "punya tombol sendiri: Rename (nama manual, aman dari Refresh), TP (langsung\n"
+    .. "teleport), Sisip (tabung berikutnya masuk setelah baris itu) dan Hapus\n"
+    .. "(nomor setelahnya menyusun ulang otomatis).\n"
     .. "Tabung fleksibel client-side: bisa diinjak, hilang saat ganti server —\n"
-    .. "kode default isi otomatis dimuat; Cloud Save menyimpan licinnya juga.")
+    .. "kode default isi otomatis dimuat; Cloud Save menyimpan licinnya juga.\n"
+    .. "Tampilan default tabung: Transparan (Es), ganti kapan saja lewat Mode Warna\n"
+    .. "(tabung yang tersimpan sebagai Neon tetap Neon saat diimpor ulang).")
   buatHeader(scrollInfo, "Info")
   do
     local userTeks = "User: " .. tostring(LocalPlayer.Name) .. " (" .. tostring(LocalPlayer.DisplayName) .. ")\n"
@@ -1441,20 +1463,37 @@ local function initLogic()
     local t = {
       id = nextTubeId,
       name = "Tabung #" .. tostring(nextTubeId),
+      customName = nil, -- nama manual (Rename); identitas asli tetap id + referensi objek
       points = pts,
       parts = {},
       ciList = {},
-      mode = (mode == "transparan") and "transparan" or "neon",
+      mode = (mode == "neon") and "neon" or "transparan", -- default: Transparan (Es)
       wallMode = wallMode and true or false,
       normal = normal,
       phys = phys,
     }
     nextTubeId += 1
     renderFinal(t, pathGeometry(pts))
-    table.insert(Tubes, t)
+    -- Mode penambahan: tabung terbaru langsung paling atas (pengecualian: sedang
+    -- menyisip lewat tombol Sisip -> memakai posisi yang dipilih, sekali pakai).
+    local pos = State.InsertAtPos
+    State.InsertAtPos = nil
+    if type(pos) ~= "number" or pos < 1 then pos = 1 end
+    if pos > #Tubes + 1 then pos = #Tubes + 1 end
+    table.insert(Tubes, pos, t)
     return t
   end
+  -- Nama tampil = nama manual (jika ada) > nomor urut otomatis berdasarkan
+  -- posisi daftar SAAT INI. Nomor urut bukan identitas; identitas = id + objek.
+  local function tubeNamaTampil(t)
+    if t.customName and t.customName ~= "" then
+      return t.customName
+    end
+    local pos = table.find(Tubes, t) or 0
+    return "Tabung " .. tostring(pos)
+  end
   local function deleteTube(t)
+    local namaTampil = tubeNamaTampil(t)
     for _, p in ipairs(t.parts) do
       partToTube[p] = nil
       pcall(function() p:Destroy() end)
@@ -1465,8 +1504,8 @@ local function initLogic()
         break
       end
     end
-    refreshList()
-    toast(t.name .. " dihapus", Warna.Merah)
+    refreshList() -- penomoran otomatis menyusun ulang, tidak ada nomor kosong
+    toast(namaTampil .. " dihapus", Warna.Merah)
   end
   deleteAllTubes = function()
     local n = #Tubes
@@ -1478,6 +1517,7 @@ local function initLogic()
     end
     table.clear(Tubes)
     table.clear(partToTube)
+    State.InsertAtPos = nil
     refreshList()
     if n > 0 then
       toast(n .. " tabung dihapus semua", Warna.Merah)
@@ -1498,7 +1538,7 @@ local function initLogic()
     end
     local extraTeks = ""
     if t.phys and t.phys.licin then extraTeks = extraTeks .. " · licin ikut permukaan" end
-    toast(t.name .. " — " .. fmt1(d.len or 0) .. " stud" .. extraTeks, Warna.Hijau)
+    toast(tubeNamaTampil(t) .. " — " .. fmt1(d.len or 0) .. " stud" .. extraTeks, Warna.Hijau)
     refreshList()
   end
   local function finalizeMove()
@@ -1528,7 +1568,7 @@ local function initLogic()
     end
     renderFinal(t, pathGeometry(d.points))
     refreshList()
-    toast(t.name .. " dipindah", Warna.Hijau)
+    toast(tubeNamaTampil(t) .. " dipindah", Warna.Hijau)
   end
   local lastClickT, lastClickTube = 0, nil
   catat(UserInputService.InputBegan:Connect(function(input, gameProcessed)
@@ -1771,7 +1811,7 @@ local function initLogic()
     end
   end
   local function serializeTubes()
-    local out = {v = 2, app = "icepipe", tubes = {}}
+    local out = {v = 3, app = "icepipe", tubes = {}}
     for _, t in ipairs(Tubes) do
       local pts = {}
       for _, p in ipairs(t.points) do
@@ -1790,7 +1830,11 @@ local function initLogic()
           round2(t.phys.ew or 1),
         }
       end
-      table.insert(out.tubes, {m = t.mode, w = t.wallMode and 1 or 0, n = n, f = f, p = pts})
+      local ent = {m = t.mode, w = t.wallMode and 1 or 0, n = n, f = f, p = pts}
+      if t.customName and t.customName ~= "" then
+        ent.cn = t.customName -- nama manual ikut tersimpan di cloud
+      end
+      table.insert(out.tubes, ent)
     end
     return HttpService:JSONEncode(out)
   end
@@ -1947,6 +1991,12 @@ local function initLogic()
             else
               local t = createTubeFromPoints(final, rt.m, rt.w == 1, nrm, phys)
               if t then
+                if type(rt.cn) == "string" then
+                  local cn = rt.cn:gsub("[\r\n]+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+                  if #cn > 0 and #cn <= 60 then
+                    t.customName = cn -- nama manual tetap terikat objek ini
+                  end
+                end
                 sudahAda[key] = true
                 n += 1
               end
@@ -1982,6 +2032,34 @@ local function initLogic()
     end
     return best
   end
+  -- MODE REFRESH: urutkan daftar berdasarkan jarak pemain saat ini
+  -- (terdekat -> terjauh). Hanya mengubah URUTAN: identitas, referensi objek,
+  -- dan nama manual tidak disentuh, tidak ada tabung yang hilang/ganda.
+  local function sortTubesByDistance()
+    local c = getChar()
+    local hrp = c and c:FindFirstChild("HumanoidRootPart")
+    if not hrp then return false end
+    local entries = {}
+    for _, t in ipairs(Tubes) do
+      entries[#entries + 1] = {t = t, d = tubeDistance(t)}
+    end
+    table.sort(entries, function(a, b)
+      local da = a.d or math.huge
+      local db = b.d or math.huge
+      if da == db then return (a.t.id or 0) < (b.t.id or 0) end
+      return da < db
+    end)
+    local urutanBaru = {}
+    for _, e in ipairs(entries) do
+      urutanBaru[#urutanBaru + 1] = e.t
+    end
+    if #urutanBaru ~= #Tubes then return false end
+    table.clear(Tubes)
+    for _, t in ipairs(urutanBaru) do
+      Tubes[#Tubes + 1] = t
+    end
+    return true
+  end
   local function teleportKeTabung(t)
     local char = getChar()
     local hrp = char and char:FindFirstChild("HumanoidRootPart")
@@ -1996,9 +2074,20 @@ local function initLogic()
     end
     best = best or t.points[1]
     hrp.CFrame = CFrame.new(best + Vector3.new(0, 4, 0))
-    toast("Teleport ke " .. t.name, Warna.Hijau)
+    toast("Teleport ke " .. tubeNamaTampil(t), Warna.Hijau)
   end
-  refreshList = function()
+  refreshList = function(sortByDist)
+    -- sortByDist = true HANYA dari tombol "Refresh Jarak": urutkan ulang
+    -- berdasarkan jarak pemain terbaru (mode refresh). Pemanggilan lain
+    -- (tambah / sisip / hapus / pindah / rename / impor) hanya membangun
+    -- ulang baris: penomoran otomatis mengikuti posisi daftar terbaru,
+    -- urutan relatif tabung lama dipertahankan, tidak ada yang dicampur.
+    if sortByDist then
+      State.InsertAtPos = nil -- jangan campur mode sisip dengan mode jarak
+      if not sortTubesByDistance() then
+        toast("Posisi karakter belum siap — urutan tidak berubah", Warna.Kuning)
+      end
+    end
     if not listHolder then return end
     for _, c in ipairs(listHolder:GetChildren()) do
       if c:IsA("Frame") or c:IsA("TextButton") then c:Destroy() end
@@ -2007,27 +2096,29 @@ local function initLogic()
     for _, t in ipairs(Tubes) do
       entries[#entries + 1] = {t = t, dist = tubeDistance(t)}
     end
-    if State.SortByDist then
-      table.sort(entries, function(a, b)
-        local da = a.dist or math.huge
-        local db = b.dist or math.huge
-        return da < db
-      end)
-    end
     for idx, e in ipairs(entries) do
       local t = e.t
-      local row = buat("TextButton", {
+      -- Prioritas nama: nama manual > nama otomatis "Tabung <nomor urut>".
+      -- Nomor urut selalu 1..N tanpa duplikat/terlewat karena = posisi baris.
+      local tampil = (t.customName and t.customName ~= "")
+        and t.customName or ("Tabung " .. tostring(idx))
+      local item = buat("Frame", {
         BackgroundColor3 = State.TeleportOn and Warna.HijauMuda or Warna.AbuItem,
+        Size = UDim2.new(1, 0, 0, 64),
+        BorderSizePixel = 0,
+        LayoutOrder = idx,
+      }, listHolder)
+      buat("UICorner", {CornerRadius = UDim.new(0, 8)}, item)
+      local rowTop = buat("TextButton", {
+        BackgroundTransparency = 1,
         Size = UDim2.new(1, 0, 0, 38),
         BorderSizePixel = 0,
         AutoButtonColor = false,
         Text = "",
-        LayoutOrder = idx,
-      }, listHolder)
-      buat("UICorner", {CornerRadius = UDim.new(0, 8)}, row)
-      row.MouseButton1Click:Connect(function()
+      }, item)
+      rowTop.MouseButton1Click:Connect(function()
         if State.TeleportOn then
-          teleportKeTabung(t)
+          teleportKeTabung(t) -- memakai referensi objek tabung, bukan nomor urut
         else
           toast("Nyalakan toggle 'Teleport ke Tabung' dulu", Warna.Kuning)
         end
@@ -2041,8 +2132,8 @@ local function initLogic()
         TextColor3 = Warna.TeksGelap,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
-        Text = t.name,
-      }, row)
+        Text = tampil,
+      }, rowTop)
       local distTeks = e.dist and (fmt1(e.dist) .. " stud") or "—"
       local chip = buat("TextLabel", {
         BackgroundColor3 = Warna.Card2,
@@ -2052,7 +2143,7 @@ local function initLogic()
         TextSize = 10,
         TextColor3 = Warna.BiruMuda,
         Text = "jarak " .. distTeks,
-      }, row)
+      }, rowTop)
       buat("UICorner", {CornerRadius = UDim.new(0, 6)}, chip)
       local extra = (t.phys and t.phys.licin) and " · licin" or ""
       if State.TeleportOn then
@@ -2067,13 +2158,97 @@ local function initLogic()
         TextColor3 = Warna.AbuTeks,
         TextXAlignment = Enum.TextXAlignment.Left,
         TextTruncate = Enum.TextTruncate.AtEnd,
-        Text = fmt1(pathLength(t.points)) .. " stud · " .. tostring(#t.points - 1) .. " segmen · "
+        Text = "#" .. tostring(idx) .. " · " .. fmt1(pathLength(t.points)) .. " stud · "
+          .. tostring(#t.points - 1) .. " segmen · "
           .. (t.mode == "neon" and "Neon Lembut" or "Transparan")
           .. (t.wallMode and " · dinding" or " · tanah") .. extra,
-      }, row)
+      }, rowTop)
+      local strip = buat("Frame", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 0, 0, 40),
+        Size = UDim2.new(1, 0, 0, 22),
+        BorderSizePixel = 0,
+      }, item)
+      local function tombolKecil(teks, x, lebar, warna, cb)
+        local b = buat("TextButton", {
+          Position = UDim2.new(0, x, 0, 1),
+          Size = UDim2.new(0, lebar, 1, -2),
+          BackgroundColor3 = warna,
+          BorderSizePixel = 0,
+          FontFace = fnt("bold"),
+          TextSize = 11,
+          TextColor3 = Warna.Putih,
+          Text = teks,
+          AutoButtonColor = false,
+        }, strip)
+        buat("UICorner", {CornerRadius = UDim.new(0, 6)}, b)
+        b.MouseButton1Click:Connect(function()
+          ripple(b, Warna.Putih)
+          cb()
+        end)
+        return b
+      end
+      -- A. RENAME: nama manual disimpan di objek tabung (bukan di nomor urut),
+      --    jadi tetap menempel pada tabung yang benar walau daftar berubah.
+      tombolKecil("Rename", 6, 62, Warna.Biru, function()
+        if rowTop:FindFirstChild("NamaEdit") then return end
+        local box = buat("TextBox", {
+          Name = "NamaEdit",
+          Position = UDim2.new(0, 10, 0, 3),
+          Size = UDim2.new(1, -200, 0, 16),
+          BackgroundColor3 = Warna.Putih,
+          BorderSizePixel = 0,
+          FontFace = fnt("bold"),
+          TextSize = 12,
+          TextColor3 = Warna.TeksGelap,
+          Text = tampil,
+          ClearTextOnFocus = false,
+          TextTruncate = Enum.TextTruncate.AtEnd,
+          TextXAlignment = Enum.TextXAlignment.Left,
+        }, rowTop)
+        buat("UICorner", {CornerRadius = UDim.new(0, 4)}, box)
+        box:CaptureFocus()
+        box.FocusLost:Connect(function()
+          local teks = tostring(box.Text or "")
+          teks = teks:gsub("[\r\n]+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+          if teks == "" then
+            if t.customName then
+              t.customName = nil
+              toast("Nama manual dihapus — kembali ke nama otomatis", Warna.Kuning)
+            end
+          elseif #teks > 60 then
+            toast("Nama terlalu panjang (maks 60 karakter)", Warna.Merah)
+          elseif teks ~= tampil then
+            t.customName = teks
+            toast("Nama tabung diubah: " .. teks, Warna.Hijau)
+          end
+          if refreshList then refreshList() end
+        end)
+      end)
+      -- B. TP: langsung ke tabung ini; target = referensi objek, tetap benar
+      --    meski urutan daftar berubah (refresh / tambah / hapus).
+      tombolKecil("TP", 72, 40, Warna.Hijau, function()
+        teleportKeTabung(t)
+      end)
+      -- C. SISIP: tabung berikutnya masuk tepat setelah baris ini (sekali pakai);
+      --    tabung lama di posisi tersebut otomatis bergeser satu nomor ke bawah.
+      tombolKecil("Sisip", 116, 54, Warna.Ungu, function()
+        State.InsertAtPos = idx + 1
+        if refreshList then refreshList() end
+        toast("Tabung baru berikutnya disisipkan di posisi " .. tostring(idx + 1)
+          .. " (setelah " .. tampil .. ")", Warna.Ungu)
+      end)
+      -- D. DELETE: hanya tabung ini yang dihapus; nomor setelahnya menyusun
+      --    ulang otomatis, tabung lain tidak tersentuh.
+      tombolKecil("Hapus", 174, 60, Warna.Merah, function()
+        deleteTube(t)
+      end)
     end
     if countLabel then
       countLabel.Text = tostring(#Tubes) .. " tabung aktif"
+        .. (State.InsertAtPos
+            and (" · sisip berikutnya di pos " .. tostring(State.InsertAtPos))
+            or "")
     end
   end
   local function minimizeGui()
@@ -2192,6 +2367,13 @@ local function initSilau()
     speedOriginalOnUnload = speedSource
     local base = speedSource
     if State.KatakOn and State.IsSwimming then base = base * CFG.SWIM_BONUS end
+    -- Bonus 8% HANYA saat Shiftlock Tengah aktif DAN sedang berenang:
+    --   speed akhir = (speed dasar server, termasuk bonus item/boost yang
+    --   sudah dihitung server di dalamnya) × 1,08
+    -- Selalu dihitung ulang DARI speedSource (bukan dari hasil sebelumnya)
+    -- supaya multiplier tidak menumpuk setiap frame, dan otomatis kembali
+    -- normal saat salah satu kondisi lepas.
+    if State.TengahOn and State.IsSwimming then base = base * CFG.SLT_SWIM_BONUS end
     local target = base * CFG.SPEED_MULTIPLIER
     hum.WalkSpeed = target
     speedApplied = target
