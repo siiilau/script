@@ -1161,7 +1161,7 @@ local function buildUI()
     kecil("MUAT", Warna.Hijau2, -114, function() muatSlot(slotKey) end)
     kecil("SALIN", Warna.Biru, -56, function() salinKodeSlot(slotKey) end)
     SlotRefresh[slotKey] = function()
-      kodeLb.Text = tostring(State["Kode" .. slotKey] or "(kosong)")
+      kodeLb.Text = tostring(State["Kode" .. slotKey] or "(es-prjg-j9me)")
     end
     SlotRefresh[slotKey]()
   end
