@@ -52,7 +52,8 @@ local CFG = {
   SLT_WAKTU = 0.25, SLT_DOT = 7, SLT_DOT_Y = 0.60,
   BHOP_MIN_MOVE = 0.05,
   SLIP_LICIN    = 0.06,
-  KODE_DEFAULT  = "es-prjg-j9me",
+  KODE_DEFAULT  = "es-prjg-j9me",   -- kode simpanan #1 -> SIMPANAN A
+  KODE_DEFAULT_B = "es-qj46-f67t",  -- kode simpanan #2 -> SIMPANAN B
   KODE_FILE     = "icepipe_kode.txt",  -- file lama, dimigrasi ke slot A
   KODE_FILE_A   = "icepipe_kode_a.txt",
   KODE_FILE_B   = "icepipe_kode_b.txt",
@@ -197,6 +198,9 @@ do
   if not State.KodeA then
     State.KodeA = CFG.KODE_DEFAULT -- kode lama jadi SIMPANAN A awal
   end
+  if not State.KodeB then
+    State.KodeB = CFG.KODE_DEFAULT_B -- kode simpanan #2 jadi SIMPANAN B awal
+  end
 end
 local Setters, Switches = {}, {}
 local setFeature, togglePanel, unloadScript, toast
@@ -211,6 +215,21 @@ local codeBox, listHolder, countLabel
 -- [EMOTE] UI + state — fitur disalin dari xxxfitursantaikeempat.lua
 local kontenEmote, scrollEmote, emoteList, emoteSearch, emoteStatus, emoteLoopBtn
 local stopAbsoluteEmote, playEmoteSlot, setEmoteLoop, emoteStatusSet, refreshEmoteList
+-- [AKS] UI + state — tab AKSESORIS (aksesoris bisa ditumpuk)
+local kontenAksesoris, scrollAksesoris, aksList, aksStatus, aksAutoBtn
+local lepasSemuaAksesoris, aksStatusSet, refreshAksesorisList, pasangUlangAksesoris
+local AKS_DATA = {
+  { nama = "8-Bit Royal Crown", id = 10159600649 },
+  { nama = "Fiery Horns",       id = 215718515 },
+  { nama = "Frozen Horns",      id = 74891470 },
+  { nama = "The Null Star",     id = 74457178768653 },
+  { nama = "Poisoned Horns",    id = 1744060292 },
+  { nama = "8-Bit HP Bar",      id = 10159610478 },
+  { nama = "8-Bit Roblox Coin", id = 10159622004 },
+  { nama = "8-Bit Tabby Cat",   id = 10159617728 },
+}
+local aksAktif, aksTemplate, aksTerpasang = {}, {}, {}
+local aksAuto = true
 local EMOTE_TRACK, EMOTE_ANIMATION, EMOTE_STARTING_UNTIL = nil, nil, 0
 local EMOTE_LOOP = true
 local lastEmoteAbsolute = nil
@@ -237,6 +256,70 @@ local EMOTE_TERPILIH = {
   { nama = "Tangan di Pinggang", id = 71307846281220 },
   { nama = "Gelendotan Manja", id = 111905350924281 },
   { nama = "Melayang Hantu", id = 112082806790047 },
+  -- === 58 EMOTE TAMBAHAN — kategori: Pose / Duduk / Rebahan / Goyang / Tantrum ===
+  -- Pose & Gaya
+  { nama = "Sukuna Aura Farming", id = 92116889798388, cat = "Pose" },
+  { nama = "Chill Guy Pose", id = 101634813744727, cat = "Pose" },
+  { nama = "Haute Couture Pose", id = 71458264048869, cat = "Pose" },
+  { nama = "Lowkey Aura Wall Lean", id = 100908951791687, cat = "Pose" },
+  { nama = "Crossed Arms Aura", id = 98356231779709, cat = "Pose" },
+  { nama = "Hands In Pocket Pose", id = 111312116758565, cat = "Pose" },
+  { nama = "Hands in Pocket Wall Lean", id = 115278660723380, cat = "Pose" },
+  { nama = "Aura Car Lean Pose", id = 110185396738166, cat = "Pose" },
+  { nama = "Stylish King Pose", id = 139518154452057, cat = "Pose" },
+  { nama = "Good Boy Pose", id = 105597232094834, cat = "Pose" },
+  { nama = "Gojo Honored One Floating", id = 89867999013500, cat = "Pose" },
+  { nama = "Endless Levitating Aura", id = 78584973519852, cat = "Pose" },
+  { nama = "Crossed Arms Floating", id = 111974169586488, cat = "Pose" },
+  { nama = "Nonchalant Floating", id = 125673560857997, cat = "Pose" },
+  { nama = "Crossed Legs Flying Pose", id = 134999222175891, cat = "Pose" },
+  { nama = "Floating in Space Spin", id = 95129498282279, cat = "Pose" },
+  { nama = "Angelic Goddess Floating", id = 136315445078329, cat = "Pose" },
+  { nama = "Cute Kawaii Posing", id = 94064805002669, cat = "Pose" },
+  { nama = "BADDIE Mirror Pose", id = 74296223270586, cat = "Pose" },
+  { nama = "Kawaii Idol Pose", id = 83889640453539, cat = "Pose" },
+  { nama = "Cute Wave Pose", id = 75658846908388, cat = "Pose" },
+  { nama = "Cute Hand on Hip Pose", id = 110819024568893, cat = "Pose" },
+  { nama = "Cute Look Back Pose", id = 140302970466671, cat = "Pose" },
+  { nama = "Shy Girly Idle", id = 95048219721559, cat = "Pose" },
+  { nama = "Goku Pose", id = 98038839519208, cat = "Pose" },
+  { nama = "Killua Pose", id = 140440995181768, cat = "Pose" },
+  { nama = "Spider Man Pose", id = 88391099027948, cat = "Pose" },
+  { nama = "Batman Pose", id = 95900411312514, cat = "Pose" },
+  { nama = "JoJo Pose", id = 100899811350505, cat = "Pose" },
+  { nama = "Saitama Pose", id = 70845500787006, cat = "Pose" },
+  -- Duduk
+  { nama = "Aura Farm Sit", id = 88880608661803, cat = "Duduk" },
+  { nama = "Throne Aura Farm Sit", id = 119548502016140, cat = "Duduk" },
+  { nama = "Nonchalant Sit Pose", id = 87727495516744, cat = "Duduk" },
+  { nama = "Japanese Sit", id = 122280209182226, cat = "Duduk" },
+  { nama = "Oldschool Sit", id = 115909789985663, cat = "Duduk" },
+  { nama = "Kawaii Knee Sitting", id = 126045622685259, cat = "Duduk" },
+  { nama = "Cute Cozy Sit Pose", id = 79241076686419, cat = "Duduk" },
+  { nama = "Thinking Sit", id = 127957944982050, cat = "Duduk" },
+  { nama = "Sad Sit", id = 97148238061432, cat = "Duduk" },
+  { nama = "Floating Aura Sit", id = 83756395817447, cat = "Duduk" },
+  -- Rebahan
+  { nama = "Laying Down", id = 119391317608692, cat = "Rebahan" },
+  { nama = "Chilled Lay Down Idle", id = 91005774760712, cat = "Rebahan" },
+  { nama = "Laying Down Leg Kicks", id = 112415605376652, cat = "Rebahan" },
+  { nama = "Cute Laying Down Kick", id = 115687732623271, cat = "Rebahan" },
+  { nama = "Laying Down Splits", id = 94321440062085, cat = "Rebahan" },
+  { nama = "Floating Laying Pose", id = 89315200776620, cat = "Rebahan" },
+  -- Goyang
+  { nama = "APT - ROSE & Bruno Mars", id = 71879251859765, cat = "Goyang" },
+  { nama = "aespa - Whiplash", id = 81982777638899, cat = "Goyang" },
+  { nama = "Hype Boy - NewJeans", id = 79164864899662, cat = "Goyang" },
+  { nama = "Pargoy Dance", id = 80655010092183, cat = "Goyang" },
+  { nama = "Hakari Dance", id = 99844720891883, cat = "Goyang" },
+  { nama = "Goofy Orange Cat Dance", id = 100015044616958, cat = "Goyang" },
+  -- Tantrum
+  { nama = "Child's Tantrum", id = 104628550103800, cat = "Tantrum" },
+  { nama = "Baby's Tantrum", id = 123263330551608, cat = "Tantrum" },
+  { nama = "Tantrum Angry", id = 90348028475446, cat = "Tantrum" },
+  { nama = "Tantrum", id = 71543059621817, cat = "Tantrum" },
+  { nama = "Legendary Crash Out", id = 119864156547723, cat = "Tantrum" },
+  { nama = "Big Hand Angry", id = 135445680622496, cat = "Tantrum" },
 }
 local EMOTE_INDEKS = {}
 for i, e in ipairs(EMOTE_TERPILIH) do
@@ -583,8 +666,8 @@ local kontenTabung, scrollTabung
 local function buildUI()
   tabBtns = {}
   kontenTabs = {}
-  local tabLabels = {"MOVE + VISUAL", "TABUNG", "EMOTE", "SISTEM", "INFO"}
-  local tabColors = {Warna.Ungu2, Warna.Biru2, Warna.Kuning, Warna.Ungu, Warna.Biru}
+  local tabLabels = {"MOVE + VISUAL", "TABUNG", "EMOTE", "AKSESORIS", "SISTEM", "INFO"}
+  local tabColors = {Warna.Ungu2, Warna.Biru2, Warna.Kuning, Warna.Oranye, Warna.Ungu, Warna.Biru}
   for i, lbl in ipairs(tabLabels) do
     local tab = buat("TextButton", {
       Size = UDim2.new(1 / #tabLabels, -4, 0, 24),
@@ -991,11 +1074,12 @@ local function buildUI()
   buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollEmote)
   buatHeader(scrollEmote, "Emote Custom")
   buatInfoCard(scrollEmote,
-    "22 emote custom di slot /e 9 sampai /e 30 (/e 1..8 tetap bawaan game).\n"
+    "80 emote custom di slot /e 9 sampai /e 88 (/e 1..8 tetap bawaan game).\n"
     .. "Klik emote di daftar untuk memutar. Emote berhenti otomatis saat\n"
     .. "karakter bergerak, jatuh, respawn, atau script dihapus.\n"
     .. "AUTO LOOP = ulang terus · STOP EMOTE = berhenti sekarang.\n"
-    .. "H = putar ulang emote terakhir · Chat: /e 9..30, /e stop, /e loop,\n"
+    .. "Cari kategori juga bisa: pose, duduk, rebahan, goyang, tantrum.\n"
+    .. "H = putar ulang emote terakhir · Chat: /e 9..88, /e stop, /e loop,\n"
     .. "/e last, /e list, /e <nama atau id>")
   local emoteSearchRow = buat("Frame", {
     BackgroundColor3 = Warna.AbuItem,
@@ -1046,7 +1130,7 @@ local function buildUI()
     TextXAlignment = Enum.TextXAlignment.Left,
     LayoutOrder = nextOrder(),
   }, scrollEmote)
-  buatHeader(scrollEmote, "Daftar Emote · slot /e 9..30")
+  buatHeader(scrollEmote, "Daftar Emote · slot /e 9..88")
   emoteList = buat("ScrollingFrame", {
     Size = UDim2.new(1, 0, 0, 330),
     BackgroundColor3 = Warna.AbuItem,
@@ -1062,6 +1146,75 @@ local function buildUI()
   buat("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, emoteList)
   buat("UIPadding", {PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5),
     PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5)}, emoteList)
+  -- [AKS] TAB AKSESORIS — pakai aksesoris avatar, BISA DITUMPUK ----------
+  kontenAksesoris = buat("Frame", {
+    Position = UDim2.new(0, 0, 0, 80),
+    Size = UDim2.new(1, 0, 1, -110),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    Visible = false,
+  }, panel)
+  scrollAksesoris = buat("ScrollingFrame", {
+    Position = UDim2.new(0, 12, 0, 2),
+    Size = UDim2.new(1, -24, 1, -6),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 4,
+    ScrollBarImageColor3 = Warna.Ungu,
+    ScrollingDirection = Enum.ScrollingDirection.Y,
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+  }, kontenAksesoris)
+  buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollAksesoris)
+  buatHeader(scrollAksesoris, "Aksesoris Avatar")
+  buatInfoCard(scrollAksesoris,
+    "Aksesoris client-side: hanya terlihat di layar kamu. Nyalakan beberapa\n"
+    .. "sekaligus untuk NUMPUK (stack) — semua yang ON terpasang bareng.\n"
+    .. "Sambil pakai aksesoris, emote di tab EMOTE tetap bisa diputar.\n"
+    .. "AUTO PAKAI LAGI = aksesoris yang ON otomatis dipasang ulang saat\n"
+    .. "respawn · LEPAS SEMUA = melepas semua aksesoris dari script ini.")
+  buatActionRow(scrollAksesoris, "LEPAS SEMUA AKSESORIS", Warna.Merah, function()
+    lepasSemuaAksesoris()
+  end)
+  aksAutoBtn = buat("TextButton", {
+    BackgroundColor3 = Warna.Hijau,
+    Size = UDim2.new(1, 0, 0, 30),
+    LayoutOrder = nextOrder(),
+    FontFace = fnt("bold"),
+    TextSize = 12,
+    TextColor3 = Warna.Putih,
+    Text = "AUTO PAKAI LAGI · ON",
+    AutoButtonColor = false,
+  }, scrollAksesoris)
+  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, aksAutoBtn)
+  efekTombol(aksAutoBtn, 1.03)
+  aksStatus = buat("TextLabel", {
+    BackgroundTransparency = 1,
+    Size = UDim2.new(1, 0, 0, 26),
+    FontFace = fnt("med"),
+    Text = "Pilih aksesoris untuk mulai",
+    TextColor3 = Warna.Oranye,
+    TextSize = 11,
+    TextWrapped = true,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    LayoutOrder = nextOrder(),
+  }, scrollAksesoris)
+  buatHeader(scrollAksesoris, "Daftar Aksesoris · klik = pakai/lepas")
+  aksList = buat("ScrollingFrame", {
+    Size = UDim2.new(1, 0, 0, 280),
+    BackgroundColor3 = Warna.AbuItem,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 3,
+    ScrollBarImageColor3 = Warna.Ungu,
+    ScrollingDirection = Enum.ScrollingDirection.Y,
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    LayoutOrder = nextOrder(),
+  }, scrollAksesoris)
+  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, aksList)
+  buat("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, aksList)
+  buat("UIPadding", {PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5),
+    PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5)}, aksList)
   local kontenSistem = buat("Frame", {
     Position = UDim2.new(0, 0, 0, 80),
     Size = UDim2.new(1, 0, 1, -110),
@@ -1199,7 +1352,9 @@ local function buildUI()
     .. "L = Bunny Hop Lurus + Speed +5% · F = Moonwalk (S stop)\n"
     .. "Shift = Tengah · R = Hide Player · T = Cahaya · X = Tangga/Tali/Papan/Batu\n"
     .. "G = buka/tutup menu · Esc = batal draft\n"
-    .. "H = ulang emote terakhir · /e 9..30 = emote custom (tab EMOTE)")
+    .. "H = ulang emote terakhir · /e 9..88 = emote custom (tab EMOTE)\n"
+    .. "Tab AKSESORIS = pakai aksesoris avatar, bisa ditumpuk (stack)\n"
+    .. "Chat tidak diubah script ini — tetap normal seperti bawaan Roblox")
   buatHeader(scrollInfo, "Fitur Gerak")
   buatInfoCard(scrollInfo,
 "F = moonwalk (badan menghadap kamera, tekan S untuk stop)\n"
@@ -1253,16 +1408,20 @@ local function buildUI()
   table.insert(kontenTabs, kontenMoveVis)
   table.insert(kontenTabs, kontenTabung)
   table.insert(kontenTabs, kontenEmote)
+  table.insert(kontenTabs, kontenAksesoris)
   table.insert(kontenTabs, kontenSistem)
   table.insert(kontenTabs, kontenInfo)
 end
 buildUI()
 
 -- [16b] EMOTE CUSTOM — fitur disalin utuh dari xxxfitursantaikeempat.lua
---  • Tab EMOTE: daftar 22 emote · pencarian · AUTO LOOP · STOP EMOTE.
---  • CHAT: /e 9..30 emote custom; /e 1..8 tetap bawaan; /e stop, /e loop,
+--  • Tab EMOTE: daftar 80 emote (22 lama + 58 tambahan berkategori) ·
+--    pencarian (nama / nomor / kategori) · AUTO LOOP · STOP EMOTE.
+--  • CHAT: /e 9..88 emote custom; /e 1..8 tetap bawaan; /e stop, /e loop,
 --    /e last (atau /e ulang), /e list, /e <nama atau id>.
 --  • H = putar ulang emote terakhir · auto-stop saat gerak/respawn.
+--  • Chat server TIDAK diubah sama sekali (tanpa recolor/filter) — tampilan
+--    chat tetap normal persis seperti bawaan Roblox.
 --  Catatan: di file sumber TIDAK ada fitur "animasi sync" maupun "beku" —
 --  semua fitur emote yang ada di sana sudah dipindah ke tab EMOTE ini.
 emoteStatusSet = function(s)
@@ -1330,8 +1489,9 @@ refreshEmoteList = function()
   end
   local nomor = 0
   for i, e in ipairs(EMOTE_TERPILIH) do
-    if q == "" or string.find(string.lower(e.nama), q, 1, true)
-    or string.find(tostring(i + 8), q, 1, true) then
+    local teksCari = string.lower(e.nama) .. " " .. tostring(i + 8)
+      .. " " .. string.lower(tostring(e.cat or ""))
+    if q == "" or string.find(teksCari, q, 1, true) then
       nomor = nomor + 1
       local row = buat("TextButton", {
         Size = UDim2.new(1, -4, 0, 28),
@@ -1339,7 +1499,8 @@ refreshEmoteList = function()
         BackgroundTransparency = 0.12,
         BorderSizePixel = 0,
         FontFace = fnt("med"),
-        Text = "▶ " .. (i + 8) .. ".  " .. e.nama,
+        Text = "▶ " .. (i + 8) .. ".  " .. e.nama
+          .. (e.cat and ("  [" .. e.cat .. "]") or ""),
         TextColor3 = Warna.TeksGelap,
         TextSize = 11,
         TextXAlignment = Enum.TextXAlignment.Left,
@@ -1381,49 +1542,228 @@ catat(RunService.Heartbeat:Connect(function()
 end))
 catat(LocalPlayer.CharacterAdded:Connect(function() stopAbsoluteEmote("respawn") end))
 
--- Sembunyikan hanya pesan sistem "Emote tidak ada." dari Roblox.
--- Chat biasa tetap terlihat; nama diri sendiri/teman oranye, pemain lain biru.
-pcall(function()
-  local TextChatService = game:GetService("TextChatService")
-  TextChatService.OnIncomingMessage = function(message)
-    local teks = string.lower(tostring(message.Text or "") .. " " .. tostring(message.PrefixText or ""))
-    if string.find(teks, "emote tidak ada", 1, true)
-      or string.find(teks, "emote tidak tersedia", 1, true)
-      or string.find(teks, "emote not found", 1, true) then
-      local props = Instance.new("TextChatMessageProperties")
-      props.Text = ""
-      props.PrefixText = ""
-      return props
-    end
-    local sumber = message.TextSource
-    if sumber and sumber.UserId and message.PrefixText and message.PrefixText ~= "" then
-      local warnaNama = "#1683FF" -- bukan teman: biru
-      local berteman = false
-      if sumber.UserId == LocalPlayer.UserId then
-        berteman = true
-      else
-        pcall(function() berteman = LocalPlayer:IsFriendsWith(sumber.UserId) end)
-      end
-      if berteman then warnaNama = "#F5B82E" end -- diri sendiri/teman: oranye
-      local prefixBersih = tostring(message.PrefixText)
-        :gsub("<font[^>]*>", "")
-        :gsub("</font>", "")
-      local props = Instance.new("TextChatMessageProperties")
-      props.PrefixText = "<font color='" .. warnaNama .. "'>" .. prefixBersih .. "</font>"
-      return props
-    end
-    return nil
-  end
-end)
+-- CHAT SERVER: tidak diubah sama sekali (tanpa recolor / filter / markup)
+-- supaya tampilan chat tetap normal persis seperti bawaan Roblox.
 
--- CHAT COMMAND — /e 1..8 bawaan · /e 9..30 custom
+-- [AKS] AKSESORIS — tab AKSESORIS: pakai aksesoris avatar secara client-side.
+--  • BISA DITUMPUK: beberapa aksesoris nyala sekaligus, semuanya terpasang.
+--  • Klik aksesoris di daftar = pakai (ON) / lepas (OFF) · LEPAS SEMUA.
+--  • AUTO PAKAI LAGI = aksesoris yang ON otomatis dipasang ulang saat respawn.
+--  • Aksesoris client-side: hanya terlihat di layar sendiri, hilang saat
+--    unload script atau respawn (kalau AUTO PAKAI LAGI OFF).
+local function aksCariDiHasil(hasil)
+  for _, o in ipairs(hasil) do
+    if o:IsA("Accessory") then return o end
+  end
+  for _, o in ipairs(hasil) do
+    local a = o:FindFirstChildWhichIsA("Accessory", true)
+    if a then return a end
+  end
+  return nil
+end
+local function aksMuatTemplate(def)
+  if aksTemplate[def.id] then return aksTemplate[def.id] end
+  local hasil = nil
+  pcall(function()
+    hasil = game:GetObjects("rbxassetid://" .. tostring(def.id))
+  end)
+  if (type(hasil) ~= "table" or #hasil == 0)
+    and type(GetObjects) == "function" then
+    pcall(function()
+      hasil = GetObjects("rbxassetid://" .. tostring(def.id))
+    end)
+  end
+  if type(hasil) ~= "table" or #hasil == 0 then return nil end
+  local acc = aksCariDiHasil(hasil)
+  if not acc then return nil end
+  acc.Name = "AKS_" .. def.nama
+  aksTemplate[def.id] = acc
+  return acc
+end
+local function aksBersihkanScript(acc)
+  for _, d in ipairs(acc:GetDescendants()) do
+    if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("ModuleScript") then
+      d:Destroy()
+    end
+  end
+end
+local function aksBersihkanStale()
+  for i = #aksTerpasang, 1, -1 do
+    local p = aksTerpasang[i]
+    if not (p.acc and p.acc.Parent) then table.remove(aksTerpasang, i) end
+  end
+end
+local function aksHitung()
+  aksBersihkanStale()
+  local n = 0
+  for _, p in ipairs(aksTerpasang) do n = n + 1 end
+  return n
+end
+aksStatusSet = function(s)
+  if aksStatus and aksStatus.Parent then
+    aksStatus.Text = "📦 Terpasang: " .. aksHitung() .. "/" .. #AKS_DATA
+      .. (s and s ~= "" and (" · " .. s) or "")
+  end
+end
+local function aksPasangSatu(def, diam)
+  local c = getChar()
+  local h = getHum()
+  if not (c and h and h.Health > 0) then
+    if not diam then aksStatusSet("karakter tidak siap") end
+    return false
+  end
+  aksBersihkanStale()
+  for _, p in ipairs(aksTerpasang) do
+    if p.def == def then return true end -- sudah terpasang, jangan dobel
+  end
+  local template = aksMuatTemplate(def)
+  if not template then
+    if not diam then aksStatusSet("Gagal memuat " .. def.nama .. " (asset/izin executor?)") end
+    return false
+  end
+  local acc = template:Clone()
+  pcall(function() aksBersihkanScript(acc) end)
+  local ok = pcall(function() h:AddAccessory(acc) end)
+  if not ok then
+    -- fallback: weld manual di atas kepala (attachment tidak cocok / rig aneh)
+    local handle = acc and acc:FindFirstChild("Handle")
+    local kepala = c:FindFirstChild("Head") or c:FindFirstChild("UpperTorso")
+      or c:FindFirstChild("Torso")
+    if handle and kepala then
+      ok = pcall(function()
+        acc.Parent = c
+        local w = Instance.new("Weld")
+        w.Name = "AKS_Weld"
+        w.Part0 = kepala
+        w.Part1 = handle
+        w.C0 = CFrame.new(0, kepala.Size.Y * 0.5, 0)
+        w.Parent = handle
+      end)
+    end
+  end
+  if not ok or not (acc and acc.Parent) then
+    pcall(function() if acc then acc:Destroy() end end)
+    if not diam then aksStatusSet("Gagal pasang " .. def.nama) end
+    return false
+  end
+  table.insert(aksTerpasang, { def = def, acc = acc })
+  if not diam then aksStatusSet(def.nama .. " terpasang") end
+  return true
+end
+local function aksLepasSatu(def, diam)
+  for i, p in ipairs(aksTerpasang) do
+    if p.def == def then
+      table.remove(aksTerpasang, i)
+      pcall(function() if p.acc then p.acc:Destroy() end end)
+      if not diam then aksStatusSet(def.nama .. " dilepas") end
+      return true
+    end
+  end
+  return false
+end
+refreshAksesorisList = function()
+  if not aksList or not aksList.Parent then return end
+  for _, ch in ipairs(aksList:GetChildren()) do
+    if ch:IsA("TextButton") then ch:Destroy() end
+  end
+  for i, def in ipairs(AKS_DATA) do
+    local nyala = false
+    for _, p in ipairs(aksTerpasang) do
+      if p.def == def and p.acc and p.acc.Parent then nyala = true break end
+    end
+    local row = buat("TextButton", {
+      Size = UDim2.new(1, -4, 0, 30),
+      BackgroundColor3 = nyala and Warna.HijauMuda or Warna.Putih,
+      BackgroundTransparency = 0.12,
+      BorderSizePixel = 0,
+      FontFace = fnt("med"),
+      Text = (nyala and "✔ " or "➕ ") .. i .. ".  " .. def.nama,
+      TextColor3 = nyala and Warna.Hijau or Warna.TeksGelap,
+      TextSize = 11,
+      TextXAlignment = Enum.TextXAlignment.Left,
+      TextTruncate = Enum.TextTruncate.AtEnd,
+      AutoButtonColor = false,
+      LayoutOrder = i,
+    }, aksList)
+    buat("UICorner", {CornerRadius = UDim.new(0, 6)}, row)
+    buat("UIPadding", {PaddingLeft = UDim.new(0, 7)}, row)
+    efekTombol(row, 1.02)
+    row.MouseButton1Click:Connect(function()
+      ripple(row, Warna.Putih)
+      local terpasang = false
+      for _, p in ipairs(aksTerpasang) do
+        if p.def == def and p.acc and p.acc.Parent then terpasang = true break end
+      end
+      if terpasang then
+        aksAktif[def] = nil
+        aksLepasSatu(def)
+      else
+        aksAktif[def] = true
+        aksPasangSatu(def)
+      end
+      refreshAksesorisList()
+    end)
+  end
+  aksStatusSet()
+end
+lepasSemuaAksesoris = function()
+  aksBersihkanStale()
+  local n = #aksTerpasang
+  for i = #aksTerpasang, 1, -1 do
+    local p = aksTerpasang[i]
+    pcall(function() if p.acc then p.acc:Destroy() end end)
+    table.remove(aksTerpasang, i)
+  end
+  for def in pairs(aksAktif) do aksAktif[def] = nil end
+  if n > 0 then aksStatusSet("semua aksesoris dilepas")
+  else aksStatusSet("tidak ada aksesoris terpasang") end
+  refreshAksesorisList()
+end
+pasangUlangAksesoris = function()
+  if not aksAuto then return end
+  local daftar = {}
+  for def in pairs(aksAktif) do table.insert(daftar, def) end
+  if #daftar == 0 then return end
+  task.spawn(function()
+    for _ = 1, 100 do
+      if State.Removed then return end
+      local c = getChar()
+      local h = c and c:FindFirstChildOfClass("Humanoid")
+      local hrp = c and c:FindFirstChild("HumanoidRootPart")
+      if h and h.Health > 0 and hrp then break end
+      task.wait(0.1)
+    end
+    if State.Removed then return end
+    task.wait(0.2)
+    aksBersihkanStale()
+    for _, def in ipairs(daftar) do
+      if State.Removed then return end
+      aksPasangSatu(def, true)
+      task.wait(0.05)
+    end
+    aksStatusSet("auto pakai ulang setelah respawn")
+    refreshAksesorisList()
+  end)
+end
+if aksAutoBtn and aksAutoBtn.Parent then
+  aksAutoBtn.MouseButton1Click:Connect(function()
+    ripple(aksAutoBtn, Warna.Putih)
+    aksAuto = not aksAuto
+    aksAutoBtn.Text = aksAuto and "AUTO PAKAI LAGI · ON" or "AUTO PAKAI LAGI · OFF"
+    aksAutoBtn.BackgroundColor3 = aksAuto and Warna.Hijau or Warna.AbuGelap
+  end)
+end
+refreshAksesorisList()
+catat(LocalPlayer.CharacterAdded:Connect(function() pasangUlangAksesoris() end))
+
+-- CHAT COMMAND — /e 1..8 bawaan · /e 9..88 custom (80 emote)
 local function handleEmoteChat(msg)
   local body = string.match(string.lower(msg), "^/e%s+(.+)%s*$")
   if not body then return end
   local nomor = string.match(body, "^(%d+)$")
   if nomor then
     local n = tonumber(nomor)
-    if n >= 9 and n <= 30 then
+    if n >= 9 and n <= 8 + #EMOTE_TERPILIH then
       local e = EMOTE_TERPILIH[n - 8]
       if e then
         playEmoteSlot(n)
@@ -3565,7 +3905,7 @@ local function initSilau()
   end
   unloadExtras = function()
     pcall(function() stopAbsoluteEmote("script dihapus") end)
-    pcall(function() game:GetService("TextChatService").OnIncomingMessage = nil end)
+    pcall(function() lepasSemuaAksesoris() end)
     pcall(setFeature, "Moon", false, true)
     pcall(setFeature, "Tengah", false, true)
     pcall(setFeature, "Hide", false, true)
