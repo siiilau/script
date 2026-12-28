@@ -42,51 +42,50 @@ local CFG = {
   STEP    = 2.5,
   THICK   = 0.5,
   MAX_SEG = 140,
-  MAX_TUBES = 250,
+  MAX_TUBES = 300,
   MAX_LEN = 350,
   CLICK_WINDOW = 0.35,
   SPEED_MULTIPLIER = 1.0,
+  SLOW_WALKSPEED  = 8,   -- Slow Motion: speed jalan (mis. 17) dibikin 7-10 -> pakai 8
   SLT_SWIM_BONUS   = 1.08,
   BHOP_SPEED_BONUS = 1.05, -- Bhop (L): speed server + 5%
   MOON_TURN_MAX = 12, MOON_SMOOTH = 10,
   SLT_WAKTU = 0.25, SLT_DOT = 7, SLT_DOT_Y = 0.60,
   BHOP_MIN_MOVE = 0.05,
   SLIP_LICIN    = 0.06,
-  KODE_DEFAULT  = "es-prjg-j9me",   -- kode simpanan #1 -> SIMPANAN A
-  KODE_DEFAULT_B = "es-qj46-f67t",  -- kode simpanan #2 -> SIMPANAN B
-  KODE_FILE     = "icepipe_kode.txt",  -- file lama, dimigrasi ke slot A
-  KODE_FILE_A   = "icepipe_kode_a.txt",
-  KODE_FILE_B   = "icepipe_kode_b.txt",
+  KODE_DEFAULT  = "es-7xtt-e8ug",  -- kode tunggal (cukup 1 kode, bisa panggil sampai 300 tabung)
+  KODE_FILE     = "icepipe_kode.txt",
   SOUND_ON = false,
   TOAST_TABUNG = true,
   TOAST_FITUR = false,
   SND_PING = "rbxasset://sounds/electronicpingshort.wav",
 }
 local Warna = {
+  -- palet premium TERANG: putih bersih + aksen biru-ungu mahal
   Ungu      = Color3.fromRGB(124, 58, 237),
-  Ungu2     = Color3.fromRGB(167, 139, 250),
-  UnguMuda  = Color3.fromRGB(224, 219, 252),
-  Biru      = Color3.fromRGB(2, 132, 199),
-  Biru2     = Color3.fromRGB(125, 211, 252),
-  BiruMuda  = Color3.fromRGB(224, 242, 254),
-  Hitam     = Color3.fromRGB(16, 14, 31),
-  Hitam2    = Color3.fromRGB(26, 24, 46),
+  Ungu2     = Color3.fromRGB(139, 92, 246),
+  UnguMuda  = Color3.fromRGB(109, 88, 246),
+  Biru      = Color3.fromRGB(37, 99, 235),
+  Biru2     = Color3.fromRGB(96, 165, 250),
+  BiruMuda  = Color3.fromRGB(37, 99, 235),
+  Hitam     = Color3.fromRGB(224, 228, 240),
+  Hitam2    = Color3.fromRGB(255, 255, 255),
   Putih     = Color3.fromRGB(255, 255, 255),
-  PutihLap  = Color3.fromRGB(249, 250, 253),
-  AbuMuda   = Color3.fromRGB(240, 242, 248),
-  AbuItem   = Color3.fromRGB(243, 245, 250),
-  TeksGelap = Color3.fromRGB(30, 29, 48),
-  AbuTeks   = Color3.fromRGB(116, 122, 143),
-  AbuGelap  = Color3.fromRGB(150, 156, 176),
-  Merah     = Color3.fromRGB(239, 68, 68),
-  MerahMuda = Color3.fromRGB(254, 202, 202),
-  Hijau     = Color3.fromRGB(14, 165, 233),
-  Hijau2    = Color3.fromRGB(2, 132, 199),
-  HijauMuda = Color3.fromRGB(224, 242, 254),
-  Kuning    = Color3.fromRGB(245, 158, 11),
-  Oranye    = Color3.fromRGB(194, 120, 53),
-  Gray      = Color3.fromRGB(99, 104, 125),
-  Card2     = Color3.fromRGB(34, 32, 58),
+  PutihLap  = Color3.fromRGB(246, 247, 252),
+  AbuMuda   = Color3.fromRGB(226, 230, 241),
+  AbuItem   = Color3.fromRGB(241, 243, 250),
+  TeksGelap = Color3.fromRGB(30, 36, 54),
+  AbuTeks   = Color3.fromRGB(112, 120, 146),
+  AbuGelap  = Color3.fromRGB(170, 177, 198),
+  Merah     = Color3.fromRGB(225, 29, 72),
+  MerahMuda = Color3.fromRGB(255, 228, 236),
+  Hijau     = Color3.fromRGB(22, 163, 74),
+  Hijau2    = Color3.fromRGB(5, 150, 105),
+  HijauMuda = Color3.fromRGB(209, 250, 229),
+  Kuning    = Color3.fromRGB(202, 138, 4),
+  Oranye    = Color3.fromRGB(234, 88, 12),
+  Gray      = Color3.fromRGB(140, 148, 168),
+  Card2     = Color3.fromRGB(226, 231, 242),
 }
 local FONT_OK = pcall(function()
   return Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Regular)
@@ -162,18 +161,18 @@ local State = {
   BhopOn = false,
   BhopDir = nil,
   TeleportOn = false,
+  HideTubeOn = false, -- hide/unhide tabung: tabung tetap ada, cuma tidak kelihatan
+  SlowOn = false,     -- Slow Motion: gerakan jadi sangat lambat
   PipeMode = "transparan", -- default tabung: Transparan (Es), bisa diganti di Mode Warna
   SortByDist = false,
-  CloudCode = nil, -- kode AKTIF (diisi saat memuat/menyimpan — bukan auto)
+  CloudCode = nil, -- kode AKTIF (diisi saat memuat/menyimpan)
   CloudKind = "textdb",
-  KodeA = nil, -- SIMPANAN A (server A)
-  KodeB = nil, -- SIMPANAN B (server B)
+  Kode = nil, -- SIMPANAN kode tunggal (default es-7xtt-e8ug — cukup 1 kode)
   IsSwimming = false,
   TanggaThick = 3, TaliThick = 50, PapanThick = 8, BatuThick = 8,
 }
 do
-  -- Baca 2 simpanan tabung (A/B) dari file executor. File lama
-  -- icepipe_kode.txt (versi sebelumnya) dimigrasi jadi SIMPANAN A.
+  -- Baca kode tunggal dari file executor; kalau belum ada pakai es-7xtt-e8ug.
   local function bacaKodeFile(nama)
     local ok, isi = pcall(function()
       if type(isfile) == "function" and type(readfile) == "function"
@@ -190,131 +189,42 @@ do
     end
     return nil
   end
-  State.KodeA = bacaKodeFile(CFG.KODE_FILE_A)
-  State.KodeB = bacaKodeFile(CFG.KODE_FILE_B)
-  if not State.KodeA then
-    State.KodeA = bacaKodeFile(CFG.KODE_FILE) -- migrasi file lama
-  end
-  if not State.KodeA then
-    State.KodeA = CFG.KODE_DEFAULT -- kode lama jadi SIMPANAN A awal
-  end
-  if not State.KodeB then
-    State.KodeB = CFG.KODE_DEFAULT_B -- kode simpanan #2 jadi SIMPANAN B awal
-  end
+  State.Kode = bacaKodeFile(CFG.KODE_FILE) or CFG.KODE_DEFAULT
 end
 local Setters, Switches = {}, {}
 local setFeature, togglePanel, unloadScript, toast
 local syncNotify, unloadExtras, rejoin
 local refreshList, deleteAllTubes, saveCloud, importCloud, copyCodeNow, setPipeMode, applyModeAll
-local muatSlot, salinKodeSlot, bukaPemilihSimpanan
-local SlotRefresh = {}
-local pilihSimpananGui = nil
 local ModeDots = {}
 local codeBox, listHolder, countLabel
 
--- [EMOTE] UI + state — fitur disalin dari xxxfitursantaikeempat.lua
-local kontenEmote, scrollEmote, emoteList, emoteSearch, emoteStatus, emoteLoopBtn
+-- [EMOTE] UI + state
+local emoteList, emoteSearch, emoteStatus, emoteLoopBtn
 local stopAbsoluteEmote, playEmoteSlot, setEmoteLoop, emoteStatusSet, refreshEmoteList
--- [AKS] UI + state — tab AKSESORIS (aksesoris bisa ditumpuk)
-local kontenAksesoris, scrollAksesoris, aksList, aksStatus, aksAutoBtn
-local lepasSemuaAksesoris, aksStatusSet, refreshAksesorisList, pasangUlangAksesoris
-local AKS_DATA = {
-  { nama = "8-Bit Royal Crown", id = 10159600649 },
-  { nama = "Fiery Horns",       id = 215718515 },
-  { nama = "Frozen Horns",      id = 74891470 },
-  { nama = "The Null Star",     id = 74457178768653 },
-  { nama = "Poisoned Horns",    id = 1744060292 },
-  { nama = "8-Bit HP Bar",      id = 10159610478 },
-  { nama = "8-Bit Roblox Coin", id = 10159622004 },
-  { nama = "8-Bit Tabby Cat",   id = 10159617728 },
-}
-local aksAktif, aksTemplate, aksTerpasang = {}, {}, {}
-local aksAuto = true
--- Semua aksesoris langsung ON saat script jalan (paksa pasang, seperti SilauAcc)
-for _, defAks in ipairs(AKS_DATA) do aksAktif[defAks] = true end
 local EMOTE_TRACK, EMOTE_ANIMATION, EMOTE_STARTING_UNTIL = nil, nil, 0
 local EMOTE_LOOP = true
 local EMOTE_TRACK_PUBLIK = false -- track dari sistem emote katalog (tidak di-destroy)
 local EMOTE_TIP_CACHE = {}       -- id -> AssetTypeId (24 = Animation, 61 = emote katalog UGC)
 local EMOTE_ID_DALAM = {}        -- id katalog -> id Animation asli di dalamnya (cache)
 local lastEmoteAbsolute = nil
+-- 16 EMOTE TERPILIH (sisanya dihapus biar ringan) — slot /e 9 sampai /e 24
 local EMOTE_TERPILIH = {
-  { nama = "Tinju Selebrasi Pele", id = 97163141893512 },
-  { nama = "Tendangan Maut", id = 84572399075345 },
-  { nama = "Senderan Kalcer V2", id = 88921491684255 },
-  { nama = "Push Up Dulu", id = 70639327819779 },
-  { nama = "Pose Cewek Kue", id = 96639700870222 },
-  { nama = "Pose Gemoy >-<", id = 129100070542534 },
-  { nama = "Pose Slay Baddie", id = 118872968335642 },
-  { nama = "Joget Wish NLE", id = 78738066022233 },
-  { nama = "Goyang Asik", id = 124255211130291 },
-  { nama = "Goyang Santuy", id = 117001067816633 },
-  { nama = "Joget Balenci", id = 95117425889132 },
-  { nama = "Gaya Ulat", id = 119096405600200 },
-  { nama = "Ketawa Jahat", id = 92051324918390 },
-  { nama = "Jalan Mundur", id = 124799211495644 },
-  { nama = "Injak-injak", id = 93001614319199 },
-  { nama = "Luffy Gear 2", id = 73942924848209 },
-  { nama = "Rebahan Santuy", id = 131189873868947 },
-  { nama = "Duduk Nyender", id = 119841426447216 },
-  { nama = "Muter Bareng Bestie", id = 80879471830819 },
-  { nama = "Tangan di Pinggang", id = 71307846281220 },
-  { nama = "Gelendotan Manja", id = 111905350924281 },
-  { nama = "Melayang Hantu", id = 112082806790047 },
-  -- === 48 EMOTE TAMBAHAN — kategori: Pose / Duduk / Rebahan / Goyang / Tantrum ===
-  -- Pose & Gaya
-  { nama = "Sukuna Aura Farming", id = 92116889798388, cat = "Pose" },
-  { nama = "Chill Guy Pose", id = 101634813744727, cat = "Pose" },
-  { nama = "Haute Couture Pose", id = 71458264048869, cat = "Pose" },
-  { nama = "Lowkey Aura Wall Lean", id = 100908951791687, cat = "Pose" },
-  { nama = "Crossed Arms Aura", id = 98356231779709, cat = "Pose" },
-  { nama = "Hands In Pocket Pose", id = 111312116758565, cat = "Pose" },
-  { nama = "Hands in Pocket Wall Lean", id = 115278660723380, cat = "Pose" },
-  { nama = "Aura Car Lean Pose", id = 110185396738166, cat = "Pose" },
-  { nama = "Stylish King Pose", id = 139518154452057, cat = "Pose" },
-  { nama = "Good Boy Pose", id = 105597232094834, cat = "Pose" },
-  { nama = "Gojo Honored One Floating", id = 89867999013500, cat = "Pose" },
-  { nama = "Endless Levitating Aura", id = 78584973519852, cat = "Pose" },
-  { nama = "Crossed Arms Floating", id = 111974169586488, cat = "Pose" },
-  { nama = "Nonchalant Floating", id = 125673560857997, cat = "Pose" },
-  { nama = "Crossed Legs Flying Pose", id = 134999222175891, cat = "Pose" },
-  { nama = "Floating in Space Spin", id = 95129498282279, cat = "Pose" },
-  { nama = "Angelic Goddess Floating", id = 136315445078329, cat = "Pose" },
-  { nama = "Cute Kawaii Posing", id = 94064805002669, cat = "Pose" },
-  { nama = "BADDIE Mirror Pose", id = 74296223270586, cat = "Pose" },
-  { nama = "Kawaii Idol Pose", id = 83889640453539, cat = "Pose" },
-  { nama = "Cute Wave Pose", id = 75658846908388, cat = "Pose" },
-  { nama = "Cute Hand on Hip Pose", id = 110819024568893, cat = "Pose" },
-  { nama = "Cute Look Back Pose", id = 140302970466671, cat = "Pose" },
-  { nama = "Shy Girly Idle", id = 95048219721559, cat = "Pose" },
-  { nama = "Goku Pose", id = 98038839519208, cat = "Pose" },
-  { nama = "Killua Pose", id = 140440995181768, cat = "Pose" },
-  { nama = "Batman Pose", id = 95900411312514, cat = "Pose" },
-  { nama = "JoJo Pose", id = 100899811350505, cat = "Pose" },
-  { nama = "Saitama Pose", id = 70845500787006, cat = "Pose" },
-  -- Duduk
-  { nama = "Aura Farm Sit", id = 88880608661803, cat = "Duduk" },
-  { nama = "Throne Aura Farm Sit", id = 119548502016140, cat = "Duduk" },
-  { nama = "Nonchalant Sit Pose", id = 87727495516744, cat = "Duduk" },
-  { nama = "Japanese Sit", id = 122280209182226, cat = "Duduk" },
-  { nama = "Kawaii Knee Sitting", id = 126045622685259, cat = "Duduk" },
-  { nama = "Cute Cozy Sit Pose", id = 79241076686419, cat = "Duduk" },
-  { nama = "Thinking Sit", id = 127957944982050, cat = "Duduk" },
-  { nama = "Sad Sit", id = 97148238061432, cat = "Duduk" },
-  -- Rebahan
-  { nama = "Laying Down", id = 119391317608692, cat = "Rebahan" },
-  { nama = "Chilled Lay Down Idle", id = 91005774760712, cat = "Rebahan" },
-  { nama = "Laying Down Leg Kicks", id = 112415605376652, cat = "Rebahan" },
-  { nama = "Floating Laying Pose", id = 89315200776620, cat = "Rebahan" },
-  -- Goyang
-  { nama = "APT - ROSE & Bruno Mars", id = 71879251859765, cat = "Goyang" },
-  { nama = "aespa - Whiplash", id = 81982777638899, cat = "Goyang" },
-  { nama = "Hype Boy - NewJeans", id = 79164864899662, cat = "Goyang" },
-  { nama = "Hakari Dance", id = 99844720891883, cat = "Goyang" },
-  { nama = "Goofy Orange Cat Dance", id = 100015044616958, cat = "Goyang" },
-  -- Tantrum
-  { nama = "Baby's Tantrum", id = 123263330551608, cat = "Tantrum" },
-  { nama = "Tantrum Angry", id = 90348028475446, cat = "Tantrum" },
+  { nama = "Senderan Kalcer V2",      id = 88921491684255 },
+  { nama = "Pose Slay Baddie",        id = 118872968335642 },
+  { nama = "Gaya Ulat",               id = 119096405600200 },
+  { nama = "Ketawa Jahat",            id = 92051324918390 },
+  { nama = "Chill Guy Pose",          id = 101634813744727 },
+  { nama = "Stylish King Pose",       id = 139518154452057 },
+  { nama = "Endless Levitating Aura", id = 78584973519852 },
+  { nama = "Floating in Space Spin",  id = 95129498282279 },
+  { nama = "Cute Wife Pose",          id = 129100070542534 }, -- animasi "Cute Kawaii Poses >-<"
+  { nama = "JoJo Pose",               id = 100899811350505 },
+  { nama = "Japanese Sit",            id = 122280209182226 },
+  { nama = "Sad Sit",                 id = 97148238061432 },
+  { nama = "Laying Down Leg Kicks",   id = 112415605376652 },
+  { nama = "Floating Laying Pose",    id = 89315200776620 },
+  { nama = "Goofy Orange Cat Dance",  id = 100015044616958 },
+  { nama = "Baby's Tantrum",          id = 123263330551608 },
 }
 local EMOTE_INDEKS = {}
 for i, e in ipairs(EMOTE_TERPILIH) do
@@ -480,13 +390,7 @@ local outer = buat("Frame", {
 buat("UICorner", {CornerRadius = UDim.new(0, 16)}, outer)
 local borderStroke = buat("UIStroke", {Color = Warna.Ungu, Thickness = 3}, outer)
 local borderGrad = buat("UIGradient", {
-  Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0.00, Warna.Ungu),
-    ColorSequenceKeypoint.new(0.25, Warna.Biru),
-    ColorSequenceKeypoint.new(0.50, Warna.Ungu2),
-    ColorSequenceKeypoint.new(0.75, Warna.Biru2),
-    ColorSequenceKeypoint.new(1.00, Warna.Ungu),
-  }),
+  Color = ColorSequence.new(Warna.Ungu, Warna.Biru),
 }, borderStroke)
 tween(borderGrad, TweenInfo.new(5, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), {Rotation = 360})
 local panel = buat("Frame", {
@@ -499,30 +403,73 @@ local panel = buat("Frame", {
 buat("UICorner", {CornerRadius = UDim.new(0, 11)}, panel)
 buat("UIStroke", {Color = Warna.UnguMuda, Thickness = 1, Transparency = 0.35}, panel)
 local header = buat("Frame", {
-  Size = UDim2.new(1, 0, 0, 46),
-  BackgroundColor3 = Warna.Hitam2,
+  Size = UDim2.new(1, 0, 0, 52),
+  BackgroundTransparency = 1,
   BorderSizePixel = 0,
   Active = true,
 }, panel)
-buat("UICorner", {CornerRadius = UDim.new(0, 11)}, header)
+local headerBg = buat("Frame", {
+  Size = UDim2.new(1, 0, 1, 0),
+  BackgroundColor3 = Warna.Hitam2,
+  BorderSizePixel = 0,
+}, header)
+buat("UICorner", {CornerRadius = UDim.new(0, 11)}, headerBg)
+buat("UIGradient", {
+  Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(238, 243, 255)),
+  Rotation = 20,
+}, headerBg)
+local logoDot = buat("Frame", {
+  AnchorPoint = Vector2.new(0, 0.5),
+  Position = UDim2.new(0, 14, 0.5, 0),
+  Size = UDim2.fromOffset(32, 32),
+  BackgroundColor3 = Warna.Ungu,
+  BorderSizePixel = 0,
+}, header)
+buat("UICorner", {CornerRadius = UDim.new(0, 10)}, logoDot)
+buat("UIStroke", {Color = Warna.Ungu2, Thickness = 1, Transparency = 0.35}, logoDot)
+buat("UIGradient", {
+  Color = ColorSequence.new(Warna.Ungu2, Warna.Biru),
+  Rotation = 45,
+}, logoDot)
+buat("TextLabel", {
+  BackgroundTransparency = 1,
+  Size = UDim2.new(1, 0, 1, 0),
+  FontFace = fnt("judul"),
+  Text = "❄",
+  TextColor3 = Warna.Putih,
+  TextSize = 18,
+}, logoDot)
 local title = buat("TextLabel", {
   BackgroundTransparency = 1,
-  Position = UDim2.new(0, 12, 0, 0),
-  Size = UDim2.new(1, -104, 1, 0),
+  Position = UDim2.new(0, 56, 0, 7),
+  Size = UDim2.new(1, -150, 0, 22),
   FontFace = fnt("judul"),
   Text = "Silau ft. Sathi'",
   TextColor3 = Warna.Putih,
   TextSize = 19,
   TextXAlignment = Enum.TextXAlignment.Left,
 }, header)
+buat("UIGradient", {
+  Color = ColorSequence.new(Warna.Ungu, Warna.Biru),
+}, title)
+buat("TextLabel", {
+  BackgroundTransparency = 1,
+  Position = UDim2.new(0, 56, 0, 30),
+  Size = UDim2.new(1, -150, 0, 12),
+  FontFace = fnt("semi"),
+  Text = "I C E P I P E  ·  P R E M I U M",
+  TextColor3 = Warna.AbuTeks,
+  TextSize = 10,
+  TextXAlignment = Enum.TextXAlignment.Left,
+}, header)
 local minBtn = buat("TextButton", {
   Size = UDim2.fromOffset(28, 28),
-  Position = UDim2.new(1, -40, 0.5, -14),
-  BackgroundColor3 = Warna.Hitam,
+  Position = UDim2.new(1, -40, 0, 12),
+  BackgroundColor3 = Warna.Card2,
   BorderSizePixel = 0,
   FontFace = fnt("bold"),
   Text = "–",
-  TextColor3 = Warna.Putih,
+  TextColor3 = Warna.TeksGelap,
   TextSize = 18,
   AutoButtonColor = false,
 }, header)
@@ -530,15 +477,11 @@ buat("UICorner", {CornerRadius = UDim.new(0, 9)}, minBtn)
 buat("UIStroke", {Color = Warna.Ungu, Thickness = 1, Transparency = 0.3}, minBtn)
 local accent = buat("Frame", {
   Size = UDim2.new(1, 0, 0, 2),
-  Position = UDim2.new(0, 0, 0, 46),
+  Position = UDim2.new(0, 0, 0, 52),
   BorderSizePixel = 0,
 }, panel)
 local accentGrad = buat("UIGradient", {
-  Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0.0, Warna.Ungu),
-    ColorSequenceKeypoint.new(0.5, Warna.Biru2),
-    ColorSequenceKeypoint.new(1.0, Warna.Ungu),
-  }),
+  Color = ColorSequence.new(Warna.Ungu, Warna.Biru2),
 }, accent)
 tween(accentGrad, TweenInfo.new(4, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), {Rotation = 360})
 local resizeState = nil
@@ -603,7 +546,7 @@ toast = function(teks, aksen, kanal)
   local t = buat("Frame", {
     AnchorPoint = Vector2.new(1, 0),
     Size = UDim2.fromOffset(288, 34),
-    BackgroundColor3 = Warna.Putih,
+    BackgroundColor3 = Warna.Hitam2,
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
     ZIndex = 981,
@@ -656,95 +599,48 @@ toast = function(teks, aksen, kanal)
     list[1]:Destroy()
   end
 end
-local tabBtns, kontenTabs, setTab
-local kontenTabung, scrollTabung
 local function buildUI()
-  tabBtns = {}
-  kontenTabs = {}
-  local tabLabels = {"MOVE + VISUAL", "TABUNG", "EMOTE", "AKSESORIS", "SISTEM", "INFO"}
-  local tabColors = {Warna.Ungu2, Warna.Biru2, Warna.Kuning, Warna.Oranye, Warna.Ungu, Warna.Biru}
-  for i, lbl in ipairs(tabLabels) do
-    local tab = buat("TextButton", {
-      Size = UDim2.new(1 / #tabLabels, -4, 0, 24),
-      Position = UDim2.new((i - 1) * (1 / #tabLabels), 2, 0, 50),
-      BackgroundColor3 = (i == 1) and tabColors[i] or Warna.AbuMuda,
-      BorderSizePixel = 0,
-      FontFace = fnt("bold"),
-      Text = lbl,
-      TextWrapped = true,
-      TextColor3 = (i == 1) and Warna.Putih or Warna.AbuTeks,
-      TextScaled = true,
-      AutoButtonColor = false,
-    }, panel)
-    buat("UICorner", {CornerRadius = UDim.new(0, 6)}, tab)
-    buat("UITextSizeConstraint", {MaxTextSize = 11}, tab)
-    efekTombol(tab, 1.04)
-    table.insert(tabBtns, tab)
-  end
-  setTab = function(n)
-    for i, t in ipairs(tabBtns) do
-      local aktif = (i == n)
-      t.BackgroundColor3 = aktif and tabColors[i] or Warna.AbuMuda
-      t.TextColor3 = aktif and Warna.Putih or Warna.AbuTeks
-    end
-    for i, k in ipairs(kontenTabs) do
-      k.Visible = (i == n)
-    end
-    bunyi(CFG.SND_PING, 0.2, 1.0 + 0.1 * n)
-  end
-  for i, t in ipairs(tabBtns) do
-    local idx = i
-    t.MouseButton1Click:Connect(function()
-      ripple(t, Warna.Putih)
-      setTab(idx)
-    end)
-  end
+  -- UI PREMIUM: TAB SESUAI KATEGORI — satu konten aktif, tidak menumpuk
   local sOrder = 0
   local function nextOrder() sOrder += 1 return sOrder end
   local function buatHeader(parent, text)
-    return buat("TextLabel", {
+    local row = buat("Frame", {
       BackgroundTransparency = 1,
-      Size = UDim2.new(1, 0, 0, 18),
+      Size = UDim2.new(1, 0, 0, 22),
+      LayoutOrder = nextOrder(),
+    }, parent)
+    local bar = buat("Frame", {
+      AnchorPoint = Vector2.new(0, 0.5),
+      Position = UDim2.new(0, 2, 0.5, 0),
+      Size = UDim2.fromOffset(3, 14),
+      BackgroundColor3 = Warna.Ungu,
+      BorderSizePixel = 0,
+    }, row)
+    buat("UIGradient", {Color = ColorSequence.new(Warna.Ungu2, Warna.Biru), Rotation = 90}, bar)
+    buat("TextLabel", {
+      BackgroundTransparency = 1,
+      Position = UDim2.new(0, 14, 0, 0),
+      Size = UDim2.new(1, -14, 1, 0),
       FontFace = fnt("bold"),
       TextSize = 12,
       TextColor3 = Warna.Ungu,
       TextXAlignment = Enum.TextXAlignment.Left,
-      Text = "» " .. string.upper(text),
-      LayoutOrder = nextOrder(),
-    }, parent)
-  end
-  local function buatInfoCard(parent, text)
-    local card = buat("TextLabel", {
-      BackgroundColor3 = Warna.AbuItem,
-      Size = UDim2.new(1, 0, 0, 0),
-      AutomaticSize = Enum.AutomaticSize.Y,
-      FontFace = fnt("med"),
-      TextSize = 12,
-      TextColor3 = Warna.TeksGelap,
-      TextXAlignment = Enum.TextXAlignment.Left,
-      TextYAlignment = Enum.TextYAlignment.Top,
-      TextWrapped = true,
-      Text = text,
-      LayoutOrder = nextOrder(),
-    }, parent)
-    buat("UICorner", {CornerRadius = UDim.new(0, 8)}, card)
-    buat("UIPadding", {
-      PaddingLeft = UDim.new(0, 10), PaddingTop = UDim.new(0, 6),
-      PaddingRight = UDim.new(0, 8), PaddingBottom = UDim.new(0, 6),
-    }, card)
-    return card
+      Text = string.upper(text),
+    }, row)
+    return row
   end
   local function buatToggleRow(parent, labelText, keyText, featureName)
     local row = buat("Frame", {
       BackgroundColor3 = Warna.AbuItem,
-      Size = UDim2.new(1, 0, 0, 32),
+      Size = UDim2.new(1, 0, 0, 34),
       LayoutOrder = nextOrder(),
     }, parent)
-    buat("UICorner", {CornerRadius = UDim.new(0, 8)}, row)
-    local label = buat("TextLabel", {
+    buat("UICorner", {CornerRadius = UDim.new(0, 10)}, row)
+    buat("UIStroke", {Color = Warna.Card2, Thickness = 1, Transparency = 0.25}, row)
+    buat("TextLabel", {
       BackgroundTransparency = 1,
-      Position = UDim2.new(0, 10, 0, 0),
-      Size = UDim2.new(1, -110, 1, 0),
+      Position = UDim2.new(0, 12, 0, 0),
+      Size = UDim2.new(1, -118, 1, 0),
       FontFace = fnt("med"),
       TextSize = 13,
       TextColor3 = Warna.TeksGelap,
@@ -753,37 +649,38 @@ local function buildUI()
       Text = labelText,
     }, row)
     if keyText then
-      local cw = math.max(24, 14 + #keyText * 7)
+      local cw = math.max(26, 14 + #keyText * 7)
       local chip = buat("TextLabel", {
         BackgroundColor3 = Warna.Card2,
         Size = UDim2.new(0, cw, 0, 20),
-        Position = UDim2.new(1, -58 - cw, 0.5, -10),
+        Position = UDim2.new(1, -62 - cw, 0.5, -10),
         FontFace = fnt("bold"),
         TextSize = 11,
         TextColor3 = Warna.BiruMuda,
         Text = keyText,
       }, row)
-      buat("UICorner", {CornerRadius = UDim.new(0, 6)}, chip)
+      buat("UICorner", {CornerRadius = UDim.new(0, 7)}, chip)
     end
     local sw = buat("TextButton", {
       BackgroundColor3 = Warna.Hitam,
-      Size = UDim2.new(0, 40, 0, 20),
-      Position = UDim2.new(1, -50, 0.5, -10),
+      Size = UDim2.new(0, 42, 0, 22),
+      Position = UDim2.new(1, -52, 0.5, -11),
       Text = "",
       AutoButtonColor = false,
     }, row)
-    buat("UICorner", {CornerRadius = UDim.new(0, 10)}, sw)
+    buat("UICorner", {CornerRadius = UDim.new(0, 11)}, sw)
+    buat("UIStroke", {Color = Warna.Ungu, Thickness = 1, Transparency = 0.6}, sw)
     local knob = buat("Frame", {
-      BackgroundColor3 = Color3.fromRGB(235, 235, 240),
-      Size = UDim2.new(0, 14, 0, 14),
-      Position = UDim2.new(0, 3, 0.5, -7),
+      BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+      Size = UDim2.new(0, 16, 0, 16),
+      Position = UDim2.new(0, 3, 0.5, -8),
     }, sw)
-    buat("UICorner", {CornerRadius = UDim.new(0, 10)}, knob)
+    buat("UICorner", {CornerRadius = UDim.new(0, 11)}, knob)
     local api = {}
     function api.set(on)
       tween(sw, TweenInfo.new(0.15), {BackgroundColor3 = on and Warna.Hijau or Warna.Hitam})
       tween(knob, TweenInfo.new(0.15), {
-        Position = on and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
+        Position = on and UDim2.new(1, -19, 0.5, -8) or UDim2.new(0, 3, 0.5, -8)
       })
     end
     Switches[featureName] = api
@@ -791,12 +688,12 @@ local function buildUI()
     sw.MouseButton1Click:Connect(function()
       setFeature(featureName, not State[featureName .. "On"])
     end)
-    return row, label
+    return row
   end
   local function buatActionRow(parent, text, color, callback)
     local btn = buat("TextButton", {
       BackgroundColor3 = color,
-      Size = UDim2.new(1, 0, 0, 30),
+      Size = UDim2.new(1, 0, 0, 32),
       LayoutOrder = nextOrder(),
       FontFace = fnt("bold"),
       TextSize = 13,
@@ -804,32 +701,37 @@ local function buildUI()
       Text = text,
       AutoButtonColor = false,
     }, parent)
-    buat("UICorner", {CornerRadius = UDim.new(0, 8)}, btn)
+    buat("UICorner", {CornerRadius = UDim.new(0, 10)}, btn)
+    buat("UIGradient", {
+      Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(185, 185, 205)),
+      Rotation = 90,
+    }, btn)
+    efekTombol(btn, 1.02)
     btn.MouseButton1Click:Connect(function()
       ripple(btn, Warna.Putih)
       callback()
     end)
-    efekTombol(btn, 1.03)
     return btn
   end
   local function buatModeRow(parent, label, modeKey)
     local row = buat("TextButton", {
       BackgroundColor3 = Warna.AbuItem,
-      Size = UDim2.new(1, 0, 0, 30),
+      Size = UDim2.new(1, 0, 0, 32),
       Text = "",
       AutoButtonColor = false,
       LayoutOrder = nextOrder(),
     }, parent)
-    buat("UICorner", {CornerRadius = UDim.new(0, 8)}, row)
+    buat("UICorner", {CornerRadius = UDim.new(0, 10)}, row)
+    buat("UIStroke", {Color = Warna.Card2, Thickness = 1, Transparency = 0.25}, row)
     local dot = buat("Frame", {
       AnchorPoint = Vector2.new(0, 0.5),
       Position = UDim2.new(0, 12, 0.5, 0),
       Size = UDim2.fromOffset(14, 14),
-      BackgroundColor3 = Warna.AbuTeks,
+      BackgroundColor3 = Warna.AbuGelap,
       BorderSizePixel = 0,
     }, row)
     buat("UICorner", {CornerRadius = UDim.new(1, 0)}, dot)
-    buat("UIStroke", {Color = Warna.UnguMuda, Thickness = 1}, dot)
+    buat("UIStroke", {Color = Warna.Ungu2, Thickness = 1, Transparency = 0.5}, dot)
     local lb = buat("TextLabel", {
       BackgroundTransparency = 1,
       Position = UDim2.new(0, 36, 0, 0),
@@ -841,8 +743,8 @@ local function buildUI()
       Text = label,
     }, row)
     ModeDots[modeKey] = function(active)
-      dot.BackgroundColor3 = active and Warna.Ungu or Warna.AbuTeks
-      lb.TextColor3 = active and Warna.TeksGelap or Warna.AbuTeks
+      dot.BackgroundColor3 = active and Warna.Ungu or Warna.AbuGelap
+      lb.TextColor3 = active and Warna.Ungu or Warna.AbuTeks
     end
     row.MouseButton1Click:Connect(function()
       ripple(row, Warna.Putih)
@@ -853,14 +755,15 @@ local function buildUI()
   local function buatSliderRow(parent, labelText, minVal, maxVal, defaultVal, onChange)
     local row = buat("Frame", {
       BackgroundColor3 = Warna.AbuItem,
-      Size = UDim2.new(1, 0, 0, 40),
+      Size = UDim2.new(1, 0, 0, 42),
       LayoutOrder = nextOrder(),
     }, parent)
-    buat("UICorner", {CornerRadius = UDim.new(0, 8)}, row)
+    buat("UICorner", {CornerRadius = UDim.new(0, 10)}, row)
+    buat("UIStroke", {Color = Warna.Card2, Thickness = 1, Transparency = 0.25}, row)
     local label = buat("TextLabel", {
       BackgroundTransparency = 1,
-      Position = UDim2.new(0, 10, 0, 4),
-      Size = UDim2.new(1, -20, 0, 16),
+      Position = UDim2.new(0, 12, 0, 4),
+      Size = UDim2.new(1, -22, 0, 16),
       FontFace = fnt("med"),
       TextSize = 12,
       TextColor3 = Warna.TeksGelap,
@@ -869,8 +772,8 @@ local function buildUI()
     }, row)
     local track = buat("Frame", {
       BackgroundColor3 = Warna.Card2,
-      Size = UDim2.new(1, -20, 0, 6),
-      Position = UDim2.new(0, 10, 0, 26),
+      Size = UDim2.new(1, -24, 0, 6),
+      Position = UDim2.new(0, 12, 0, 28),
       BorderSizePixel = 0,
     }, row)
     buat("UICorner", {CornerRadius = UDim.new(1, 0)}, track)
@@ -880,15 +783,17 @@ local function buildUI()
       BorderSizePixel = 0,
     }, track)
     buat("UICorner", {CornerRadius = UDim.new(1, 0)}, fill)
+    buat("UIGradient", {Color = ColorSequence.new(Warna.Ungu2, Warna.Biru)}, fill)
     local knob = buat("TextButton", {
-      BackgroundColor3 = Color3.fromRGB(235, 235, 240),
-      Size = UDim2.new(0, 14, 0, 14),
+      BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+      Size = UDim2.new(0, 15, 0, 15),
       AnchorPoint = Vector2.new(0.5, 0.5),
       Position = UDim2.new(0, 0, 0.5, 0),
       Text = "",
       AutoButtonColor = false,
     }, track)
     buat("UICorner", {CornerRadius = UDim.new(1, 0)}, knob)
+    buat("UIStroke", {Color = Warna.Ungu, Thickness = 1, Transparency = 0.4}, knob)
     local function apply(v)
       v = math.clamp(v, minVal, maxVal)
       v = math.floor(v * 10 + 0.5) / 10
@@ -931,503 +836,321 @@ local function buildUI()
     apply(defaultVal)
     return row
   end
-  local kontenMoveVis = buat("Frame", {
-    Position = UDim2.new(0, 0, 0, 80),
-    Size = UDim2.new(1, 0, 1, -110),
+
+  -- ===== BAR TAB (kategori) =====
+  local tabDefs = {
+    { ikon = "🎮", label = "MOVE" },
+    { ikon = "🎭", label = "EMOTE" },
+    { ikon = "🧊", label = "TABUNG" },
+    { ikon = "☁️", label = "KODE" },
+  }
+  local tabBar = buat("Frame", {
+    Position = UDim2.new(0, 12, 0, 58),
+    Size = UDim2.new(1, -24, 0, 30),
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
-    Visible = false,
   }, panel)
-  local scrollMoveVis = buat("ScrollingFrame", {
-    Position = UDim2.new(0, 12, 0, 2),
-    Size = UDim2.new(1, -24, 1, -6),
+  buat("UIListLayout", {
+    Padding = UDim.new(0, 6),
+    FillDirection = Enum.FillDirection.Horizontal,
+    SortOrder = Enum.SortOrder.LayoutOrder,
+  }, tabBar)
+  local kontenHolder = buat("Frame", {
+    Position = UDim2.new(0, 0, 0, 92),
+    Size = UDim2.new(1, 0, 1, -122),
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
-    ScrollBarThickness = 4,
-    ScrollBarImageColor3 = Warna.Ungu,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-  }, kontenMoveVis)
-  buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollMoveVis)
-  buatHeader(scrollMoveVis, "Player")
-  buatToggleRow(scrollMoveVis, "Shiftlock Tengah", "Shift", "Tengah")
-  buatToggleRow(scrollMoveVis, "Moonwalk", "F", "Moon")
-  buatHeader(scrollMoveVis, "Gerak")
-  buatToggleRow(scrollMoveVis, "Auto Bunny Hop (Lurus Map)", "L", "Bhop")
-  buatHeader(scrollMoveVis, "Visual")
-  buatToggleRow(scrollMoveVis, "Hide Player + Kendaraan", "R", "Hide")
-  buatToggleRow(scrollMoveVis, "Hide Cahaya Item", nil, "ItemLight")
-  buatToggleRow(scrollMoveVis, "Cahaya Auto (siang/malam)", "T", "Light")
-  buatToggleRow(scrollMoveVis, "Tangga/Tali/Papan/Batu", "X", "Tangga")
-  buatHeader(scrollMoveVis, "Ukuran Part")
-  buatSliderRow(scrollMoveVis, "Tangga & Tali", 0.5, 5, 3, function(pct)
-    setFeature("TanggaThick", pct)
-    setFeature("TaliThick", pct * 50 / 3)
-  end)
-  kontenTabung = buat("Frame", {
-    Position = UDim2.new(0, 0, 0, 80),
-    Size = UDim2.new(1, 0, 1, -110),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    Visible = false,
-  }, panel)
-  scrollTabung = buat("ScrollingFrame", {
-    Position = UDim2.new(0, 12, 0, 2),
-    Size = UDim2.new(1, -24, 1, -6),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 4,
-    ScrollBarImageColor3 = Warna.Ungu,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-  }, kontenTabung)
-  buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollTabung)
-  buatHeader(scrollTabung, "Tabung Fleksibel")
-  buatToggleRow(scrollTabung, "Tabung Fleksibel (Studio)", "Ctrl+Klik", "Tube")
-  buatHeader(scrollTabung, "Daftar Tabung")
-  local duo = buat("Frame", {
-    BackgroundColor3 = Warna.AbuItem,
-    Size = UDim2.new(1, 0, 0, 30),
-    LayoutOrder = nextOrder(),
-  }, scrollTabung)
-  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, duo)
-  countLabel = buat("TextLabel", {
-    BackgroundTransparency = 1,
-    Position = UDim2.new(0, 10, 0, 0),
-    Size = UDim2.new(1, -130, 1, 0),
-    FontFace = fnt("med"),
-    TextSize = 12,
-    TextColor3 = Warna.TeksGelap,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    TextTruncate = Enum.TextTruncate.AtEnd,
-    Text = "0 tabung aktif",
-  }, duo)
-  local refreshBtn = buat("TextButton", {
-    BackgroundColor3 = Warna.Biru,
-    Size = UDim2.fromOffset(112, 22),
-    Position = UDim2.new(1, -120, 0.5, -11),
-    FontFace = fnt("bold"),
-    TextSize = 11,
-    TextColor3 = Warna.Putih,
-    Text = "Refresh Jarak",
-    AutoButtonColor = false,
-  }, duo)
-  buat("UICorner", {CornerRadius = UDim.new(0, 6)}, refreshBtn)
-  refreshBtn.MouseButton1Click:Connect(function()
-    ripple(refreshBtn, Warna.Putih)
-    State.SortByDist = true
-    if refreshList then refreshList(true) end
-    toast("Daftar diurutkan dari jarak terdekat", Warna.Biru)
-  end)
-  buatToggleRow(scrollTabung, "Teleport ke Tabung", "TP", "Teleport")
-  buat("TextLabel", {
-    BackgroundTransparency = 1,
-    Size = UDim2.new(1, 0, 0, 26),
-    FontFace = fnt("reg"),
-    TextSize = 10,
-    TextColor3 = Warna.AbuTeks,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    TextYAlignment = Enum.TextYAlignment.Top,
-    TextWrapped = true,
-    Text = "Tiap tabung punya tombol Rename · TP · Sisip · Hapus. Tabung baru selalu "
-      .. "muncul paling atas; Sisip = tabung berikutnya masuk setelah baris itu.",
-    LayoutOrder = nextOrder(),
-  }, scrollTabung)
-  listHolder = buat("Frame", {
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    Size = UDim2.new(1, 0, 0, 0),
-    AutomaticSize = Enum.AutomaticSize.Y,
-    LayoutOrder = nextOrder(),
-  }, scrollTabung)
-  buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, listHolder)
-  buatActionRow(scrollTabung, "Hapus Semua Tabung", Warna.Merah, function() deleteAllTubes() end)
-  buatHeader(scrollTabung, "Mode Warna")
-  buatModeRow(scrollTabung, "Neon Lembut", "neon")
-  buatModeRow(scrollTabung, "Transparan (Es)", "transparan")
-  -- [14b] TAB EMOTE — UI disalin dari xxxfitursantaikeempat.lua -----
-  kontenEmote = buat("Frame", {
-    Position = UDim2.new(0, 0, 0, 80),
-    Size = UDim2.new(1, 0, 1, -110),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    Visible = false,
-  }, panel)
-  scrollEmote = buat("ScrollingFrame", {
-    Position = UDim2.new(0, 12, 0, 2),
-    Size = UDim2.new(1, -24, 1, -6),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 4,
-    ScrollBarImageColor3 = Warna.Ungu,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-  }, kontenEmote)
-  buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollEmote)
-  buatHeader(scrollEmote, "Emote Custom")
-  buatInfoCard(scrollEmote,
-    #EMOTE_TERPILIH .. " emote custom di slot /e 9 sampai /e " .. (8 + #EMOTE_TERPILIH)
-      .. " (/e 1..8 tetap bawaan game).\n"
-    .. "Klik emote di daftar untuk memutar. Emote berhenti otomatis saat\n"
-    .. "karakter bergerak, jatuh, respawn, atau script dihapus.\n"
-    .. "AUTO LOOP = ulang terus · STOP EMOTE = berhenti sekarang.\n"
-    .. "Cari kategori juga bisa: pose, duduk, rebahan, goyang, tantrum.\n"
-    .. "Emote katalog UGC (Sukuna, APT, dll.) otomatis diputar lewat sistem\n"
-    .. "emote Roblox · H = ulang emote terakhir · Chat: /e 9.." .. (8 + #EMOTE_TERPILIH)
-      .. ", /e stop,\n"
-    .. "/e loop, /e last, /e list, /e <nama atau id>")
-  local emoteSearchRow = buat("Frame", {
-    BackgroundColor3 = Warna.AbuItem,
-    Size = UDim2.new(1, 0, 0, 34),
-    LayoutOrder = nextOrder(),
-  }, scrollEmote)
-  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, emoteSearchRow)
-  emoteSearch = buat("TextBox", {
-    BackgroundColor3 = Warna.Putih,
-    BackgroundTransparency = 0.35,
-    Size = UDim2.new(1, -16, 0, 22),
-    Position = UDim2.new(0, 8, 0.5, -11),
-    FontFace = fnt("med"),
-    TextSize = 12,
-    TextColor3 = Warna.TeksGelap,
-    PlaceholderText = "Cari emote...",
-    PlaceholderColor3 = Warna.AbuTeks,
-    Text = "",
-    ClearTextOnFocus = false,
-    TextXAlignment = Enum.TextXAlignment.Left,
     ClipsDescendants = true,
-  }, emoteSearchRow)
-  buat("UICorner", {CornerRadius = UDim.new(0, 6)}, emoteSearch)
-  buat("UIPadding", {PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8)}, emoteSearch)
-  buatActionRow(scrollEmote, "STOP EMOTE", Warna.Merah, function()
-    stopAbsoluteEmote("manual")
-  end)
-  emoteLoopBtn = buat("TextButton", {
-    BackgroundColor3 = Warna.Hijau,
-    Size = UDim2.new(1, 0, 0, 30),
-    LayoutOrder = nextOrder(),
-    FontFace = fnt("bold"),
-    TextSize = 12,
-    TextColor3 = Warna.Putih,
-    Text = "AUTO LOOP · ON",
-    AutoButtonColor = false,
-  }, scrollEmote)
-  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, emoteLoopBtn)
-  efekTombol(emoteLoopBtn, 1.03)
-  emoteStatus = buat("TextLabel", {
-    BackgroundTransparency = 1,
-    Size = UDim2.new(1, 0, 0, 26),
-    FontFace = fnt("med"),
-    Text = "Pilih emote untuk mulai",
-    TextColor3 = Warna.Ungu,
-    TextSize = 11,
-    TextWrapped = true,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    LayoutOrder = nextOrder(),
-  }, scrollEmote)
-  buatHeader(scrollEmote, "Daftar Emote · slot /e 9.." .. (8 + #EMOTE_TERPILIH))
-  emoteList = buat("ScrollingFrame", {
-    Size = UDim2.new(1, 0, 0, 330),
-    BackgroundColor3 = Warna.AbuItem,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 3,
-    ScrollBarImageColor3 = Warna.Ungu,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-    LayoutOrder = nextOrder(),
-  }, scrollEmote)
-  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, emoteList)
-  buat("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, emoteList)
-  buat("UIPadding", {PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5),
-    PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5)}, emoteList)
-  -- [AKS] TAB AKSESORIS — pakai aksesoris avatar, BISA DITUMPUK ----------
-  kontenAksesoris = buat("Frame", {
-    Position = UDim2.new(0, 0, 0, 80),
-    Size = UDim2.new(1, 0, 1, -110),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    Visible = false,
   }, panel)
-  scrollAksesoris = buat("ScrollingFrame", {
-    Position = UDim2.new(0, 12, 0, 2),
-    Size = UDim2.new(1, -24, 1, -6),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 4,
-    ScrollBarImageColor3 = Warna.Ungu,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-  }, kontenAksesoris)
-  buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollAksesoris)
-  buatHeader(scrollAksesoris, "Aksesoris Avatar")
-  buatInfoCard(scrollAksesoris,
-    "Semua 8 aksesoris langsung ON saat script jalan. Client-side: hanya\n"
-    .. "terlihat di layar kamu. Nyalakan beberapa sekaligus untuk NUMPUK.\n"
-    .. "PASANG PAKSA: AddAccessory -> kalau diblokir game, weld manual\n"
-    .. "langsung ke badan + GUARD tiap 2 detik memasang ulang otomatis\n"
-    .. "kalau dihapus / weld-nya dilepas (melawan blokir, visual saja).\n"
-    .. "AUTO PAKAI LAGI = pasang ulang saat respawn · LEPAS SEMUA = lepas\n"
-    .. "semua · GetObjects tidak didukung? aksesoris tetap diambil lewat\n"
-    .. "HumanoidDescription (slot kategori dicari otomatis).")
-  buatActionRow(scrollAksesoris, "LEPAS SEMUA AKSESORIS", Warna.Merah, function()
-    lepasSemuaAksesoris()
-  end)
-  aksAutoBtn = buat("TextButton", {
-    BackgroundColor3 = Warna.Hijau,
-    Size = UDim2.new(1, 0, 0, 30),
-    LayoutOrder = nextOrder(),
-    FontFace = fnt("bold"),
-    TextSize = 12,
-    TextColor3 = Warna.Putih,
-    Text = "AUTO PAKAI LAGI · ON",
-    AutoButtonColor = false,
-  }, scrollAksesoris)
-  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, aksAutoBtn)
-  efekTombol(aksAutoBtn, 1.03)
-  aksStatus = buat("TextLabel", {
-    BackgroundTransparency = 1,
-    Size = UDim2.new(1, 0, 0, 26),
-    FontFace = fnt("med"),
-    Text = "Pilih aksesoris untuk mulai",
-    TextColor3 = Warna.Oranye,
-    TextSize = 11,
-    TextWrapped = true,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    LayoutOrder = nextOrder(),
-  }, scrollAksesoris)
-  buatHeader(scrollAksesoris, "Daftar Aksesoris · klik = pakai/lepas")
-  aksList = buat("ScrollingFrame", {
-    Size = UDim2.new(1, 0, 0, 280),
-    BackgroundColor3 = Warna.AbuItem,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 3,
-    ScrollBarImageColor3 = Warna.Ungu,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-    LayoutOrder = nextOrder(),
-  }, scrollAksesoris)
-  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, aksList)
-  buat("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, aksList)
-  buat("UIPadding", {PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5),
-    PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5)}, aksList)
-  local kontenSistem = buat("Frame", {
-    Position = UDim2.new(0, 0, 0, 80),
-    Size = UDim2.new(1, 0, 1, -110),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    Visible = false,
-  }, panel)
-  local scrollSistem = buat("ScrollingFrame", {
-    Position = UDim2.new(0, 12, 0, 2),
-    Size = UDim2.new(1, -24, 1, -6),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 4,
-    ScrollBarImageColor3 = Warna.Ungu,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-  }, kontenSistem)
-  buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollSistem)
-  buatHeader(scrollSistem, "Cloud Save / Kode Penyimpanan")
-  local codeRow = buat("Frame", {
-    BackgroundColor3 = Warna.AbuItem,
-    Size = UDim2.new(1, 0, 0, 34),
-    LayoutOrder = nextOrder(),
-  }, scrollSistem)
-  buat("UICorner", {CornerRadius = UDim.new(0, 8)}, codeRow)
-  codeBox = buat("TextBox", {
-    BackgroundColor3 = Warna.Hitam2,
-    Size = UDim2.new(1, -16, 0, 22),
-    Position = UDim2.new(0, 8, 0.5, -11),
-    FontFace = fnt("reg"),
-    TextSize = 13,
-    TextColor3 = Warna.Putih,
-    PlaceholderText = "kode: es-ab12-cd34 / jb-123... / URL",
-    PlaceholderColor3 = Warna.AbuTeks,
-    Text = tostring(State.CloudCode or ""),
-    ClearTextOnFocus = false,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    ClipsDescendants = true,
-  }, codeRow)
-  buat("UICorner", {CornerRadius = UDim.new(0, 6)}, codeBox)
-  buatActionRow(scrollSistem, "Simpan Cloud + Salin Kode", Warna.Ungu, function() saveCloud() end)
-  buatActionRow(scrollSistem, "Salin Kode", Warna.Biru, function() copyCodeNow(false) end)
-  buatActionRow(scrollSistem, "Impor Tabung dari Kode", Warna.Hijau2, function() importCloud() end)
-  buatHeader(scrollSistem, "Simpanan Tabung A / B")
-  buatInfoCard(scrollSistem,
-    "Tidak ada muat otomatis. Saat script dipasang muncul pilihan: muat\n"
-    .. "SIMPANAN A, SIMPANAN B, atau lewati. SIMPAN menyimpan tabung yang\n"
-    .. "ada sekarang ke slot itu (kode diingat per slot), MUAT mengambil\n"
-    .. "kembali — tabung yang posisinya sudah ada TIDAK didobel.")
-  local function buatBarisSlot(slotKey, namaLabel)
-    local row = buat("Frame", {
+  local tabBtns, kontenTabs = {}, {}
+  local setTab
+  for i, def in ipairs(tabDefs) do
+    local aktif0 = (i == 1)
+    local b = buat("TextButton", {
+      Size = UDim2.new(1 / #tabDefs, -6, 1, 0),
+      BackgroundColor3 = Warna.Ungu,
+      BackgroundTransparency = aktif0 and 0 or 1,
+      BorderSizePixel = 0,
+      FontFace = fnt("bold"),
+      Text = def.ikon .. " " .. def.label,
+      TextScaled = true,
+      AutoButtonColor = false,
+      TextColor3 = aktif0 and Warna.Putih or Warna.AbuTeks,
+      LayoutOrder = i,
+    }, tabBar)
+    buat("UITextSizeConstraint", {MaxTextSize = 12}, b)
+    buat("UICorner", {CornerRadius = UDim.new(0, 9)}, b)
+    buat("UIStroke", {
+      Color = aktif0 and Warna.Ungu2 or Warna.Card2,
+      Thickness = 1, Transparency = aktif0 and 0.15 or 0.2,
+    }, b)
+    local grad = buat("UIGradient", {
+      Color = ColorSequence.new(Warna.Ungu, Warna.Biru),
+      Rotation = 25,
+    }, b)
+    if not aktif0 then grad.Enabled = false end
+    table.insert(tabBtns, b)
+    local page = buat("Frame", {
+      BackgroundTransparency = 1,
+      BorderSizePixel = 0,
+      Size = UDim2.new(1, 0, 1, 0),
+      Visible = aktif0,
+    }, kontenHolder)
+    local scroll = buat("ScrollingFrame", {
+      Position = UDim2.new(0, 12, 0, 4),
+      Size = UDim2.new(1, -24, 1, -8),
+      BackgroundTransparency = 1,
+      BorderSizePixel = 0,
+      ScrollBarThickness = 3,
+      ScrollBarImageColor3 = Warna.Ungu,
+      ScrollingDirection = Enum.ScrollingDirection.Y,
+      CanvasSize = UDim2.new(0, 0, 0, 0),
+      AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    }, page)
+    buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scroll)
+    table.insert(kontenTabs, {page = page, scroll = scroll})
+  end
+  setTab = function(n)
+    for i, b in ipairs(tabBtns) do
+      local aktif = (i == n)
+      tween(b, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        {BackgroundTransparency = aktif and 0 or 1})
+      b.TextColor3 = aktif and Warna.Putih or Warna.AbuTeks
+      local st = b:FindFirstChildOfClass("UIStroke")
+      if st then
+        st.Color = aktif and Warna.Ungu2 or Warna.Card2
+        tween(st, TweenInfo.new(0.18), {Transparency = aktif and 0.15 or 0.2})
+      end
+      local grads = b:FindFirstChildOfClass("UIGradient")
+      if grads then grads.Enabled = aktif end
+    end
+    for i, k in ipairs(kontenTabs) do
+      k.page.Visible = (i == n)
+    end
+    bunyi(CFG.SND_PING, 0.2, 1.0 + 0.08 * n)
+  end
+  for i, b in ipairs(tabBtns) do
+    local idx = i
+    b.MouseButton1Click:Connect(function()
+      ripple(b, Warna.Putih)
+      setTab(idx)
+    end)
+  end
+  local function scrollOf(n) return kontenTabs[n].scroll end
+
+  -- ===== TAB 3: TABUNG =====
+  do
+    local scroll = scrollOf(3)
+    buatHeader(scroll, "Tabung & Studio")
+    buatToggleRow(scroll, "Tabung Fleksibel (Studio)", "Ctrl+Klik", "Tube")
+    buatToggleRow(scroll, "Hide Tabung (Invis — tetap fungsional)", nil, "HideTube")
+    local duo = buat("Frame", {
       BackgroundColor3 = Warna.AbuItem,
-      Size = UDim2.new(1, 0, 0, 38),
+      Size = UDim2.new(1, 0, 0, 32),
       LayoutOrder = nextOrder(),
-    }, scrollSistem)
-    buat("UICorner", {CornerRadius = UDim.new(0, 8)}, row)
+    }, scroll)
+    buat("UICorner", {CornerRadius = UDim.new(0, 10)}, duo)
+    buat("UIStroke", {Color = Warna.Card2, Thickness = 1, Transparency = 0.25}, duo)
+    countLabel = buat("TextLabel", {
+      BackgroundTransparency = 1,
+      Position = UDim2.new(0, 12, 0, 0),
+      Size = UDim2.new(1, -132, 1, 0),
+      FontFace = fnt("med"),
+      TextSize = 12,
+      TextColor3 = Warna.TeksGelap,
+      TextXAlignment = Enum.TextXAlignment.Left,
+      TextTruncate = Enum.TextTruncate.AtEnd,
+      Text = "0 tabung aktif",
+    }, duo)
+    local refreshBtn = buat("TextButton", {
+      BackgroundColor3 = Warna.Biru,
+      Size = UDim2.fromOffset(112, 22),
+      Position = UDim2.new(1, -122, 0.5, -11),
+      FontFace = fnt("bold"),
+      TextSize = 11,
+      TextColor3 = Warna.Putih,
+      Text = "Refresh Jarak",
+      AutoButtonColor = false,
+    }, duo)
+    buat("UICorner", {CornerRadius = UDim.new(0, 7)}, refreshBtn)
+    efekTombol(refreshBtn, 1.03)
+    refreshBtn.MouseButton1Click:Connect(function()
+      ripple(refreshBtn, Warna.Putih)
+      State.SortByDist = true
+      if refreshList then refreshList(true) end
+      toast("Daftar diurutkan dari jarak terdekat", Warna.Biru)
+    end)
+    buatToggleRow(scroll, "Teleport ke Tabung", "TP", "Teleport")
+    listHolder = buat("Frame", {
+      BackgroundTransparency = 1,
+      BorderSizePixel = 0,
+      Size = UDim2.new(1, 0, 0, 0),
+      AutomaticSize = Enum.AutomaticSize.Y,
+      LayoutOrder = nextOrder(),
+    }, scroll)
+    buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, listHolder)
+    buatActionRow(scroll, "Hapus Semua Tabung", Warna.Merah, function() deleteAllTubes() end)
+    buatHeader(scroll, "Mode Warna")
+    buatModeRow(scroll, "Neon Lembut", "neon")
+    buatModeRow(scroll, "Transparan (Es)", "transparan")
+  end
+
+  -- ===== TAB 2: EMOTE =====
+  do
+    local scroll = scrollOf(2)
+    buatHeader(scroll, "Emote")
+    local emoteSearchRow = buat("Frame", {
+      BackgroundColor3 = Warna.AbuItem,
+      Size = UDim2.new(1, 0, 0, 36),
+      LayoutOrder = nextOrder(),
+    }, scroll)
+    buat("UICorner", {CornerRadius = UDim.new(0, 10)}, emoteSearchRow)
+    buat("UIStroke", {Color = Warna.Card2, Thickness = 1, Transparency = 0.25}, emoteSearchRow)
     buat("TextLabel", {
       BackgroundTransparency = 1,
       Position = UDim2.new(0, 10, 0, 0),
-      Size = UDim2.new(0, 78, 1, 0),
-      FontFace = fnt("bold"),
-      TextSize = 11,
-      TextColor3 = Warna.TeksGelap,
-      Text = namaLabel,
-      TextXAlignment = Enum.TextXAlignment.Left,
-    }, row)
-    local kodeLb = buat("TextLabel", {
-      BackgroundTransparency = 1,
-      Position = UDim2.new(0, 92, 0, 0),
-      Size = UDim2.new(1, -186, 1, 0),
-      FontFace = fnt("med"),
-      TextSize = 10,
+      Size = UDim2.new(0, 20, 1, 0),
+      FontFace = fnt("reg"),
+      TextSize = 13,
       TextColor3 = Warna.AbuTeks,
-      TextTruncate = Enum.TextTruncate.AtEnd,
-      TextXAlignment = Enum.TextXAlignment.Left,
+      Text = "🔍",
+    }, emoteSearchRow)
+    emoteSearch = buat("TextBox", {
+      BackgroundTransparency = 1,
+      Size = UDim2.new(1, -40, 0, 24),
+      Position = UDim2.new(0, 34, 0.5, -12),
+      FontFace = fnt("med"),
+      TextSize = 12,
+      TextColor3 = Warna.TeksGelap,
+      PlaceholderText = "Cari emote (nama / nomor)...",
+      PlaceholderColor3 = Warna.AbuGelap,
       Text = "",
-    }, row)
-    local function kecil(teks, warna, urutX, onClick)
-      local b = buat("TextButton", {
-        BackgroundColor3 = warna,
-        Size = UDim2.fromOffset(52, 26),
-        Position = UDim2.new(1, urutX, 0.5, -13),
-        FontFace = fnt("bold"),
-        TextSize = 10,
-        TextColor3 = Warna.Putih,
-        Text = teks,
-        AutoButtonColor = false,
-      }, row)
-      buat("UICorner", {CornerRadius = UDim.new(0, 6)}, b)
-      b.MouseButton1Click:Connect(function()
-        ripple(b, Warna.Putih)
-        onClick()
-      end)
-    end
-    kecil("SIMPAN", Warna.Ungu, -172, function() saveCloud(slotKey) end)
-    kecil("MUAT", Warna.Hijau2, -114, function() muatSlot(slotKey) end)
-    kecil("SALIN", Warna.Biru, -56, function() salinKodeSlot(slotKey) end)
-    SlotRefresh[slotKey] = function()
-      kodeLb.Text = tostring(State["Kode" .. slotKey] or "(kosong)")
-    end
-    SlotRefresh[slotKey]()
-  end
-  buatBarisSlot("A", "SIMPANAN A")
-  buatBarisSlot("B", "SIMPANAN B")
-  buatHeader(scrollSistem, "Server")
-  buatActionRow(scrollSistem, "Rejoin Server", Warna.Biru, function()
-    if rejoin then rejoin() end
-  end)
-  buatActionRow(scrollSistem, "Hapus Script", Warna.Merah, function() unloadScript() end)
-  local kontenInfo = buat("Frame", {
-    Position = UDim2.new(0, 0, 0, 80),
-    Size = UDim2.new(1, 0, 1, -110),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    Visible = false,
-  }, panel)
-  local scrollInfo = buat("ScrollingFrame", {
-    Position = UDim2.new(0, 12, 0, 2),
-    Size = UDim2.new(1, -24, 1, -6),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 4,
-    ScrollBarImageColor3 = Warna.Ungu,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-  }, kontenInfo)
-  buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollInfo)
-  buatHeader(scrollInfo, "Kontrol")
-  buatInfoCard(scrollInfo,
-    "Ctrl + Klik kiri di tanah/dinding lalu TARIK -> buat tabung\n"
-    .. "Ctrl + Klik pada tabung lalu TARIK -> geser tabung\n"
-    .. "Klik 2x cepat pada tabung -> hapus tabung\n"
-    .. "L = Bunny Hop Lurus + Speed +5% · F = Moonwalk (S stop)\n"
-    .. "Shift = Tengah · R = Hide Player · T = Cahaya · X = Tangga/Tali/Papan/Batu\n"
-    .. "G = buka/tutup menu · Esc = batal draft\n"
-    .. "H = ulang emote terakhir · /e 9.." .. (8 + #EMOTE_TERPILIH)
-      .. " = emote custom (tab EMOTE)\n"
-    .. "Tab AKSESORIS = pakai aksesoris avatar, bisa ditumpuk (stack)\n"
-    .. "Chat tidak diubah script ini — tetap normal seperti bawaan Roblox")
-  buatHeader(scrollInfo, "Fitur Gerak")
-  buatInfoCard(scrollInfo,
-"F = moonwalk (badan menghadap kamera, tekan S untuk stop)\n"
-    .. "Shift = shiftlock tengah (kursor terkunci di tengah)\n"
-    .. "L = Bunny Hop Lurus + Speed +5% — begitu L ditekan, arah jalan DIKUNCI ke arah map\n"
-    .. "saat itu (ngelok ke timur -> jalan terus ke timur). Kamera dan WASD\n"
-    .. "TIDAK BISA menggeser arahnya; cara ganti arah: matikan dulu fiturnya\n"
-    .. "(tekan L lagi ATAU tekan W/A/S/D), ngelok, lalu nyalakan lagi.\n"
-    .. "Lompatan otomatis tetap spam saat menapak. Selama L aktif:\n"
-    .. "speed = speed server (termasuk bonus item/boost) × 1,05 (+5%),\n"
-    .. "langsung naik saat L ON dan balik normal saat L OFF.\n"
-    .. "R = Hide Player — sembunyikan semua pemain lain + kendaraan dekat\n"
-    .. "(hanya di layar kamu; R lagi untuk mengembalikan)\n"
-    .. "Shiftlock Tengah + berenang = speed × 1,08 (dihitung ulang dari speed dasar\n"
-    .. "server, tidak menumpuk; kembali normal saat salah satu kondisi lepas)\n"
-    .. "Catatan: Tengah & Moonwalk saling menonaktifkan, dan mati otomatis saat mati/respawn")
-  buatHeader(scrollInfo, "Visual & Part")
-  buatInfoCard(scrollInfo,
-    "Tangga = panjangkan tangga/TrussPart · Tali = lebarkan rope\n"
-    .. "Papan = lebarkan plank/board/dock · Batu = besarkan boulder/iceberg\n"
-    .. "Karakter, tubuh avatar & NPC selalu dikecualikan. X OFF mengembalikan ukuran asli.\n"
-    .. "Tabung ikut LICIN dari benda tempelnya: friksi disalin PERSIS dari\n"
-    .. "permukaan tempat menempel (menempel di es -> tabung licin es), dan arah\n"
-    .. "licinnya sama persis mengikuti kemiringan permukaan yang kamu tarik.\n"
-    .. "Tabung licin ditandai di daftar; geser tabung = licin dihitung ulang.\n"
-    .. "Tabung HANYA bisa diinjak dari ATAS (berdiri, jalan, lompat di\n"
-    .. "permukaan atasnya). Sisi samping terbaca tembok solid: mendorong\n"
-    .. "dari samping tidak memanjat apa pun, tanpa kolider tak terlihat.\n"
-    .. "Teleport ke Tabung: nyalakan toggle di tab TABUNG, lalu klik tabung di\n"
-    .. "daftar untuk langsung pindah ke titik terdekatnya. Tiap baris tabung juga\n"
-    .. "punya tombol sendiri: Rename (nama manual, aman dari Refresh), TP (langsung\n"
-    .. "teleport), Sisip (tabung berikutnya masuk setelah baris itu) dan Hapus\n"
-    .. "(nomor setelahnya menyusun ulang otomatis).\n"
-    .. "Tabung fleksibel client-side: bisa diinjak, hilang saat ganti server —\n"
-    .. "kode default isi otomatis dimuat; Cloud Save menyimpan licinnya juga.\n"
-    .. "Tampilan default tabung: Transparan (Es), ganti kapan saja lewat Mode Warna\n"
-    .. "(tabung yang tersimpan sebagai Neon tetap Neon saat diimpor ulang).")
-  buatHeader(scrollInfo, "Info")
-  do
-    local userTeks = "User: " .. tostring(LocalPlayer.Name) .. " (" .. tostring(LocalPlayer.DisplayName) .. ")\n"
-      .. "Device: " .. (UserInputService.TouchEnabled and not UserInputService.MouseEnabled and "HP" or "PC")
-    pcall(function()
-      if type(identifyexecutor) == "function" then
-        userTeks = userTeks .. "\nExecutor: " .. tostring(identifyexecutor())
-      elseif type(getexecutorname) == "function" then
-        userTeks = userTeks .. "\nExecutor: " .. tostring(getexecutorname())
-      end
+      ClearTextOnFocus = false,
+      TextXAlignment = Enum.TextXAlignment.Left,
+      ClipsDescendants = true,
+    }, emoteSearchRow)
+    buatActionRow(scroll, "STOP EMOTE", Warna.Merah, function()
+      stopAbsoluteEmote("manual")
     end)
-    buatInfoCard(scrollInfo, userTeks)
+    emoteLoopBtn = buat("TextButton", {
+      BackgroundColor3 = Warna.Hijau,
+      Size = UDim2.new(1, 0, 0, 32),
+      LayoutOrder = nextOrder(),
+      FontFace = fnt("bold"),
+      TextSize = 12,
+      TextColor3 = Warna.Putih,
+      Text = "AUTO LOOP · ON",
+      AutoButtonColor = false,
+    }, scroll)
+    buat("UICorner", {CornerRadius = UDim.new(0, 10)}, emoteLoopBtn)
+    buat("UIGradient", {
+      Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(185, 185, 205)),
+      Rotation = 90,
+    }, emoteLoopBtn)
+    efekTombol(emoteLoopBtn, 1.02)
+    emoteStatus = buat("TextLabel", {
+      BackgroundTransparency = 1,
+      Size = UDim2.new(1, 0, 0, 26),
+      FontFace = fnt("med"),
+      Text = "Pilih emote untuk mulai",
+      TextColor3 = Warna.Ungu,
+      TextSize = 11,
+      TextWrapped = true,
+      TextXAlignment = Enum.TextXAlignment.Left,
+      LayoutOrder = nextOrder(),
+    }, scroll)
+    buatHeader(scroll, "Daftar Emote")
+    emoteList = buat("ScrollingFrame", {
+      Size = UDim2.new(1, 0, 0, 10 + #EMOTE_TERPILIH * 31),
+      BackgroundColor3 = Warna.AbuItem,
+      BorderSizePixel = 0,
+      ScrollBarThickness = 3,
+      ScrollBarImageColor3 = Warna.Ungu,
+      ScrollingDirection = Enum.ScrollingDirection.Y,
+      CanvasSize = UDim2.new(0, 0, 0, 0),
+      AutomaticCanvasSize = Enum.AutomaticSize.Y,
+      LayoutOrder = nextOrder(),
+    }, scroll)
+    buat("UICorner", {CornerRadius = UDim.new(0, 10)}, emoteList)
+    buat("UIListLayout", {Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder}, emoteList)
+    buat("UIPadding", {PaddingTop = UDim.new(0, 5), PaddingBottom = UDim.new(0, 5),
+      PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5)}, emoteList)
   end
-  table.insert(kontenTabs, kontenMoveVis)
-  table.insert(kontenTabs, kontenTabung)
-  table.insert(kontenTabs, kontenEmote)
-  table.insert(kontenTabs, kontenAksesoris)
-  table.insert(kontenTabs, kontenSistem)
-  table.insert(kontenTabs, kontenInfo)
+
+  -- ===== TAB 4: KODE PENYIMPANAN =====
+  do
+    local scroll = scrollOf(4)
+    buatHeader(scroll, "Kode Penyimpanan Tabung")
+    local codeRow = buat("Frame", {
+      BackgroundColor3 = Warna.AbuItem,
+      Size = UDim2.new(1, 0, 0, 36),
+      LayoutOrder = nextOrder(),
+    }, scroll)
+    buat("UICorner", {CornerRadius = UDim.new(0, 10)}, codeRow)
+    buat("UIStroke", {Color = Warna.Card2, Thickness = 1, Transparency = 0.25}, codeRow)
+    buat("TextLabel", {
+      BackgroundTransparency = 1,
+      Position = UDim2.new(0, 10, 0, 0),
+      Size = UDim2.new(0, 20, 1, 0),
+      FontFace = fnt("reg"),
+      TextSize = 13,
+      TextColor3 = Warna.AbuTeks,
+      Text = "🔑",
+    }, codeRow)
+    codeBox = buat("TextBox", {
+      BackgroundColor3 = Warna.Hitam2,
+      Size = UDim2.new(1, -42, 0, 24),
+      Position = UDim2.new(0, 34, 0.5, -12),
+      FontFace = fnt("reg"),
+      TextSize = 13,
+      TextColor3 = Warna.TeksGelap,
+      PlaceholderText = "kode: es-ab12-cd34 / jb-123... / URL",
+      PlaceholderColor3 = Warna.AbuGelap,
+      Text = tostring(State.Kode or ""),
+      ClearTextOnFocus = false,
+      TextXAlignment = Enum.TextXAlignment.Left,
+      ClipsDescendants = true,
+    }, codeRow)
+    buat("UICorner", {CornerRadius = UDim.new(0, 7)}, codeBox)
+    buatActionRow(scroll, "Simpan Cloud + Salin Kode", Warna.Ungu, function() saveCloud() end)
+    buatActionRow(scroll, "Salin Kode", Warna.Biru, function() copyCodeNow(false) end)
+    buatActionRow(scroll, "Impor Tabung dari Kode", Warna.Hijau2, function() importCloud() end)
+    buatHeader(scroll, "Server")
+    buatActionRow(scroll, "Rejoin Server", Warna.Biru, function()
+      if rejoin then rejoin() end
+    end)
+    buatActionRow(scroll, "Hapus Script", Warna.Merah, function() unloadScript() end)
+  end
+
+  -- ===== TAB 1: MOVE + VISUAL =====
+  do
+    local scroll = scrollOf(1)
+    buatHeader(scroll, "Move + Visual")
+    buatToggleRow(scroll, "Shiftlock Tengah", "Shift", "Tengah")
+    buatToggleRow(scroll, "Moonwalk", "F", "Moon")
+    buatToggleRow(scroll, "Auto Bunny Hop (Lurus Map)", "L", "Bhop")
+    buatToggleRow(scroll, "Slow Motion (Gerak Pelan 7-10)", nil, "Slow")
+    buatToggleRow(scroll, "Hide Player + Kendaraan", "R", "Hide")
+    buatToggleRow(scroll, "Hide Cahaya Item", nil, "ItemLight")
+    buatToggleRow(scroll, "Cahaya Auto (siang/malam)", "T", "Light")
+    buatToggleRow(scroll, "Tangga/Tali/Papan/Batu", "X", "Tangga")
+    buatHeader(scroll, "Ukuran Part")
+    buatSliderRow(scroll, "Tangga & Tali", 0.5, 5, 3, function(pct)
+      setFeature("TanggaThick", pct)
+      setFeature("TaliThick", pct * 50 / 3)
+    end)
+  end
 end
 buildUI()
 
--- [16b] EMOTE CUSTOM — fitur disalin utuh dari xxxfitursantaikeempat.lua
---  • Tab EMOTE: daftar 70 emote (22 lama + 48 tambahan berkategori) ·
---    pencarian (nama / nomor / kategori) · AUTO LOOP · STOP EMOTE.
+-- [16b] EMOTE CUSTOM — 16 emote pilihan (tanpa tab)
+--  • Halaman EMOTE: daftar 16 emote · pencarian (nama / nomor) ·
+--    AUTO LOOP · STOP EMOTE.
 --  • Emote katalog UGC (AssetTypeId 61) otomatis diputar via ekstraksi
 --    animation asli ATAU jalur resmi SetEmotes + Humanoid:PlayEmote.
---  • CHAT: /e 9..78 emote custom; /e 1..8 tetap bawaan; /e stop, /e loop,
+--  • CHAT: /e 9..24 emote custom; /e 1..8 tetap bawaan; /e stop, /e loop,
 --    /e last (atau /e ulang), /e list, /e <nama atau id>.
 --  • H = putar ulang emote terakhir · auto-stop saat gerak/respawn.
---  • Chat server TIDAK diubah sama sekali (tanpa recolor/filter) — tampilan
---    chat tetap normal persis seperti bawaan Roblox.
---  Catatan: di file sumber TIDAK ada fitur "animasi sync" maupun "beku" —
---  semua fitur emote yang ada di sana sudah dipindah ke tab EMOTE ini.
 emoteStatusSet = function(s)
   if emoteStatus and emoteStatus.Parent then emoteStatus.Text = s end
 end
@@ -1644,8 +1367,8 @@ refreshEmoteList = function()
       nomor = nomor + 1
       local row = buat("TextButton", {
         Size = UDim2.new(1, -4, 0, 28),
-        BackgroundColor3 = Warna.Putih,
-        BackgroundTransparency = 0.12,
+        BackgroundColor3 = Warna.AbuItem,
+        BackgroundTransparency = 0,
         BorderSizePixel = 0,
         FontFace = fnt("med"),
         Text = "▶ " .. (i + 8) .. ".  " .. e.nama
@@ -1694,446 +1417,9 @@ catat(LocalPlayer.CharacterAdded:Connect(function() stopAbsoluteEmote("respawn")
 -- CHAT SERVER: tidak diubah sama sekali (tanpa recolor / filter / markup)
 -- supaya tampilan chat tetap normal persis seperti bawaan Roblox.
 
--- [AKS] AKSESORIS — tab AKSESORIS: pakai aksesoris avatar secara client-side.
---  • BISA DITUMPUK: beberapa aksesoris nyala sekaligus, semuanya terpasang.
---  • Klik aksesoris di daftar = pakai (ON) / lepas (OFF) · LEPAS SEMUA.
---  • AUTO PAKAI LAGI = aksesoris yang ON otomatis dipasang ulang saat respawn.
---  • Aksesoris client-side: hanya terlihat di layar sendiri, hilang saat
---    unload script atau respawn (kalau AUTO PAKAI LAGI OFF).
-local function hatKeAksesoris(hat)
-  -- Hat lama (format klasik) tidak bisa langsung ke Humanoid:AddAccessory —
-  -- konversi manual jadi Accessory dengan attachment di Handle-nya.
-  local handle = hat and hat:FindFirstChild("Handle")
-  if not handle then return nil end
-  local ok, acc = pcall(function()
-    local a = Instance.new("Accessory")
-    a.Name = hat.Name
-    local h2 = handle:Clone()
-    h2.Name = "Handle"
-    local att = Instance.new("Attachment")
-    att.Name = "HatAttachment"
-    att.Parent = h2
-    h2.Parent = a
-    return a
-  end)
-  return ok and acc or nil
-end
-local function aksCariDiHasil(hasil)
-  for _, o in ipairs(hasil) do
-    if o:IsA("Accessory") then return o end
-  end
-  for _, o in ipairs(hasil) do
-    local a = o:FindFirstChildWhichIsA("Accessory", true)
-    if a then return a end
-  end
-  for _, o in ipairs(hasil) do
-    if o:IsA("Hat") then
-      local a = hatKeAksesoris(o)
-      if a then return a end
-    end
-  end
-  for _, o in ipairs(hasil) do
-    local h2 = o:FindFirstChildWhichIsA("Hat", true)
-    if h2 then
-      local a = hatKeAksesoris(h2)
-      if a then return a end
-    end
-  end
-  return nil
-end
--- Fallback tanpa GetObjects: bangun model HumanoidDescription berisi ID
--- aksesoris, lalu ambil Accessory-nya. Slot kategori dicari otomatis
--- (Hat/Hair/Back/Shoulder/...) dan hasilnya di-cache per ID.
-local AKS_SLOT_LIST = {
-  "HatAccessory", "HairAccessory", "BackAccessory", "ShoulderAccessory",
-  "WaistAccessory", "NeckAccessory", "FaceAccessory", "FrontAccessory",
-}
-local AKS_SLOT_CACHE = {}
-local function aksBuatModelDesc(desc)
-  local ok, model = pcall(function()
-    return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
-  end)
-  if ok and model then return model end
-  local ok2, model2 = pcall(function()
-    return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
-  end)
-  if ok2 and model2 then return model2 end
-  return nil
-end
-local function aksAmbilDariModel(model)
-  if not model then return nil end
-  local acc = model:FindFirstChildWhichIsA("Accessory", true)
-  local hasil = acc and acc:Clone() or nil
-  pcall(function() model:Destroy() end)
-  return hasil
-end
-local function aksCobaSlotDesc(id, slot)
-  local ok, model = pcall(function()
-    local desc = Instance.new("HumanoidDescription")
-    desc[slot] = tostring(id)
-    return aksBuatModelDesc(desc)
-  end)
-  return ok and aksAmbilDariModel(model) or nil
-end
-local function aksViaDescription(id)
-  local mulai = AKS_SLOT_CACHE[id]
-  if mulai then
-    local acc = aksCobaSlotDesc(id, mulai)
-    if acc then return acc end
-  end
-  -- coba semua slot sekaligus (kategori yang salah biasanya diabaikan Roblox)
-  local ok, model = pcall(function()
-    local desc = Instance.new("HumanoidDescription")
-    for _, s in ipairs(AKS_SLOT_LIST) do
-      pcall(function() desc[s] = tostring(id) end)
-    end
-    return aksBuatModelDesc(desc)
-  end)
-  if ok then
-    local acc = aksAmbilDariModel(model)
-    if acc then return acc end
-  end
-  for _, s in ipairs(AKS_SLOT_LIST) do
-    if s ~= mulai then
-      local acc = aksCobaSlotDesc(id, s)
-      if acc then
-        AKS_SLOT_CACHE[id] = s
-        return acc
-      end
-    end
-  end
-  return nil
-end
-local function aksMuatTemplate(def)
-  if aksTemplate[def.id] then return aksTemplate[def.id] end
-  local hasil = nil
-  pcall(function()
-    hasil = game:GetObjects("rbxassetid://" .. tostring(def.id))
-  end)
-  if (type(hasil) ~= "table" or #hasil == 0)
-    and type(GetObjects) == "function" then
-    pcall(function()
-      hasil = GetObjects("rbxassetid://" .. tostring(def.id))
-    end)
-  end
-  local acc = nil
-  if type(hasil) == "table" and #hasil > 0 then
-    acc = aksCariDiHasil(hasil)
-  end
-  if not acc then
-    acc = aksViaDescription(def.id)
-  end
-  if not acc then return nil end
-  acc.Name = "AKS_" .. def.nama
-  aksTemplate[def.id] = acc
-  return acc
-end
-local function aksBersihkanScript(acc)
-  for _, d in ipairs(acc:GetDescendants()) do
-    if d:IsA("Script") or d:IsA("LocalScript") or d:IsA("ModuleScript") then
-      d:Destroy()
-    end
-  end
-end
-local function aksBersihkanStale()
-  for i = #aksTerpasang, 1, -1 do
-    local p = aksTerpasang[i]
-    if not (p.acc and p.acc.Parent) then table.remove(aksTerpasang, i) end
-  end
-end
-local function aksHitung()
-  aksBersihkanStale()
-  local n = 0
-  for _, p in ipairs(aksTerpasang) do n = n + 1 end
-  return n
-end
-aksStatusSet = function(s)
-  if aksStatus and aksStatus.Parent then
-    aksStatus.Text = "📦 Terpasang: " .. aksHitung() .. "/" .. #AKS_DATA
-      .. (s and s ~= "" and (" · " .. s) or "")
-  end
-end
-local function aksTemukanHandle(acc)
-  if not acc then return nil end
-  return acc:FindFirstChild("Handle") or acc:FindFirstChildWhichIsA("BasePart", true)
-end
-local function aksAdaWeld(handle)
-  if not handle then return false end
-  return (handle:FindFirstChildWhichIsA("Weld", true)
-    or handle:FindFirstChildWhichIsA("WeldConstraint", true)
-    or handle:FindFirstChildWhichIsA("Motor6D", true)) ~= nil
-end
--- [PAKSA] Tempel aksesoris langsung ke karakter + WeldConstraint manual
--- (metode SilauAcc: melawan blokir game — hanya efek visual client-side).
--- Cari attachment yang cocok di badan (Hat/Hair/Back/...), posisikan tepat,
--- lalu las. Kalau attachment tidak cocok, las di atas kepala.
-local function aksTempelPaksa(c, acc)
-  local handle = aksTemukanHandle(acc)
-  if not handle then return false end
-  pcall(function()
-    handle.CanCollide = false
-    handle.Massless = true
-  end)
-  local accAtt = handle:FindFirstChildOfClass("Attachment")
-  local targetPart, targetAtt = nil, nil
-  if accAtt then
-    for _, part in ipairs(c:GetChildren()) do
-      if part:IsA("BasePart") then
-        local f = part:FindFirstChild(accAtt.Name)
-        if f and f:IsA("Attachment") then
-          targetPart, targetAtt = part, f
-          break
-        end
-      end
-    end
-  end
-  if not targetPart then
-    targetPart = c:FindFirstChild("Head") or c:FindFirstChild("UpperTorso")
-      or c:FindFirstChild("Torso") or c:FindFirstChildWhichIsA("BasePart")
-  end
-  if not targetPart then return false end
-  local ok = pcall(function()
-    acc.Parent = c
-    if accAtt and targetAtt then
-      handle.CFrame = targetPart.CFrame * targetAtt.CFrame * accAtt.CFrame:Inverse()
-    else
-      handle.CFrame = targetPart.CFrame * CFrame.new(0, targetPart.Size.Y * 0.5, 0)
-    end
-    local w = Instance.new("WeldConstraint")
-    w.Name = "AKS_PaksaWeld"
-    w.Part0 = targetPart
-    w.Part1 = handle
-    w.Parent = handle
-  end)
-  return ok and acc.Parent == c
-end
-local function aksPasangSatu(def, diam)
-  local c = getChar()
-  local h = getHum()
-  if not (c and h and h.Health > 0) then
-    if not diam then aksStatusSet("karakter tidak siap") end
-    return false
-  end
-  aksBersihkanStale()
-  for _, p in ipairs(aksTerpasang) do
-    if p.def == def then return true end -- sudah terpasang, jangan dobel
-  end
-  local template = aksMuatTemplate(def)
-  if not template then
-    if not diam then aksStatusSet("Gagal memuat " .. def.nama .. " (GetObjects & HumanoidDescription gagal)") end
-    return false
-  end
-  -- [1] jalur standar: AddAccessory + tunggu weld bawaan muncul
-  local acc = template:Clone()
-  pcall(function() aksBersihkanScript(acc) end)
-  acc.Name = "SilauAcc_" .. def.id
-  local okStandar = pcall(function() h:AddAccessory(acc) end)
-  task.wait(0.12)
-  local rapi = okStandar and acc.Parent == c and aksAdaWeld(aksTemukanHandle(acc))
-  -- [2] game blokir / weld tidak muncul -> PAKSA: weld manual ke badan
-  if not rapi then
-    pcall(function() if acc then acc:Destroy() end end)
-    acc = template:Clone()
-    pcall(function() aksBersihkanScript(acc) end)
-    acc.Name = "SilauAcc_" .. def.id
-    rapi = aksTempelPaksa(c, acc)
-  end
-  -- [3] percobaan terakhir: AddAccessory lagi (kalau paksa juga diblokir)
-  if not rapi then
-    pcall(function() if acc then acc:Destroy() end end)
-    acc = template:Clone()
-    pcall(function() aksBersihkanScript(acc) end)
-    acc.Name = "SilauAcc_" .. def.id
-    pcall(function() h:AddAccessory(acc) end)
-    task.wait(0.12)
-    rapi = acc.Parent ~= nil
-    if rapi and acc.Parent ~= c then rapi = aksTempelPaksa(c, acc) end
-  end
-  if not rapi or not (acc and acc.Parent) then
-    pcall(function() if acc then acc:Destroy() end end)
-    if not diam then aksStatusSet("Gagal pasang " .. def.nama) end
-    return false
-  end
-  table.insert(aksTerpasang, { def = def, acc = acc })
-  if not diam then aksStatusSet(def.nama .. " terpasang") end
-  return true
-end
-local function aksLepasSatu(def, diam)
-  for i, p in ipairs(aksTerpasang) do
-    if p.def == def then
-      table.remove(aksTerpasang, i)
-      pcall(function() if p.acc then p.acc:Destroy() end end)
-      if not diam then aksStatusSet(def.nama .. " dilepas") end
-      return true
-    end
-  end
-  return false
-end
-refreshAksesorisList = function()
-  if not aksList or not aksList.Parent then return end
-  for _, ch in ipairs(aksList:GetChildren()) do
-    if ch:IsA("TextButton") then ch:Destroy() end
-  end
-  for i, def in ipairs(AKS_DATA) do
-    local nyala = false
-    for _, p in ipairs(aksTerpasang) do
-      if p.def == def and p.acc and p.acc.Parent then nyala = true break end
-    end
-    local row = buat("TextButton", {
-      Size = UDim2.new(1, -4, 0, 30),
-      BackgroundColor3 = nyala and Warna.HijauMuda or Warna.Putih,
-      BackgroundTransparency = 0.12,
-      BorderSizePixel = 0,
-      FontFace = fnt("med"),
-      Text = (nyala and "✔ " or "➕ ") .. i .. ".  " .. def.nama,
-      TextColor3 = nyala and Warna.Hijau or Warna.TeksGelap,
-      TextSize = 11,
-      TextXAlignment = Enum.TextXAlignment.Left,
-      TextTruncate = Enum.TextTruncate.AtEnd,
-      AutoButtonColor = false,
-      LayoutOrder = i,
-    }, aksList)
-    buat("UICorner", {CornerRadius = UDim.new(0, 6)}, row)
-    buat("UIPadding", {PaddingLeft = UDim.new(0, 7)}, row)
-    efekTombol(row, 1.02)
-    row.MouseButton1Click:Connect(function()
-      ripple(row, Warna.Putih)
-      local terpasang = false
-      for _, p in ipairs(aksTerpasang) do
-        if p.def == def and p.acc and p.acc.Parent then terpasang = true break end
-      end
-      if terpasang then
-        aksAktif[def] = nil
-        aksLepasSatu(def)
-      else
-        aksAktif[def] = true
-        aksPasangSatu(def)
-      end
-      refreshAksesorisList()
-    end)
-  end
-  aksStatusSet()
-end
-lepasSemuaAksesoris = function()
-  aksBersihkanStale()
-  local n = #aksTerpasang
-  for i = #aksTerpasang, 1, -1 do
-    local p = aksTerpasang[i]
-    pcall(function() if p.acc then p.acc:Destroy() end end)
-    table.remove(aksTerpasang, i)
-  end
-  for def in pairs(aksAktif) do aksAktif[def] = nil end
-  if n > 0 then aksStatusSet("semua aksesoris dilepas")
-  else aksStatusSet("tidak ada aksesoris terpasang") end
-  refreshAksesorisList()
-end
-pasangUlangAksesoris = function()
-  if not aksAuto then return end
-  local daftar = {}
-  for def in pairs(aksAktif) do table.insert(daftar, def) end
-  if #daftar == 0 then return end
-  task.spawn(function()
-    for _ = 1, 100 do
-      if State.Removed then return end
-      local c = getChar()
-      local h = c and c:FindFirstChildOfClass("Humanoid")
-      local hrp = c and c:FindFirstChild("HumanoidRootPart")
-      if h and h.Health > 0 and hrp then break end
-      task.wait(0.1)
-    end
-    if State.Removed then return end
-    task.wait(0.2)
-    aksBersihkanStale()
-    for _, def in ipairs(daftar) do
-      if State.Removed then return end
-      aksPasangSatu(def, true)
-      task.wait(0.05)
-    end
-    aksStatusSet("auto pakai ulang setelah respawn")
-    refreshAksesorisList()
-  end)
-end
-if aksAutoBtn and aksAutoBtn.Parent then
-  aksAutoBtn.MouseButton1Click:Connect(function()
-    ripple(aksAutoBtn, Warna.Putih)
-    aksAuto = not aksAuto
-    aksAutoBtn.Text = aksAuto and "AUTO PAKAI LAGI · ON" or "AUTO PAKAI LAGI · OFF"
-    aksAutoBtn.BackgroundColor3 = aksAuto and Warna.Hijau or Warna.AbuGelap
-  end)
-end
-refreshAksesorisList()
-catat(LocalPlayer.CharacterAdded:Connect(function() pasangUlangAksesoris() end))
--- [GUARD ANTI-BLOKIR] Setiap 2 detik cek: semua aksesoris yang ON harus masih
--- ada di karakter DAN masih ter-weld. Kalau game menghapus / melepas →
--- pasang ulang PAKSA terus-terusan (client-side visual saja).
-local aksGuardT, aksGuardBusy = 0, false
-catat(RunService.Heartbeat:Connect(function(dt)
-  if State.Removed then return end
-  aksGuardT = aksGuardT + dt
-  if aksGuardT < 2 or aksGuardBusy then return end
-  aksGuardT = 0
-  local c = getChar()
-  if not c then return end
-  aksGuardBusy = true
-  task.spawn(function()
-    local pasangUlang = {}
-    -- (a) yang sudah tercatat: hilang / weld-nya lepas → catat untuk pasang ulang
-    for _, p in ipairs(aksTerpasang) do
-      if not (p.acc and p.acc.Parent) then
-        table.insert(pasangUlang, p.def) -- dihapus game / respawn
-      elseif p.acc.Parent == c and not aksAdaWeld(aksTemukanHandle(p.acc)) then
-        table.insert(pasangUlang, p.def) -- weld dibongkar game
-      end
-    end
-    -- (b) yang ON tapi belum berhasil terpasang → coba lagi (melawan blokir)
-    for def in pairs(aksAktif) do
-      local sudah = false
-      for _, p in ipairs(aksTerpasang) do
-        if p.def == def and p.acc and p.acc.Parent then sudah = true break end
-      end
-      for _, d in ipairs(pasangUlang) do
-        if d == def then sudah = true break end
-      end
-      if not sudah then table.insert(pasangUlang, def) end
-    end
-    if #pasangUlang > 0 then
-      -- bersihkan entri mati dulu
-      for i = #aksTerpasang, 1, -1 do
-        local p = aksTerpasang[i]
-        if not (p.acc and p.acc.Parent) then table.remove(aksTerpasang, i) end
-      end
-      for _, def in ipairs(pasangUlang) do
-        if State.Removed then break end
-        -- hapus clone lama yang masih nanggung di karakter
-        for _, p in ipairs(aksTerpasang) do
-          if p.def == def and p.acc and p.acc.Parent == c then
-            pcall(function() p.acc:Destroy() end)
-          end
-        end
-        aksPasangSatu(def, true)
-      end
-      aksStatusSet("guard: pasang ulang otomatis (" .. #pasangUlang .. "x)")
-      refreshAksesorisList()
-    end
-    aksGuardBusy = false
-  end)
-end))
--- pasang SEMUA aksesoris langsung saat script jalan (delay dikit, tunggu karakter)
-task.spawn(function()
-  for _ = 1, 100 do
-    if State.Removed then return end
-    local ch = getChar()
-    local hu = ch and ch:FindFirstChildOfClass("Humanoid")
-    local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-    if hu and hu.Health > 0 and hrp then break end
-    task.wait(0.1)
-  end
-  if State.Removed then return end
-  task.wait(0.3)
-  pasangUlangAksesoris()
-end)
+-- (Fitur AKSESORIS dihapus biar lebih ringan.)
 
--- CHAT COMMAND — /e 1..8 bawaan · /e 9..78 custom (70 emote)
+-- CHAT COMMAND — /e 1..8 bawaan · /e 9..24 custom (16 emote)
 local function handleEmoteChat(msg)
   local body = string.match(string.lower(msg), "^/e%s+(.+)%s*$")
   if not body then return end
@@ -2185,8 +1471,30 @@ local function buildFX()
     BorderSizePixel = 0,
   }, panel)
   buat("UICorner", {CornerRadius = UDim.new(0, 11)}, footer)
+  buat("UIStroke", {Color = Warna.Card2, Thickness = 1, Transparency = 0.4}, footer)
   buatDraggable(footer, root)
   buatDraggable(header, root)
+  local footDot = buat("Frame", {
+    AnchorPoint = Vector2.new(0, 0.5),
+    Position = UDim2.new(0, 12, 0.5, 0),
+    Size = UDim2.fromOffset(7, 7),
+    BackgroundColor3 = Warna.Hijau,
+    BorderSizePixel = 0,
+  }, footer)
+  buat("UICorner", {CornerRadius = UDim.new(1, 0)}, footDot)
+  local footGlow = buat("UIStroke", {Color = Warna.Hijau, Thickness = 2, Transparency = 0.5}, footDot)
+  tween(footGlow, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+    {Transparency = 1, Thickness = 4})
+  buat("TextLabel", {
+    BackgroundTransparency = 1,
+    Position = UDim2.new(0, 26, 0, 0),
+    Size = UDim2.new(1, -36, 1, 0),
+    FontFace = fnt("semi"),
+    TextSize = 11,
+    TextColor3 = Warna.AbuTeks,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    Text = "ICEPIPE PREMIUM",
+  }, footer)
   local function bracket(ax, ay, px, py, warna)
     local bar1 = buat("Frame", {AnchorPoint = Vector2.new(ax, ay),
       Position = UDim2.new(px, ax == 1 and -8 or 8, py, ay == 1 and -8 or 8),
@@ -2466,7 +1774,7 @@ local function initLogic()
       p.BottomSurface = Enum.SurfaceType.Smooth
       p.Name = "IcePipePart"
       p.Material = m.material
-      p.Transparency = m.transparency
+      p.Transparency = State.HideTubeOn and 1 or m.transparency
       p.Reflectance = m.reflectance
       p.Color = m.colors[(it.ci % 2) + 1]
       if t.phys then
@@ -2487,11 +1795,18 @@ local function initLogic()
       local m = MODES[t.mode] or MODES.neon
       for i, p in ipairs(t.parts) do
         p.Material = m.material
-        p.Transparency = m.transparency
+        p.Transparency = State.HideTubeOn and 1 or m.transparency
         p.Reflectance = m.reflectance
         p.Color = m.colors[((t.ciList[i] or 0) % 2) + 1]
       end
     end
+  end
+  -- Hide/Unhide Tabung: tabung TETAP ADA & tetap dipakai, cuma tidak kelihatan
+  Setters.HideTube = function(v, silent)
+    if State.HideTubeOn == v then return end
+    State.HideTubeOn = v
+    applyModeAll() -- ON = semua part jadi transparan 1; OFF = balik sesuai mode warna
+    syncNotify("HideTube", v, silent, "Hide Tabung")
   end
   setPipeMode = function(m)
     if m ~= "neon" and m ~= "transparan" then return end
@@ -2970,92 +2285,73 @@ local function initLogic()
     if afterSlash then s = afterSlash end
     return s:match("[%w%-]+") or ""
   end
-  saveCloud = function(slotArg)
-    if #Tubes == 0 then
-      toast("Belum ada tabung untuk disimpan", Warna.Kuning)
-      return
-    end
-    local slot = (slotArg == "A" or slotArg == "B") and slotArg or nil
-    if slot then
-      if State["Kode" .. slot] then
-        -- update isi kode yang sudah ada di slot itu
-        State.CloudCode = State["Kode" .. slot]
-        State.CloudKind = (State.CloudCode:sub(1, 3) == "jb-") and "jsonblob" or "textdb"
-      else
-        -- slot masih kosong: buat kode BARU supaya tidak menimpa slot lain
-        State.CloudCode = nil
-        State.CloudKind = "textdb"
-      end
-    end
-    toast("Menyimpan " .. #Tubes .. " tabung ke SIMPANAN "
-      .. (slot or "aktif") .. "...", Warna.Biru)
-    task.spawn(function()
-      local payload = serializeTubes()
-      local code = State.CloudCode
-      local kind = State.CloudKind
-      local saved = false
-      if kind == "jsonblob" and code and code:sub(1, 3) == "jb-" then
-        local ok, b, sc = httpReq({
-          Url = "https://jsonblob.com/api/jsonBlob/" .. code:sub(4),
-          Method = "PUT", Body = payload,
-          Headers = {["Content-Type"] = "application/json"},
-        })
-        if ok and sc and sc >= 200 and sc < 300 then saved = true end
-      end
-      if not saved and kind ~= "jsonblob" then
-        code = code or genCode()
-        kind = "textdb"
-        local ok, b, sc = httpReq({
-          Url = CLOUD_WRITE .. code, Method = "POST",
-          Body = payload, Headers = {["Content-Type"] = "text/plain"},
-        })
-        if ok and b and #b > 0 and (not sc or (sc >= 200 and sc < 300)) then
-          saved = true
-        end
-      end
-      if not saved then
-        local ok, b, sc, hdr = httpReq({
-          Url = "https://jsonblob.com/api/jsonBlob", Method = "POST",
-          Body = payload, Headers = {["Content-Type"] = "application/json"},
-        })
-        local loc = nil
-        if hdr then loc = hdr.Location or hdr.location end
-        local id = loc and tostring(loc):match("/(%d+)%s*$")
-        if ok and id then
-          State.CloudCode = "jb-" .. id
-          State.CloudKind = "jsonblob"
-          saved = true
-        end
-      end
-      if saved and kind == "textdb" then
-        State.CloudCode = code
-        State.CloudKind = "textdb"
-      end
-      if saved then
-        if slot then
-          State["Kode" .. slot] = State.CloudCode
-          pcall(function()
-            if type(writefile) == "function" then
-              writefile(CFG["KODE_FILE_" .. slot], tostring(State.CloudCode))
-            end
-          end)
-          pcall(function()
-            if SlotRefresh[slot] then SlotRefresh[slot]() end
-          end)
-        end
-        if codeBox then codeBox.Text = State.CloudCode end
-        copyToClipboard(State.CloudCode)
-        if slot then
-          toast("Tersimpan ke SIMPANAN " .. slot .. ": "
-            .. State.CloudCode .. " — kode disalin", Warna.Hijau)
-        else
-          toast("Tersimpan & kode disalin: " .. State.CloudCode, Warna.Hijau)
-        end
-      else
-        toast("Gagal simpan — executor tidak mengizinkan HTTP POST", Warna.Merah)
-      end
-    end)
+saveCloud = function()
+  if #Tubes == 0 then
+    -- tabung kosong: buat KODE BARU (kode lama tidak ditimpa, isinya tetap aman)
+    State.CloudCode = nil
+    State.CloudKind = "textdb"
+    toast("Tabung kosong — membuat KODE BARU untuk simpanan...", Warna.Kuning)
+  else
+    -- masih ada tabung (lama / baru ditambah): simpan ke KODE LAMA
+    toast("Menyimpan " .. #Tubes .. " tabung ke kode lama...", Warna.Biru)
   end
+  task.spawn(function()
+    local payload = serializeTubes()
+    local code = State.CloudCode
+    local kind = State.CloudKind
+    local saved = false
+    if kind == "jsonblob" and code and code:sub(1, 3) == "jb-" then
+      local ok, b, sc = httpReq({
+        Url = "https://jsonblob.com/api/jsonBlob/" .. code:sub(4),
+        Method = "PUT", Body = payload,
+        Headers = {["Content-Type"] = "application/json"},
+      })
+      if ok and sc and sc >= 200 and sc < 300 then saved = true end
+    end
+    if not saved and kind ~= "jsonblob" then
+      code = code or genCode()
+      kind = "textdb"
+      local ok, b, sc = httpReq({
+        Url = CLOUD_WRITE .. code, Method = "POST",
+        Body = payload, Headers = {["Content-Type"] = "text/plain"},
+      })
+      if ok and b and #b > 0 and (not sc or (sc >= 200 and sc < 300)) then
+        saved = true
+      end
+    end
+    if not saved then
+      local ok, b, sc, hdr = httpReq({
+        Url = "https://jsonblob.com/api/jsonBlob", Method = "POST",
+        Body = payload, Headers = {["Content-Type"] = "application/json"},
+      })
+      local loc = nil
+      if hdr then loc = hdr.Location or hdr.location end
+      local id = loc and tostring(loc):match("/(%d+)%s*$")
+      if ok and id then
+        State.CloudCode = "jb-" .. id
+        State.CloudKind = "jsonblob"
+        saved = true
+      end
+    end
+    if saved and kind == "textdb" then
+      State.CloudCode = code
+      State.CloudKind = "textdb"
+    end
+    if saved then
+      State.Kode = State.CloudCode
+      pcall(function()
+        if type(writefile) == "function" then
+          writefile(CFG.KODE_FILE, tostring(State.CloudCode))
+        end
+      end)
+      if codeBox then codeBox.Text = State.CloudCode end
+      copyToClipboard(State.CloudCode)
+      toast("Tersimpan & kode disalin: " .. State.CloudCode, Warna.Hijau)
+    else
+      toast("Gagal simpan — executor tidak mengizinkan HTTP POST", Warna.Merah)
+    end
+  end)
+end
   importCloud = function(codeArg, diam)
     local code = normalizeCode(codeArg or (codeBox and codeBox.Text or ""))
     if #code < 4 or not code:find("-", 1, true) then
@@ -3081,7 +2377,7 @@ local function initLogic()
       end
       if not body then
         if diam then
-          toast("Kode default gagal dimuat (HTTP offline?) — impor manual di tab SISTEM", Warna.Kuning)
+          toast("Kode gagal dimuat (HTTP offline?) — isi kode lalu tekan Impor Tabung dari Kode", Warna.Kuning)
         else
           toast("Kode tidak ditemukan / HTTP GET tidak tersedia", Warna.Merah)
         end
@@ -3165,135 +2461,17 @@ local function initLogic()
         refreshList()
         local sisa = dup > 0 and (" — " .. dup .. " duplikat dilewati") or ""
         if diam then
-          toast("Kode default dimuat: " .. code .. " — " .. n .. " tabung baru" .. sisa, Warna.Hijau)
+          toast("Kode dimuat: " .. code .. " — " .. n .. " tabung baru" .. sisa, Warna.Hijau)
         else
           toast("Impor OK — " .. n .. " tabung baru ditambahkan" .. sisa, Warna.Hijau)
         end
       elseif dup > 0 then
         refreshList()
-        toast(diam and ("Kode default: semua " .. dup .. " tabung sudah ada — tidak ada yang ditambah")
+        toast(diam and ("Kode: semua " .. dup .. " tabung sudah ada — tidak ada yang ditambah")
             or ("Semua " .. dup .. " tabung sudah ada — tidak ada yang ditambah"), Warna.Biru)
       else
-        toast(diam and "Tidak ada tabung valid dalam kode default" or "Tidak ada tabung valid dalam kode itu", Warna.Merah)
+        toast(diam and "Tidak ada tabung valid dalam kode" or "Tidak ada tabung valid dalam kode itu", Warna.Merah)
       end
-    end)
-  end
-  muatSlot = function(slotKey)
-    local kode = State["Kode" .. slotKey]
-    if not kode then
-      toast("SIMPANAN " .. slotKey .. " masih kosong — simpan dulu", Warna.Kuning)
-      return
-    end
-    State.CloudCode = kode
-    State.CloudKind = (kode:sub(1, 3) == "jb-") and "jsonblob" or "textdb"
-    if codeBox then codeBox.Text = kode end
-    importCloud(kode)
-  end
-  salinKodeSlot = function(slotKey)
-    local kode = State["Kode" .. slotKey]
-    if not kode then
-      toast("SIMPANAN " .. slotKey .. " masih kosong", Warna.Kuning)
-      return
-    end
-    if codeBox then codeBox.Text = kode end
-    if copyToClipboard(kode) then
-      toast("Kode SIMPANAN " .. slotKey .. " disalin: " .. kode, Warna.Hijau)
-    else
-      toast("Clipboard tidak tersedia — salin manual: " .. kode, Warna.Kuning)
-    end
-  end
-  -- Popup pilihan simpanan saat script dipasang (TIDAK auto-load)
-  bukaPemilihSimpanan = function()
-    if State.Removed then return end
-    if pilihSimpananGui then
-      pcall(function() pilihSimpananGui:Destroy() end)
-      pilihSimpananGui = nil
-    end
-    if not (State.KodeA or State.KodeB) then
-      toast("Belum ada simpanan A/B — buat tabung lalu tekan SIMPAN A/B", Warna.Kuning)
-      return
-    end
-    local pRoot = buat("Frame", {
-      Name = "PilihSimpanan",
-      AnchorPoint = Vector2.new(0.5, 0.5),
-      Position = UDim2.new(0.5, 0, 0.5, 0),
-      Size = UDim2.fromOffset(330, 0),
-      AutomaticSize = Enum.AutomaticSize.Y,
-      BackgroundColor3 = Warna.Hitam,
-      BorderSizePixel = 0,
-      ZIndex = 990,
-    }, screenGui)
-    buat("UICorner", {CornerRadius = UDim.new(0, 14)}, pRoot)
-    buat("UIStroke", {Color = Warna.Ungu, Thickness = 2}, pRoot)
-    local pInner = buat("Frame", {
-      Size = UDim2.new(1, -12, 1, -12),
-      Position = UDim2.new(0, 6, 0, 6),
-      BackgroundTransparency = 1,
-      ZIndex = 991,
-    }, pRoot)
-    buat("UIListLayout", {Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder}, pInner)
-    buat("TextLabel", {
-      BackgroundTransparency = 1,
-      Size = UDim2.new(1, 0, 0, 22),
-      FontFace = fnt("judul"),
-      Text = "MUAT SIMPANAN TABUNG",
-      TextColor3 = Warna.TeksGelap,
-      TextSize = 14,
-      ZIndex = 991,
-      LayoutOrder = 1,
-    }, pInner)
-    buat("TextLabel", {
-      BackgroundTransparency = 1,
-      Size = UDim2.new(1, 0, 0, 0),
-      AutomaticSize = Enum.AutomaticSize.Y,
-      FontFace = fnt("reg"),
-      TextWrapped = true,
-      Text = "Script tidak memuat tabung otomatis lagi. Pilih simpanan yang mau dimuat — tabung yang posisinya sudah ada tidak akan didobel.",
-      TextColor3 = Warna.AbuTeks,
-      TextSize = 11,
-      TextXAlignment = Enum.TextXAlignment.Left,
-      ZIndex = 991,
-      LayoutOrder = 2,
-    }, pInner)
-    local function tutup()
-      pcall(function() pRoot:Destroy() end)
-      if pilihSimpananGui == pRoot then pilihSimpananGui = nil end
-    end
-    local function pilihBtn(teks, warna, order, onClick)
-      local b = buat("TextButton", {
-        Size = UDim2.new(1, 0, 0, 34),
-        BackgroundColor3 = warna,
-        FontFace = fnt("bold"),
-        TextSize = 12,
-        TextColor3 = Warna.Putih,
-        Text = teks,
-        AutoButtonColor = false,
-        ZIndex = 991,
-        LayoutOrder = order,
-      }, pInner)
-      buat("UICorner", {CornerRadius = UDim.new(0, 8)}, b)
-      efekTombol(b, 1.03)
-      b.MouseButton1Click:Connect(function()
-        ripple(b, Warna.Putih)
-        onClick()
-        tutup()
-      end)
-    end
-    local urut = 2
-    if State.KodeA then
-      urut = urut + 1
-      pilihBtn("MUAT SIMPANAN A · " .. tostring(State.KodeA), Warna.Hijau2, urut, function()
-        muatSlot("A")
-      end)
-    end
-    if State.KodeB then
-      urut = urut + 1
-      pilihBtn("MUAT SIMPANAN B · " .. tostring(State.KodeB), Warna.Biru, urut, function()
-        muatSlot("B")
-      end)
-    end
-    pilihBtn("LEWATI — mulai tanpa memuat", Warna.AbuTeks, urut + 1, function()
-      toast("Mulai tanpa memuat — impor manual di tab SISTEM", Warna.Kuning)
     end)
   end
   local function tubeDistance(t)
@@ -3378,7 +2556,7 @@ local function initLogic()
       local tampil = (t.customName and t.customName ~= "")
         and t.customName or ("Tabung " .. tostring(idx))
       local item = buat("Frame", {
-        BackgroundColor3 = State.TeleportOn and Warna.HijauMuda or Warna.AbuItem,
+        BackgroundColor3 = State.TeleportOn and Warna.Card2 or Warna.AbuItem,
         Size = UDim2.new(1, 0, 0, 64),
         BorderSizePixel = 0,
         LayoutOrder = idx,
@@ -3471,7 +2649,7 @@ local function initLogic()
           Name = "NamaEdit",
           Position = UDim2.new(0, 10, 0, 3),
           Size = UDim2.new(1, -200, 0, 16),
-          BackgroundColor3 = Warna.Putih,
+          BackgroundColor3 = Warna.Card2,
           BorderSizePixel = 0,
           FontFace = fnt("bold"),
           TextSize = 12,
@@ -3601,14 +2779,21 @@ local function initLogic()
   end)
   for key, fn in pairs(ModeDots) do fn(key == State.PipeMode) end
   refreshList()
-  setTab(1)
+  -- kode tunggal: langsung dimuat saat script jalan — tabung dari kode otomatis "dipanggil"
+  State.CloudCode = State.Kode
+  State.CloudKind = (State.Kode:sub(1, 3) == "jb-") and "jsonblob" or "textdb"
+  if codeBox then codeBox.Text = tostring(State.Kode or "") end
+  task.delay(1.0, function()
+    if not State.Removed then importCloud(State.Kode, true) end
+  end)
   task.delay(0.15, function()
     local okG, errG = pcall(bukaGui)
     if not okG then
       warn(TAG .. " bukaGui error: " .. tostring(errG))
     end
   end)
-  toast("Silau ft. Sathi' siap — pilih simpanan tabung A/B bila mau memuat", Warna.Ungu)
+  toast("Silau ft. Sathi' siap — kode " .. tostring(State.Kode or "?")
+    .. " dimuat otomatis (maks " .. CFG.MAX_TUBES .. " tabung)", Warna.Ungu)
 end
 initLogic()
 GENVS.ICEPIPE_API = {
@@ -3645,6 +2830,8 @@ local function initSilau()
     -- ulang dari speedSource, tidak menumpuk, balik normal saat L OFF.
     if State.BhopOn then base = base * CFG.BHOP_SPEED_BONUS end
     local target = base * CFG.SPEED_MULTIPLIER
+    -- Slow Motion: gerakan sangat lambat — speed jalan (mis. 17) dipaksa ke 7-10
+    if State.SlowOn then target = math.min(target, CFG.SLOW_WALKSPEED) end
     hum.WalkSpeed = target
     speedApplied = target
   end
@@ -3676,6 +2863,12 @@ local function initSilau()
   Setters.Bhop = function(v, silent)
     bhopSetterLama(v, silent)
     if State.BhopOn == v then applySpeed() end
+  end
+  Setters.Slow = function(v, silent)
+    if State.SlowOn == v then return end
+    State.SlowOn = v
+    applySpeed() -- ON: speed dipaksa ke CFG.SLOW_WALKSPEED; OFF: balik speed normal
+    syncNotify("Slow", v, silent, "Slow Motion")
   end
   Setters.Moon = function(v, silent)
     if State.MoonOn == v then return end
@@ -4282,7 +3475,6 @@ local function initSilau()
   end
   unloadExtras = function()
     pcall(function() stopAbsoluteEmote("script dihapus") end)
-    pcall(function() lepasSemuaAksesoris() end)
     pcall(setFeature, "Moon", false, true)
     pcall(setFeature, "Tengah", false, true)
     pcall(setFeature, "Hide", false, true)
@@ -4385,10 +3577,6 @@ local function initSilau()
   setFeature("ItemLight", true, true)
   setFeature("Light", true, true) -- Cahaya Auto langsung ON saat script aktif
   setFeature("Tangga", false, true)
-  -- pilihan simpanan tabung A/B muncul setelah GUI siap (TIDAK auto-load)
-  task.delay(0.8, function()
-    if not State.Removed then bukaPemilihSimpanan() end
-  end)
 end
 initSilau()
 end, function(e)
@@ -4398,6 +3586,60 @@ end, function(e)
   print(teks)
   pcall(function() print(debug.traceback("", 2)) end)
   print("==================================================")
+  -- tampilkan error di layar (bukan cuma console) biar kelihatan langsung
+  pcall(function()
+    local errGui = Instance.new("ScreenGui")
+    errGui.Name = "IcePipe_LoadError"
+    errGui.ResetOnSpawn = false
+    errGui.DisplayOrder = 9999999
+    errGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    local holder = nil
+    pcall(function()
+      if type(gethui) == "function" then holder = gethui() end
+    end)
+    if not holder then
+      pcall(function() holder = game:GetService("CoreGui") end)
+    end
+    if not holder then
+      pcall(function()
+        local lp = game:GetService("Players").LocalPlayer
+        if lp then holder = lp:FindFirstChildOfClass("PlayerGui") end
+      end)
+    end
+    if holder then
+      errGui.Parent = holder
+      local kotak = Instance.new("Frame")
+      kotak.Size = UDim2.new(0, 420, 0, 0)
+      kotak.AutomaticSize = Enum.AutomaticSize.Y
+      kotak.Position = UDim2.new(0.5, -210, 0, 8)
+      kotak.BackgroundColor3 = Color3.fromRGB(12, 12, 18)
+      kotak.BorderSizePixel = 0
+      kotak.Parent = errGui
+      local sudut = Instance.new("UICorner")
+      sudut.CornerRadius = UDim.new(0, 10)
+      sudut.Parent = kotak
+      local garis = Instance.new("UIStroke")
+      garis.Color = Color3.fromRGB(244, 63, 94)
+      garis.Thickness = 2
+      garis.Parent = kotak
+      local pesan = Instance.new("TextLabel")
+      pesan.Size = UDim2.new(1, -20, 0, 0)
+      pesan.AutomaticSize = Enum.AutomaticSize.Y
+      pesan.Position = UDim2.new(0, 10, 0, 8)
+      pesan.BackgroundTransparency = 1
+      pesan.Font = Enum.Font.GothamBold
+      pesan.TextSize = 13
+      pesan.TextWrapped = true
+      pesan.TextXAlignment = Enum.TextXAlignment.Left
+      pesan.TextYAlignment = Enum.TextYAlignment.Top
+      pesan.TextColor3 = Color3.fromRGB(255, 190, 200)
+      pesan.Text = "ICEPIPE — SCRIPT GAGAL LOAD\n" .. teks .. "\n(Screenshot pesan ini lalu kirim ke asisten)"
+      pesan.Parent = kotak
+      task.delay(20, function()
+        pcall(function() errGui:Destroy() end)
+      end)
+    end
+  end)
 end)
 if not __ICEPIPE_LOAD_OK__ then
   warn(TAG .. " Script GAGAL load — lihat error di console executor (di atas).")
