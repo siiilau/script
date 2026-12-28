@@ -230,8 +230,13 @@ local AKS_DATA = {
 }
 local aksAktif, aksTemplate, aksTerpasang = {}, {}, {}
 local aksAuto = true
+-- Semua aksesoris langsung ON saat script jalan (paksa pasang, seperti SilauAcc)
+for _, defAks in ipairs(AKS_DATA) do aksAktif[defAks] = true end
 local EMOTE_TRACK, EMOTE_ANIMATION, EMOTE_STARTING_UNTIL = nil, nil, 0
 local EMOTE_LOOP = true
+local EMOTE_TRACK_PUBLIK = false -- track dari sistem emote katalog (tidak di-destroy)
+local EMOTE_TIP_CACHE = {}       -- id -> AssetTypeId (24 = Animation, 61 = emote katalog UGC)
+local EMOTE_ID_DALAM = {}        -- id katalog -> id Animation asli di dalamnya (cache)
 local lastEmoteAbsolute = nil
 local EMOTE_TERPILIH = {
   { nama = "Tinju Selebrasi Pele", id = 97163141893512 },
@@ -256,7 +261,7 @@ local EMOTE_TERPILIH = {
   { nama = "Tangan di Pinggang", id = 71307846281220 },
   { nama = "Gelendotan Manja", id = 111905350924281 },
   { nama = "Melayang Hantu", id = 112082806790047 },
-  -- === 58 EMOTE TAMBAHAN — kategori: Pose / Duduk / Rebahan / Goyang / Tantrum ===
+  -- === 48 EMOTE TAMBAHAN — kategori: Pose / Duduk / Rebahan / Goyang / Tantrum ===
   -- Pose & Gaya
   { nama = "Sukuna Aura Farming", id = 92116889798388, cat = "Pose" },
   { nama = "Chill Guy Pose", id = 101634813744727, cat = "Pose" },
@@ -284,7 +289,6 @@ local EMOTE_TERPILIH = {
   { nama = "Shy Girly Idle", id = 95048219721559, cat = "Pose" },
   { nama = "Goku Pose", id = 98038839519208, cat = "Pose" },
   { nama = "Killua Pose", id = 140440995181768, cat = "Pose" },
-  { nama = "Spider Man Pose", id = 88391099027948, cat = "Pose" },
   { nama = "Batman Pose", id = 95900411312514, cat = "Pose" },
   { nama = "JoJo Pose", id = 100899811350505, cat = "Pose" },
   { nama = "Saitama Pose", id = 70845500787006, cat = "Pose" },
@@ -293,33 +297,24 @@ local EMOTE_TERPILIH = {
   { nama = "Throne Aura Farm Sit", id = 119548502016140, cat = "Duduk" },
   { nama = "Nonchalant Sit Pose", id = 87727495516744, cat = "Duduk" },
   { nama = "Japanese Sit", id = 122280209182226, cat = "Duduk" },
-  { nama = "Oldschool Sit", id = 115909789985663, cat = "Duduk" },
   { nama = "Kawaii Knee Sitting", id = 126045622685259, cat = "Duduk" },
   { nama = "Cute Cozy Sit Pose", id = 79241076686419, cat = "Duduk" },
   { nama = "Thinking Sit", id = 127957944982050, cat = "Duduk" },
   { nama = "Sad Sit", id = 97148238061432, cat = "Duduk" },
-  { nama = "Floating Aura Sit", id = 83756395817447, cat = "Duduk" },
   -- Rebahan
   { nama = "Laying Down", id = 119391317608692, cat = "Rebahan" },
   { nama = "Chilled Lay Down Idle", id = 91005774760712, cat = "Rebahan" },
   { nama = "Laying Down Leg Kicks", id = 112415605376652, cat = "Rebahan" },
-  { nama = "Cute Laying Down Kick", id = 115687732623271, cat = "Rebahan" },
-  { nama = "Laying Down Splits", id = 94321440062085, cat = "Rebahan" },
   { nama = "Floating Laying Pose", id = 89315200776620, cat = "Rebahan" },
   -- Goyang
   { nama = "APT - ROSE & Bruno Mars", id = 71879251859765, cat = "Goyang" },
   { nama = "aespa - Whiplash", id = 81982777638899, cat = "Goyang" },
   { nama = "Hype Boy - NewJeans", id = 79164864899662, cat = "Goyang" },
-  { nama = "Pargoy Dance", id = 80655010092183, cat = "Goyang" },
   { nama = "Hakari Dance", id = 99844720891883, cat = "Goyang" },
   { nama = "Goofy Orange Cat Dance", id = 100015044616958, cat = "Goyang" },
   -- Tantrum
-  { nama = "Child's Tantrum", id = 104628550103800, cat = "Tantrum" },
   { nama = "Baby's Tantrum", id = 123263330551608, cat = "Tantrum" },
   { nama = "Tantrum Angry", id = 90348028475446, cat = "Tantrum" },
-  { nama = "Tantrum", id = 71543059621817, cat = "Tantrum" },
-  { nama = "Legendary Crash Out", id = 119864156547723, cat = "Tantrum" },
-  { nama = "Big Hand Angry", id = 135445680622496, cat = "Tantrum" },
 }
 local EMOTE_INDEKS = {}
 for i, e in ipairs(EMOTE_TERPILIH) do
@@ -1074,13 +1069,16 @@ local function buildUI()
   buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollEmote)
   buatHeader(scrollEmote, "Emote Custom")
   buatInfoCard(scrollEmote,
-    "80 emote custom di slot /e 9 sampai /e 88 (/e 1..8 tetap bawaan game).\n"
+    #EMOTE_TERPILIH .. " emote custom di slot /e 9 sampai /e " .. (8 + #EMOTE_TERPILIH)
+      .. " (/e 1..8 tetap bawaan game).\n"
     .. "Klik emote di daftar untuk memutar. Emote berhenti otomatis saat\n"
     .. "karakter bergerak, jatuh, respawn, atau script dihapus.\n"
     .. "AUTO LOOP = ulang terus · STOP EMOTE = berhenti sekarang.\n"
     .. "Cari kategori juga bisa: pose, duduk, rebahan, goyang, tantrum.\n"
-    .. "H = putar ulang emote terakhir · Chat: /e 9..88, /e stop, /e loop,\n"
-    .. "/e last, /e list, /e <nama atau id>")
+    .. "Emote katalog UGC (Sukuna, APT, dll.) otomatis diputar lewat sistem\n"
+    .. "emote Roblox · H = ulang emote terakhir · Chat: /e 9.." .. (8 + #EMOTE_TERPILIH)
+      .. ", /e stop,\n"
+    .. "/e loop, /e last, /e list, /e <nama atau id>")
   local emoteSearchRow = buat("Frame", {
     BackgroundColor3 = Warna.AbuItem,
     Size = UDim2.new(1, 0, 0, 34),
@@ -1130,7 +1128,7 @@ local function buildUI()
     TextXAlignment = Enum.TextXAlignment.Left,
     LayoutOrder = nextOrder(),
   }, scrollEmote)
-  buatHeader(scrollEmote, "Daftar Emote · slot /e 9..88")
+  buatHeader(scrollEmote, "Daftar Emote · slot /e 9.." .. (8 + #EMOTE_TERPILIH))
   emoteList = buat("ScrollingFrame", {
     Size = UDim2.new(1, 0, 0, 330),
     BackgroundColor3 = Warna.AbuItem,
@@ -1168,11 +1166,14 @@ local function buildUI()
   buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, scrollAksesoris)
   buatHeader(scrollAksesoris, "Aksesoris Avatar")
   buatInfoCard(scrollAksesoris,
-    "Aksesoris client-side: hanya terlihat di layar kamu. Nyalakan beberapa\n"
-    .. "sekaligus untuk NUMPUK (stack) — semua yang ON terpasang bareng.\n"
-    .. "Sambil pakai aksesoris, emote di tab EMOTE tetap bisa diputar.\n"
-    .. "AUTO PAKAI LAGI = aksesoris yang ON otomatis dipasang ulang saat\n"
-    .. "respawn · LEPAS SEMUA = melepas semua aksesoris dari script ini.")
+    "Semua 8 aksesoris langsung ON saat script jalan. Client-side: hanya\n"
+    .. "terlihat di layar kamu. Nyalakan beberapa sekaligus untuk NUMPUK.\n"
+    .. "PASANG PAKSA: AddAccessory -> kalau diblokir game, weld manual\n"
+    .. "langsung ke badan + GUARD tiap 2 detik memasang ulang otomatis\n"
+    .. "kalau dihapus / weld-nya dilepas (melawan blokir, visual saja).\n"
+    .. "AUTO PAKAI LAGI = pasang ulang saat respawn · LEPAS SEMUA = lepas\n"
+    .. "semua · GetObjects tidak didukung? aksesoris tetap diambil lewat\n"
+    .. "HumanoidDescription (slot kategori dicari otomatis).")
   buatActionRow(scrollAksesoris, "LEPAS SEMUA AKSESORIS", Warna.Merah, function()
     lepasSemuaAksesoris()
   end)
@@ -1352,7 +1353,8 @@ local function buildUI()
     .. "L = Bunny Hop Lurus + Speed +5% · F = Moonwalk (S stop)\n"
     .. "Shift = Tengah · R = Hide Player · T = Cahaya · X = Tangga/Tali/Papan/Batu\n"
     .. "G = buka/tutup menu · Esc = batal draft\n"
-    .. "H = ulang emote terakhir · /e 9..88 = emote custom (tab EMOTE)\n"
+    .. "H = ulang emote terakhir · /e 9.." .. (8 + #EMOTE_TERPILIH)
+      .. " = emote custom (tab EMOTE)\n"
     .. "Tab AKSESORIS = pakai aksesoris avatar, bisa ditumpuk (stack)\n"
     .. "Chat tidak diubah script ini — tetap normal seperti bawaan Roblox")
   buatHeader(scrollInfo, "Fitur Gerak")
@@ -1415,9 +1417,11 @@ end
 buildUI()
 
 -- [16b] EMOTE CUSTOM — fitur disalin utuh dari xxxfitursantaikeempat.lua
---  • Tab EMOTE: daftar 80 emote (22 lama + 58 tambahan berkategori) ·
+--  • Tab EMOTE: daftar 70 emote (22 lama + 48 tambahan berkategori) ·
 --    pencarian (nama / nomor / kategori) · AUTO LOOP · STOP EMOTE.
---  • CHAT: /e 9..88 emote custom; /e 1..8 tetap bawaan; /e stop, /e loop,
+--  • Emote katalog UGC (AssetTypeId 61) otomatis diputar via ekstraksi
+--    animation asli ATAU jalur resmi SetEmotes + Humanoid:PlayEmote.
+--  • CHAT: /e 9..78 emote custom; /e 1..8 tetap bawaan; /e stop, /e loop,
 --    /e last (atau /e ulang), /e list, /e <nama atau id>.
 --  • H = putar ulang emote terakhir · auto-stop saat gerak/respawn.
 --  • Chat server TIDAK diubah sama sekali (tanpa recolor/filter) — tampilan
@@ -1428,9 +1432,10 @@ emoteStatusSet = function(s)
   if emoteStatus and emoteStatus.Parent then emoteStatus.Text = s end
 end
 stopAbsoluteEmote = function(reason)
-  local tr, an = EMOTE_TRACK, EMOTE_ANIMATION
-  EMOTE_TRACK, EMOTE_ANIMATION, EMOTE_STARTING_UNTIL = nil, nil, 0
-  if tr then pcall(function() tr:Stop(0.12) end) pcall(function() tr:Destroy() end) end
+  local tr, an, publik = EMOTE_TRACK, EMOTE_ANIMATION, EMOTE_TRACK_PUBLIK
+  EMOTE_TRACK, EMOTE_ANIMATION, EMOTE_STARTING_UNTIL, EMOTE_TRACK_PUBLIK = nil, nil, 0, false
+  if tr then pcall(function() tr:Stop(0.12) end) end
+  if tr and not publik then pcall(function() tr:Destroy() end) end
   if an then pcall(function() an:Destroy() end) end
   if reason then emoteStatusSet("Emote dihentikan: " .. tostring(reason)) end
 end
@@ -1444,19 +1449,151 @@ local function emoteBergerak(h)
   if root then local v = root.AssemblyLinearVelocity; return (v.X * v.X + v.Z * v.Z) > 2.25 end
   return false
 end
-local function playAbsoluteEmote(nama, id, slot)
+-- [EMOTE KATALOG] Emote UGC di katalog Roblox (AssetTypeId 61, contoh:
+-- "Sukuna Aura Farming" dari VeD_DeV's UGC) BUKAN asset Animation (24),
+-- jadi Animator:LoadAnimation GAGAL kalau dipakai langsung. Solusi 2 lapis:
+--  1) ekstrak Animation asli yang ada DI DALAM asset emote (kalau executor
+--     mendukung GetObjects), lalu putar seperti emote biasa, atau
+--  2) jalur resmi Roblox: HumanoidDescription:SetEmotes({nama = {id}})
+--     + Humanoid:PlayEmote(nama) — cara bawaan Roblox memutar emote katalog.
+local function cekTipeEmote(id)
+  if EMOTE_TIP_CACHE[id] ~= nil then return EMOTE_TIP_CACHE[id] end
+  local t = nil
+  local url = "https://economy.roblox.com/v2/assets/" .. tostring(id) .. "/details"
+  local ok, res = pcall(function() return game:HttpGet(url, true) end)
+  if not ok and type(HttpGet) == "function" then
+    ok, res = pcall(function() return HttpGet(url, true) end)
+  end
+  if ok and type(res) == "string" then
+    local m = string.match(res, '"AssetTypeId"%s*:%s*(%d+)')
+    if m then t = tonumber(m) end
+  end
+  EMOTE_TIP_CACHE[id] = t
+  return t
+end
+local function emoteIdDalam(id)
+  if EMOTE_ID_DALAM[id] ~= nil then
+    return EMOTE_ID_DALAM[id] or nil
+  end
+  local hasil = nil
+  pcall(function() hasil = game:GetObjects("rbxassetid://" .. tostring(id)) end)
+  if (type(hasil) ~= "table" or #hasil == 0)
+    and type(GetObjects) == "function" then
+    pcall(function() hasil = GetObjects("rbxassetid://" .. tostring(id)) end)
+  end
+  local ketemu = nil
+  if type(hasil) == "table" then
+    for _, o in ipairs(hasil) do
+      if o:IsA("Animation") and o.AnimationId and o.AnimationId ~= "" then
+        ketemu = o.AnimationId
+        break
+      end
+    end
+    if not ketemu then
+      for _, o in ipairs(hasil) do
+        local a = o:FindFirstChildWhichIsA("Animation", true)
+        if a and a.AnimationId and a.AnimationId ~= "" then
+          ketemu = a.AnimationId
+          break
+        end
+      end
+    end
+  end
+  local num = ketemu and tonumber(string.match(ketemu, "%d+")) or nil
+  if num and num ~= id then
+    EMOTE_ID_DALAM[id] = num
+    return num
+  end
+  EMOTE_ID_DALAM[id] = false -- sudah dicoba: tidak ada / sama saja
+  return nil
+end
+local function playEmoteKatalog(nama, id, slot)
   local h = getHum()
   if not id or not h or h.Health <= 0 then emoteStatusSet("Emote/karakter tidak siap") return false end
   if emoteBergerak(h) then emoteStatusSet("Berhenti bergerak dulu") return false end
   stopAbsoluteEmote("ganti emote")
+  local animator = h:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+  if not animator.Parent then animator.Parent = h end
+  local desc = h:FindFirstChildOfClass("HumanoidDescription")
+  if not desc then
+    local okDesc, descBaru = pcall(function()
+      local d = Instance.new("HumanoidDescription")
+      h.HumanoidDescription = d
+      return d
+    end)
+    if okDesc then desc = descBaru end
+  end
+  if not desc then emoteStatusSet("HumanoidDescription tidak tersedia") return false end
+  -- simpan daftar emote pemain dulu supaya emote menu/wheel tidak berubah
+  local emotesLama, equippedLama = nil, nil
+  pcall(function()
+    local l = desc:GetEmotes()
+    if type(l) == "table" then emotesLama = l end
+  end)
+  pcall(function()
+    local l = desc:GetEquippedEmotes()
+    if type(l) == "table" then equippedLama = l end
+  end)
+  local gabungan = {}
+  if emotesLama then
+    for k, v in pairs(emotesLama) do gabungan[k] = v end
+  end
+  gabungan["IcePipeEmote"] = { id }
+  local okSet = pcall(function() desc:SetEmotes(gabungan) end)
+  if not okSet then emoteStatusSet("Gagal daftar emote katalog (SetEmotes)") return false end
+  pcall(function()
+    if equippedLama then desc:SetEquippedEmotes(equippedLama) end
+  end)
+  -- tangkap track yang diputar sistem emote lewat animator
+  local captured, conn = nil, nil
+  conn = catat(animator.AnimationPlayed:Connect(function(track)
+    if not captured then captured = track end
+  end))
+  local okPlay = pcall(function() return h:PlayEmote("IcePipeEmote") end)
+  local t0 = os.clock()
+  while not captured and os.clock() - t0 < 2.5 do task.wait(0.05) end
+  pcall(function() if conn then conn:Disconnect() end end)
+  if not okPlay or not captured then
+    emoteStatusSet("Gagal: emote katalog tidak bisa diputar (coba lagi / perlu dimiliki dulu)")
+    return false
+  end
+  EMOTE_TRACK, EMOTE_ANIMATION, EMOTE_STARTING_UNTIL = captured, nil, os.clock() + 1.5
+  EMOTE_TRACK_PUBLIK = true
+  if not EMOTE_LOOP then pcall(function() captured.Looped = false end) end
+  lastEmoteAbsolute = slot
+  emoteStatusSet("🎭 Memutar: " .. (slot and (slot .. ". ") or "") .. nama .. (EMOTE_LOOP and " · loop" or ""))
+  return true
+end
+local function playAbsoluteEmote(nama, id, slot)
+  local h = getHum()
+  if not id or not h or h.Health <= 0 then emoteStatusSet("Emote/karakter tidak siap") return false end
+  if emoteBergerak(h) then emoteStatusSet("Berhenti bergerak dulu") return false end
+  local tipe = cekTipeEmote(id)
+  local idPakai = id
+  if tipe == nil or tipe == 61 then
+    local idDalam = emoteIdDalam(id)
+    if idDalam then
+      idPakai = idDalam
+      tipe = cekTipeEmote(idPakai)
+    end
+  end
+  if tipe == 61 or (tipe ~= nil and tipe ~= 24) then
+    return playEmoteKatalog(nama, id, slot)
+  end
+  stopAbsoluteEmote("ganti emote")
   local an = Instance.new("Animation")
-  an.Name = "CAHAYA_EMOTE_" .. tostring(id)
-  an.AnimationId = "rbxassetid://" .. tostring(id)
+  an.Name = "CAHAYA_EMOTE_" .. tostring(idPakai)
+  an.AnimationId = "rbxassetid://" .. tostring(idPakai)
   local animator = h:FindFirstChildOfClass("Animator") or Instance.new("Animator")
   if not animator.Parent then animator.Parent = h end
   local ok, tr = pcall(function() return animator:LoadAnimation(an) end)
-  if not ok or not tr then an:Destroy() emoteStatusSet("Gagal dimuat: asset/izin/rig") return false end
+  if not ok or not tr then
+    an:Destroy()
+    if tipe == nil then return playEmoteKatalog(nama, id, slot) end
+    emoteStatusSet("Gagal dimuat: asset/izin/rig") return false
+  end
   EMOTE_TRACK, EMOTE_ANIMATION, EMOTE_STARTING_UNTIL = tr, an, os.clock() + 1.5
+  EMOTE_TRACK_PUBLIK = false
   local okPlay = pcall(function()
     tr.Priority = Enum.AnimationPriority.Action4
     tr.Looped = EMOTE_LOOP
@@ -1465,6 +1602,18 @@ local function playAbsoluteEmote(nama, id, slot)
   if not okPlay then stopAbsoluteEmote("gagal diputar") return false end
   lastEmoteAbsolute = slot
   emoteStatusSet("🎭 Memutar: " .. (slot and (slot .. ". ") or "") .. nama .. (EMOTE_LOOP and " · loop" or ""))
+  if tipe == nil then
+    -- tipe asset tidak ketahuan (cek online gagal): kalau track tidak jalan,
+    -- coba jalur sistem emote katalog
+    task.spawn(function()
+      task.wait(1.2)
+      if State.Removed or EMOTE_TRACK ~= tr then return end
+      local len = 0
+      pcall(function() len = tr.Length end)
+      if len > 0 then return end -- animation asli jalan, tidak perlu fallback
+      playEmoteKatalog(nama, id, slot)
+    end)
+  end
   return true
 end
 playEmoteSlot = function(slot)
@@ -1551,6 +1700,24 @@ catat(LocalPlayer.CharacterAdded:Connect(function() stopAbsoluteEmote("respawn")
 --  • AUTO PAKAI LAGI = aksesoris yang ON otomatis dipasang ulang saat respawn.
 --  • Aksesoris client-side: hanya terlihat di layar sendiri, hilang saat
 --    unload script atau respawn (kalau AUTO PAKAI LAGI OFF).
+local function hatKeAksesoris(hat)
+  -- Hat lama (format klasik) tidak bisa langsung ke Humanoid:AddAccessory —
+  -- konversi manual jadi Accessory dengan attachment di Handle-nya.
+  local handle = hat and hat:FindFirstChild("Handle")
+  if not handle then return nil end
+  local ok, acc = pcall(function()
+    local a = Instance.new("Accessory")
+    a.Name = hat.Name
+    local h2 = handle:Clone()
+    h2.Name = "Handle"
+    local att = Instance.new("Attachment")
+    att.Name = "HatAttachment"
+    att.Parent = h2
+    h2.Parent = a
+    return a
+  end)
+  return ok and acc or nil
+end
 local function aksCariDiHasil(hasil)
   for _, o in ipairs(hasil) do
     if o:IsA("Accessory") then return o end
@@ -1558,6 +1725,82 @@ local function aksCariDiHasil(hasil)
   for _, o in ipairs(hasil) do
     local a = o:FindFirstChildWhichIsA("Accessory", true)
     if a then return a end
+  end
+  for _, o in ipairs(hasil) do
+    if o:IsA("Hat") then
+      local a = hatKeAksesoris(o)
+      if a then return a end
+    end
+  end
+  for _, o in ipairs(hasil) do
+    local h2 = o:FindFirstChildWhichIsA("Hat", true)
+    if h2 then
+      local a = hatKeAksesoris(h2)
+      if a then return a end
+    end
+  end
+  return nil
+end
+-- Fallback tanpa GetObjects: bangun model HumanoidDescription berisi ID
+-- aksesoris, lalu ambil Accessory-nya. Slot kategori dicari otomatis
+-- (Hat/Hair/Back/Shoulder/...) dan hasilnya di-cache per ID.
+local AKS_SLOT_LIST = {
+  "HatAccessory", "HairAccessory", "BackAccessory", "ShoulderAccessory",
+  "WaistAccessory", "NeckAccessory", "FaceAccessory", "FrontAccessory",
+}
+local AKS_SLOT_CACHE = {}
+local function aksBuatModelDesc(desc)
+  local ok, model = pcall(function()
+    return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+  end)
+  if ok and model then return model end
+  local ok2, model2 = pcall(function()
+    return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
+  end)
+  if ok2 and model2 then return model2 end
+  return nil
+end
+local function aksAmbilDariModel(model)
+  if not model then return nil end
+  local acc = model:FindFirstChildWhichIsA("Accessory", true)
+  local hasil = acc and acc:Clone() or nil
+  pcall(function() model:Destroy() end)
+  return hasil
+end
+local function aksCobaSlotDesc(id, slot)
+  local ok, model = pcall(function()
+    local desc = Instance.new("HumanoidDescription")
+    desc[slot] = tostring(id)
+    return aksBuatModelDesc(desc)
+  end)
+  return ok and aksAmbilDariModel(model) or nil
+end
+local function aksViaDescription(id)
+  local mulai = AKS_SLOT_CACHE[id]
+  if mulai then
+    local acc = aksCobaSlotDesc(id, mulai)
+    if acc then return acc end
+  end
+  -- coba semua slot sekaligus (kategori yang salah biasanya diabaikan Roblox)
+  local ok, model = pcall(function()
+    local desc = Instance.new("HumanoidDescription")
+    for _, s in ipairs(AKS_SLOT_LIST) do
+      pcall(function() desc[s] = tostring(id) end)
+    end
+    return aksBuatModelDesc(desc)
+  end)
+  if ok then
+    local acc = aksAmbilDariModel(model)
+    if acc then return acc end
+  end
+  for _, s in ipairs(AKS_SLOT_LIST) do
+    if s ~= mulai then
+      local acc = aksCobaSlotDesc(id, s)
+      if acc then
+        AKS_SLOT_CACHE[id] = s
+        return acc
+      end
+    end
   end
   return nil
 end
@@ -1573,8 +1816,13 @@ local function aksMuatTemplate(def)
       hasil = GetObjects("rbxassetid://" .. tostring(def.id))
     end)
   end
-  if type(hasil) ~= "table" or #hasil == 0 then return nil end
-  local acc = aksCariDiHasil(hasil)
+  local acc = nil
+  if type(hasil) == "table" and #hasil > 0 then
+    acc = aksCariDiHasil(hasil)
+  end
+  if not acc then
+    acc = aksViaDescription(def.id)
+  end
   if not acc then return nil end
   acc.Name = "AKS_" .. def.nama
   aksTemplate[def.id] = acc
@@ -1605,6 +1853,60 @@ aksStatusSet = function(s)
       .. (s and s ~= "" and (" · " .. s) or "")
   end
 end
+local function aksTemukanHandle(acc)
+  if not acc then return nil end
+  return acc:FindFirstChild("Handle") or acc:FindFirstChildWhichIsA("BasePart", true)
+end
+local function aksAdaWeld(handle)
+  if not handle then return false end
+  return (handle:FindFirstChildWhichIsA("Weld", true)
+    or handle:FindFirstChildWhichIsA("WeldConstraint", true)
+    or handle:FindFirstChildWhichIsA("Motor6D", true)) ~= nil
+end
+-- [PAKSA] Tempel aksesoris langsung ke karakter + WeldConstraint manual
+-- (metode SilauAcc: melawan blokir game — hanya efek visual client-side).
+-- Cari attachment yang cocok di badan (Hat/Hair/Back/...), posisikan tepat,
+-- lalu las. Kalau attachment tidak cocok, las di atas kepala.
+local function aksTempelPaksa(c, acc)
+  local handle = aksTemukanHandle(acc)
+  if not handle then return false end
+  pcall(function()
+    handle.CanCollide = false
+    handle.Massless = true
+  end)
+  local accAtt = handle:FindFirstChildOfClass("Attachment")
+  local targetPart, targetAtt = nil, nil
+  if accAtt then
+    for _, part in ipairs(c:GetChildren()) do
+      if part:IsA("BasePart") then
+        local f = part:FindFirstChild(accAtt.Name)
+        if f and f:IsA("Attachment") then
+          targetPart, targetAtt = part, f
+          break
+        end
+      end
+    end
+  end
+  if not targetPart then
+    targetPart = c:FindFirstChild("Head") or c:FindFirstChild("UpperTorso")
+      or c:FindFirstChild("Torso") or c:FindFirstChildWhichIsA("BasePart")
+  end
+  if not targetPart then return false end
+  local ok = pcall(function()
+    acc.Parent = c
+    if accAtt and targetAtt then
+      handle.CFrame = targetPart.CFrame * targetAtt.CFrame * accAtt.CFrame:Inverse()
+    else
+      handle.CFrame = targetPart.CFrame * CFrame.new(0, targetPart.Size.Y * 0.5, 0)
+    end
+    local w = Instance.new("WeldConstraint")
+    w.Name = "AKS_PaksaWeld"
+    w.Part0 = targetPart
+    w.Part1 = handle
+    w.Parent = handle
+  end)
+  return ok and acc.Parent == c
+end
 local function aksPasangSatu(def, diam)
   local c = getChar()
   local h = getHum()
@@ -1618,30 +1920,36 @@ local function aksPasangSatu(def, diam)
   end
   local template = aksMuatTemplate(def)
   if not template then
-    if not diam then aksStatusSet("Gagal memuat " .. def.nama .. " (asset/izin executor?)") end
+    if not diam then aksStatusSet("Gagal memuat " .. def.nama .. " (GetObjects & HumanoidDescription gagal)") end
     return false
   end
+  -- [1] jalur standar: AddAccessory + tunggu weld bawaan muncul
   local acc = template:Clone()
   pcall(function() aksBersihkanScript(acc) end)
-  local ok = pcall(function() h:AddAccessory(acc) end)
-  if not ok then
-    -- fallback: weld manual di atas kepala (attachment tidak cocok / rig aneh)
-    local handle = acc and acc:FindFirstChild("Handle")
-    local kepala = c:FindFirstChild("Head") or c:FindFirstChild("UpperTorso")
-      or c:FindFirstChild("Torso")
-    if handle and kepala then
-      ok = pcall(function()
-        acc.Parent = c
-        local w = Instance.new("Weld")
-        w.Name = "AKS_Weld"
-        w.Part0 = kepala
-        w.Part1 = handle
-        w.C0 = CFrame.new(0, kepala.Size.Y * 0.5, 0)
-        w.Parent = handle
-      end)
-    end
+  acc.Name = "SilauAcc_" .. def.id
+  local okStandar = pcall(function() h:AddAccessory(acc) end)
+  task.wait(0.12)
+  local rapi = okStandar and acc.Parent == c and aksAdaWeld(aksTemukanHandle(acc))
+  -- [2] game blokir / weld tidak muncul -> PAKSA: weld manual ke badan
+  if not rapi then
+    pcall(function() if acc then acc:Destroy() end end)
+    acc = template:Clone()
+    pcall(function() aksBersihkanScript(acc) end)
+    acc.Name = "SilauAcc_" .. def.id
+    rapi = aksTempelPaksa(c, acc)
   end
-  if not ok or not (acc and acc.Parent) then
+  -- [3] percobaan terakhir: AddAccessory lagi (kalau paksa juga diblokir)
+  if not rapi then
+    pcall(function() if acc then acc:Destroy() end end)
+    acc = template:Clone()
+    pcall(function() aksBersihkanScript(acc) end)
+    acc.Name = "SilauAcc_" .. def.id
+    pcall(function() h:AddAccessory(acc) end)
+    task.wait(0.12)
+    rapi = acc.Parent ~= nil
+    if rapi and acc.Parent ~= c then rapi = aksTempelPaksa(c, acc) end
+  end
+  if not rapi or not (acc and acc.Parent) then
     pcall(function() if acc then acc:Destroy() end end)
     if not diam then aksStatusSet("Gagal pasang " .. def.nama) end
     return false
@@ -1755,8 +2063,77 @@ if aksAutoBtn and aksAutoBtn.Parent then
 end
 refreshAksesorisList()
 catat(LocalPlayer.CharacterAdded:Connect(function() pasangUlangAksesoris() end))
+-- [GUARD ANTI-BLOKIR] Setiap 2 detik cek: semua aksesoris yang ON harus masih
+-- ada di karakter DAN masih ter-weld. Kalau game menghapus / melepas →
+-- pasang ulang PAKSA terus-terusan (client-side visual saja).
+local aksGuardT, aksGuardBusy = 0, false
+catat(RunService.Heartbeat:Connect(function(dt)
+  if State.Removed then return end
+  aksGuardT = aksGuardT + dt
+  if aksGuardT < 2 or aksGuardBusy then return end
+  aksGuardT = 0
+  local c = getChar()
+  if not c then return end
+  aksGuardBusy = true
+  task.spawn(function()
+    local pasangUlang = {}
+    -- (a) yang sudah tercatat: hilang / weld-nya lepas → catat untuk pasang ulang
+    for _, p in ipairs(aksTerpasang) do
+      if not (p.acc and p.acc.Parent) then
+        table.insert(pasangUlang, p.def) -- dihapus game / respawn
+      elseif p.acc.Parent == c and not aksAdaWeld(aksTemukanHandle(p.acc)) then
+        table.insert(pasangUlang, p.def) -- weld dibongkar game
+      end
+    end
+    -- (b) yang ON tapi belum berhasil terpasang → coba lagi (melawan blokir)
+    for def in pairs(aksAktif) do
+      local sudah = false
+      for _, p in ipairs(aksTerpasang) do
+        if p.def == def and p.acc and p.acc.Parent then sudah = true break end
+      end
+      for _, d in ipairs(pasangUlang) do
+        if d == def then sudah = true break end
+      end
+      if not sudah then table.insert(pasangUlang, def) end
+    end
+    if #pasangUlang > 0 then
+      -- bersihkan entri mati dulu
+      for i = #aksTerpasang, 1, -1 do
+        local p = aksTerpasang[i]
+        if not (p.acc and p.acc.Parent) then table.remove(aksTerpasang, i) end
+      end
+      for _, def in ipairs(pasangUlang) do
+        if State.Removed then break end
+        -- hapus clone lama yang masih nanggung di karakter
+        for _, p in ipairs(aksTerpasang) do
+          if p.def == def and p.acc and p.acc.Parent == c then
+            pcall(function() p.acc:Destroy() end)
+          end
+        end
+        aksPasangSatu(def, true)
+      end
+      aksStatusSet("guard: pasang ulang otomatis (" .. #pasangUlang .. "x)")
+      refreshAksesorisList()
+    end
+    aksGuardBusy = false
+  end)
+end))
+-- pasang SEMUA aksesoris langsung saat script jalan (delay dikit, tunggu karakter)
+task.spawn(function()
+  for _ = 1, 100 do
+    if State.Removed then return end
+    local ch = getChar()
+    local hu = ch and ch:FindFirstChildOfClass("Humanoid")
+    local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+    if hu and hu.Health > 0 and hrp then break end
+    task.wait(0.1)
+  end
+  if State.Removed then return end
+  task.wait(0.3)
+  pasangUlangAksesoris()
+end)
 
--- CHAT COMMAND — /e 1..8 bawaan · /e 9..88 custom (80 emote)
+-- CHAT COMMAND — /e 1..8 bawaan · /e 9..78 custom (70 emote)
 local function handleEmoteChat(msg)
   local body = string.match(string.lower(msg), "^/e%s+(.+)%s*$")
   if not body then return end
