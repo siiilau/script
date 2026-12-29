@@ -46,7 +46,7 @@ local CFG = {
   MAX_LEN = 350,
   CLICK_WINDOW = 0.35,
   SPEED_MULTIPLIER = 1.0,
-  SLOW_WALKSPEED  = 8,   -- Slow Motion: speed jalan (mis. 17) dibikin 7-10 -> pakai 8
+  SLOW_WALKSPEED  = 5,   -- Slow Motion: speed jalan (mis. 17) dibikin 5
   SLT_SWIM_BONUS   = 1.08,
   BHOP_SPEED_BONUS = 1.05, -- Bhop (L): speed server + 5%
   MOON_TURN_MAX = 12, MOON_SMOOTH = 10,
@@ -2830,7 +2830,7 @@ local function initSilau()
     -- ulang dari speedSource, tidak menumpuk, balik normal saat L OFF.
     if State.BhopOn then base = base * CFG.BHOP_SPEED_BONUS end
     local target = base * CFG.SPEED_MULTIPLIER
-    -- Slow Motion: gerakan sangat lambat — speed jalan (mis. 17) dipaksa ke 7-10
+    -- Slow Motion: gerakan sangat lambat — speed jalan (mis. 17) dibikin 5
     if State.SlowOn then target = math.min(target, CFG.SLOW_WALKSPEED) end
     hum.WalkSpeed = target
     speedApplied = target
