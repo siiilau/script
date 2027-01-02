@@ -53,7 +53,8 @@ local CFG = {
   SLT_WAKTU = 0.25, SLT_DOT = 7, SLT_DOT_Y = 0.60,
   BHOP_MIN_MOVE = 0.05,
   SLIP_LICIN    = 0.06,
-  KODE_DEFAULT  = "es-7xtt-e8ug",  -- kode tunggal (cukup 1 kode, bisa panggil sampai 300 tabung)
+  KODE_DEFAULT  = "es-prjg-j9me",  -- kode utama (kode simpanan 1)
+  KODE_SIMPANAN = { "es-prjg-j9me", "es-qj46-f67t" }, -- 2 kode simpanan — auto-dipanggil saat script jalan
   KODE_FILE     = "icepipe_kode.txt",
   SOUND_ON = false,
   TOAST_TABUNG = true,
@@ -207,6 +208,30 @@ local EMOTE_TRACK_PUBLIK = false -- track dari sistem emote katalog (tidak di-de
 local EMOTE_TIP_CACHE = {}       -- id -> AssetTypeId (24 = Animation, 61 = emote katalog UGC)
 local EMOTE_ID_DALAM = {}        -- id katalog -> id Animation asli di dalamnya (cache)
 local lastEmoteAbsolute = nil
+local lastEmoteData = nil -- { nama = , id = } emote terakhir APA PUN (list sendiri ATAU hasil sync) untuk tombol H
+-- [AKSESORIS — PAKSA] daftar + state (100% visual client, tahan dihapus game)
+local AKS_LIST = {
+  { nama = "8-Bit Royal Crown", id = 10159600649 },
+  { nama = "Fiery Horns",       id = 215718515 },
+  { nama = "Frozen Horns",      id = 74891470 },
+  { nama = "The Null Star",     id = 74457178768653 },
+  { nama = "Poisoned Horns",    id = 1744060292 },
+  { nama = "8-Bit HP Bar",      id = 10159610478 },
+  { nama = "8-Bit Roblox Coin", id = 10159622004 },
+  { nama = "8-Bit Tabby Cat",   id = 10159617728 },
+}
+local AKS_AWALAN    = "SilauAccVisual_"
+local AKS_AKTIF     = {} -- id -> true = mau dipakai (default: semua ON)
+local AKS_TEMPLATE  = {} -- id -> template Accessory hasil GetObjects
+local AKS_TERPASANG = {} -- id -> instance yang nempel di karakter
+local AKS_GAGAL     = {} -- id -> true kalau asset gagal dimuat
+local AKS_COBA      = {} -- id -> jumlah percobaan pasang ulang (anti-blokir)
+local AKS_ROW       = {} -- id -> { tombol = , stat = } referensi baris UI
+for _, it in ipairs(AKS_LIST) do AKS_AKTIF[it.id] = true end
+local toggleAks, aksSemua, aksUpdateRow, aksPasangSatu, applyAksChar
+-- [PEMAIN] daftar pemain + sync emote orang lain
+local pemainList, pemainStatus
+local refreshPemainList, syncEmotePemain
 -- 16 EMOTE TERPILIH (sisanya dihapus biar ringan) — slot /e 9 sampai /e 24
 local EMOTE_TERPILIH = {
   { nama = "Senderan Kalcer V2",      id = 88921491684255 },
@@ -841,6 +866,8 @@ local function buildUI()
   local tabDefs = {
     { ikon = "🎮", label = "MOVE" },
     { ikon = "🎭", label = "EMOTE" },
+    { ikon = "👑", label = "ACC" },
+    { ikon = "👥", label = "PEMAIN" },
     { ikon = "🧊", label = "TABUNG" },
     { ikon = "☁️", label = "KODE" },
   }
@@ -938,9 +965,9 @@ local function buildUI()
   end
   local function scrollOf(n) return kontenTabs[n].scroll end
 
-  -- ===== TAB 3: TABUNG =====
+  -- ===== TAB 5: TABUNG =====
   do
-    local scroll = scrollOf(3)
+    local scroll = scrollOf(5)
     buatHeader(scroll, "Tabung & Studio")
     buatToggleRow(scroll, "Tabung Fleksibel (Studio)", "Ctrl+Klik", "Tube")
     buatToggleRow(scroll, "Hide Tabung (Invis — tetap fungsional)", nil, "HideTube")
@@ -1077,9 +1104,9 @@ local function buildUI()
       PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5)}, emoteList)
   end
 
-  -- ===== TAB 4: KODE PENYIMPANAN =====
+  -- ===== TAB 6: KODE PENYIMPANAN =====
   do
-    local scroll = scrollOf(4)
+    local scroll = scrollOf(6)
     buatHeader(scroll, "Kode Penyimpanan Tabung")
     local codeRow = buat("Frame", {
       BackgroundColor3 = Warna.AbuItem,
@@ -1122,6 +1149,109 @@ local function buildUI()
     buatActionRow(scroll, "Hapus Script", Warna.Merah, function() unloadScript() end)
   end
 
+  -- ===== TAB 3: AKSESORIS — PAKSA (VISUAL CLIENT) =====
+  do
+    local scroll = scrollOf(3)
+    buatHeader(scroll, "Aksesoris — Paksa (Visual Client)")
+    buat("TextLabel", {
+      BackgroundTransparency = 1,
+      Size = UDim2.new(1, 0, 0, 40),
+      FontFace = fnt("med"),
+      Text = "Hanya tampil di layar kamu — tidak dikirim ke server. Kalau dihapus script game, otomatis dipasang lagi (paksa). Bisa dipakai ditumpuk sekaligus.",
+      TextColor3 = Warna.AbuTeks,
+      TextSize = 11,
+      TextWrapped = true,
+      TextXAlignment = Enum.TextXAlignment.Left,
+      LayoutOrder = nextOrder(),
+    }, scroll)
+    buatActionRow(scroll, "PAKAI SEMUA AKSESORIS", Warna.Hijau2, function()
+      if aksSemua then aksSemua(true) end
+    end)
+    buatActionRow(scroll, "LEPAS SEMUA AKSESORIS", Warna.Merah, function()
+      if aksSemua then aksSemua(false) end
+    end)
+    buatHeader(scroll, "Daftar Aksesoris (bisa ditumpuk)")
+    for _, it in ipairs(AKS_LIST) do
+      local row = buat("Frame", {
+        BackgroundColor3 = Warna.AbuItem,
+        Size = UDim2.new(1, 0, 0, 34),
+        LayoutOrder = nextOrder(),
+      }, scroll)
+      buat("UICorner", {CornerRadius = UDim.new(0, 10)}, row)
+      buat("UIStroke", {Color = Warna.Card2, Thickness = 1, Transparency = 0.25}, row)
+      buat("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 12, 0, 0),
+        Size = UDim2.new(1, -146, 1, 0),
+        FontFace = fnt("med"),
+        TextSize = 12,
+        TextColor3 = Warna.TeksGelap,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        Text = tostring(it.nama),
+      }, row)
+      local stat = buat("TextLabel", {
+        BackgroundColor3 = Warna.Card2,
+        Size = UDim2.new(0, 62, 0, 20),
+        Position = UDim2.new(1, -126, 0.5, -10),
+        FontFace = fnt("bold"),
+        TextSize = 10,
+        TextColor3 = Warna.AbuTeks,
+        Text = "...",
+      }, row)
+      buat("UICorner", {CornerRadius = UDim.new(0, 7)}, stat)
+      local sw = buat("TextButton", {
+        BackgroundColor3 = AKS_AKTIF[it.id] and Warna.Hijau or Warna.AbuGelap,
+        Size = UDim2.new(0, 42, 0, 22),
+        Position = UDim2.new(1, -54, 0.5, -11),
+        FontFace = fnt("bold"),
+        TextSize = 11,
+        TextColor3 = Warna.Putih,
+        Text = AKS_AKTIF[it.id] and "ON" or "OFF",
+        AutoButtonColor = false,
+      }, row)
+      buat("UICorner", {CornerRadius = UDim.new(0, 11)}, sw)
+      efekTombol(sw, 1.04)
+      AKS_ROW[it.id] = { tombol = sw, stat = stat }
+      sw.MouseButton1Click:Connect(function()
+        ripple(sw, Warna.Putih)
+        if toggleAks then toggleAks(it.id, not AKS_AKTIF[it.id]) end
+      end)
+    end
+  end
+
+  -- ===== TAB 4: PEMAIN — DAFTAR PEMAIN + SYNC EMOTE =====
+  do
+    local scroll = scrollOf(4)
+    buatHeader(scroll, "Daftar Pemain")
+    pemainStatus = buat("TextLabel", {
+      BackgroundTransparency = 1,
+      Size = UDim2.new(1, 0, 0, 26),
+      FontFace = fnt("med"),
+      Text = "Memuat daftar pemain...",
+      TextColor3 = Warna.Ungu,
+      TextSize = 11,
+      TextWrapped = true,
+      TextXAlignment = Enum.TextXAlignment.Left,
+      LayoutOrder = nextOrder(),
+    }, scroll)
+    buatActionRow(scroll, "REFRESH DAFTAR PEMAIN", Warna.Biru, function()
+      if refreshPemainList then refreshPemainList() end
+    end)
+    buatActionRow(scroll, "STOP EMOTE", Warna.Merah, function()
+      if stopAbsoluteEmote then stopAbsoluteEmote("manual") end
+    end)
+    buatHeader(scroll, "Klik SYNC = Tiru Emote Yang Dipakai Dia")
+    pemainList = buat("Frame", {
+      BackgroundTransparency = 1,
+      BorderSizePixel = 0,
+      Size = UDim2.new(1, 0, 0, 0),
+      AutomaticSize = Enum.AutomaticSize.Y,
+      LayoutOrder = nextOrder(),
+    }, scroll)
+    buat("UIListLayout", {Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder}, pemainList)
+  end
+
   -- ===== TAB 1: MOVE + VISUAL =====
   do
     local scroll = scrollOf(1)
@@ -1151,6 +1281,8 @@ buildUI()
 --  • CHAT: /e 9..24 emote custom; /e 1..8 tetap bawaan; /e stop, /e loop,
 --    /e last (atau /e ulang), /e list, /e <nama atau id>.
 --  • H = putar ulang emote terakhir · auto-stop saat gerak/respawn.
+-- [ACC] tab ACC: 8 aksesoris ditumpuk — PAKSA (visual client, tahan hapus).
+-- [PEMAIN] tab PEMAIN: SYNC emote pemain lain (1 emote per sync), H = panggil ulang.
 emoteStatusSet = function(s)
   if emoteStatus and emoteStatus.Parent then emoteStatus.Text = s end
 end
@@ -1284,6 +1416,7 @@ local function playEmoteKatalog(nama, id, slot)
   EMOTE_TRACK_PUBLIK = true
   if not EMOTE_LOOP then pcall(function() captured.Looped = false end) end
   lastEmoteAbsolute = slot
+  lastEmoteData = { nama = nama, id = id }
   emoteStatusSet("🎭 Memutar: " .. (slot and (slot .. ". ") or "") .. nama .. (EMOTE_LOOP and " · loop" or ""))
   return true
 end
@@ -1324,6 +1457,7 @@ local function playAbsoluteEmote(nama, id, slot)
   end)
   if not okPlay then stopAbsoluteEmote("gagal diputar") return false end
   lastEmoteAbsolute = slot
+  lastEmoteData = { nama = nama, id = idPakai }
   emoteStatusSet("🎭 Memutar: " .. (slot and (slot .. ". ") or "") .. nama .. (EMOTE_LOOP and " · loop" or ""))
   if tipe == nil then
     -- tipe asset tidak ketahuan (cek online gagal): kalau track tidak jalan,
@@ -1417,7 +1551,252 @@ catat(LocalPlayer.CharacterAdded:Connect(function() stopAbsoluteEmote("respawn")
 -- CHAT SERVER: tidak diubah sama sekali (tanpa recolor / filter / markup)
 -- supaya tampilan chat tetap normal persis seperti bawaan Roblox.
 
--- (Fitur AKSESORIS dihapus biar lebih ringan.)
+-- [AKSESORIS — PAKSA] 8 aksesoris, bisa ditumpuk sekaligus, 100% VISUAL CLIENT
+--  (semuanya cuma ada di layarku, tidak dikirim ke server = "sisi visual ku").
+--  • Asset dimuat pakai GetObjects + retry 4x (kalau executor lambat / dibatasi).
+--  • Dipasang manual: cari Attachment yang cocok di badan → posisi pakai CFrame
+--    → dikunci WeldConstraint (tidak bergantung Humanoid:AddAccessory).
+--  • ANTI-BLOKIR: kalau ada script game yang menghapus aksesoris ini, dalam
+--    0.2 detik langsung dipasang lagi otomatis (maks 200x per karakter).
+local function aksMuat(id)
+  if AKS_TEMPLATE[id] then return AKS_TEMPLATE[id] end
+  for _ = 1, 4 do
+    if State.Removed then return nil end
+    local hasil
+    pcall(function() hasil = game:GetObjects("rbxassetid://" .. tostring(id)) end)
+    if (type(hasil) ~= "table" or #hasil == 0) and type(GetObjects) == "function" then
+      pcall(function() hasil = GetObjects("rbxassetid://" .. tostring(id)) end)
+    end
+    if type(hasil) == "table" then
+      local acc = nil
+      for _, o in ipairs(hasil) do
+        if o:IsA("Accessory") then
+          acc = o
+          break
+        end
+      end
+      if not acc then
+        for _, o in ipairs(hasil) do
+          if o:IsA("Model") or o:IsA("BasePart") then
+            acc = Instance.new("Accessory")
+            acc.Name = AKS_AWALAN .. tostring(id)
+            if o:IsA("BasePart") then
+              o.Name = "Handle"
+              o.Parent = acc
+            else
+              local mp = o:FindFirstChildWhichIsA("BasePart", true)
+              if mp then mp.Name = "Handle" end
+              o.Parent = acc
+            end
+            break
+          end
+        end
+      end
+      if acc then
+        acc.Name = AKS_AWALAN .. tostring(id)
+        AKS_TEMPLATE[id] = acc
+        return acc
+      end
+      for _, o in ipairs(hasil) do pcall(function() o:Destroy() end) end
+    end
+    task.wait(0.45)
+  end
+  return nil
+end
+
+local function aksTempel(char, acc, id)
+  local handle = acc:FindFirstChild("Handle")
+  if not handle or not handle:IsA("BasePart") then
+    handle = acc:FindFirstChildWhichIsA("BasePart", true)
+    if handle then handle.Name = "Handle" end
+  end
+  if not handle then return false end
+  for _, p in ipairs(acc:GetDescendants()) do
+    if p:IsA("BasePart") then
+      p.CanCollide = false
+      pcall(function() p.Massless = true end)
+      pcall(function() p.CanQuery = false end)
+      pcall(function() p.CanTouch = false end)
+    end
+  end
+  handle.CanCollide = false
+  pcall(function() handle.Massless = true end)
+  pcall(function() handle.CanQuery = false end)
+  pcall(function() handle.CanTouch = false end)
+  local accAtt = handle:FindFirstChildOfClass("Attachment")
+  local targetPart, targetAtt = nil, nil
+  if accAtt then
+    for _, part in ipairs(char:GetChildren()) do
+      if part:IsA("BasePart") then
+        local f = part:FindFirstChild(accAtt.Name)
+        if f and f:IsA("Attachment") then
+          targetPart, targetAtt = part, f
+          break
+        end
+      end
+    end
+  end
+  if not targetPart then
+    targetPart = char:FindFirstChild("Head")
+      or char:FindFirstChild("UpperTorso")
+      or char:FindFirstChild("Torso")
+      or char:FindFirstChild("HumanoidRootPart")
+  end
+  if not targetPart then return false end
+  acc.Parent = char
+  if accAtt and targetAtt then
+    handle.CFrame = targetPart.CFrame * targetAtt.CFrame * accAtt.CFrame:Inverse()
+  else
+    handle.CFrame = targetPart.CFrame * CFrame.new(0, 0.5, 0)
+  end
+  local weld = Instance.new("WeldConstraint")
+  weld.Name = "SilauAccWeld_" .. tostring(id)
+  weld.Part0 = targetPart
+  weld.Part1 = handle
+  weld.Parent = handle
+  return true
+end
+
+aksPasangSatu = function(id, char)
+  char = char or getChar()
+  local hum = char and char:FindFirstChildOfClass("Humanoid")
+  if not char or not hum or hum.Health <= 0 then return false end
+  if char:FindFirstChild(AKS_AWALAN .. tostring(id)) then return true end
+  if (AKS_COBA[id] or 0) >= 200 then return false end
+  AKS_COBA[id] = (AKS_COBA[id] or 0) + 1
+  local tmpl = aksMuat(id)
+  if not tmpl then
+    AKS_GAGAL[id] = true
+    if aksUpdateRow then aksUpdateRow(id) end
+    return false
+  end
+  AKS_GAGAL[id] = nil
+  local ok = false
+  local acc = tmpl:Clone()
+  if acc then
+    acc.Name = AKS_AWALAN .. tostring(id)
+    ok = aksTempel(char, acc, id)
+    if ok then
+      AKS_TERPASANG[id] = acc
+    else
+      pcall(function() acc:Destroy() end)
+    end
+  end
+  if aksUpdateRow then aksUpdateRow(id) end
+  return ok
+end
+
+local function aksLepas(id)
+  local char = getChar()
+  if char then
+    local ada = char:FindFirstChild(AKS_AWALAN .. tostring(id))
+    if ada then pcall(function() ada:Destroy() end) end
+  end
+  AKS_TERPASANG[id] = nil
+end
+
+aksUpdateRow = function(id)
+  local r = AKS_ROW[id]
+  if not r or not r.tombol or not r.tombol.Parent then return end
+  local aktif = (AKS_AKTIF[id] == true)
+  r.tombol.Text = aktif and "ON" or "OFF"
+  r.tombol.BackgroundColor3 = aktif and Warna.Hijau or Warna.AbuGelap
+  local s, c = "-", Warna.AbuTeks
+  if AKS_GAGAL[id] then
+    s, c = "gagal load", Warna.Merah
+  elseif AKS_TERPASANG[id] then
+    s, c = "terpasang", Warna.Hijau2
+  elseif AKS_TEMPLATE[id] then
+    s, c = "siap", Warna.Biru
+  end
+  if r.stat then
+    r.stat.Text = s
+    r.stat.TextColor3 = c
+  end
+end
+
+toggleAks = function(id, on)
+  AKS_AKTIF[id] = on and true or nil
+  aksUpdateRow(id)
+  if on then
+    task.spawn(function()
+      local ok = aksPasangSatu(id, nil)
+      if ok then
+        toast("Aksesoris terpasang (visual client)", Warna.Hijau)
+      else
+        toast("Aksesoris gagal dimuat — coba OFF lalu ON lagi", Warna.Merah)
+      end
+    end)
+  else
+    aksLepas(id)
+  end
+end
+
+aksSemua = function(on)
+  task.spawn(function()
+    for _, it in ipairs(AKS_LIST) do
+      AKS_AKTIF[it.id] = on and true or nil
+      aksUpdateRow(it.id)
+      if on then
+        aksPasangSatu(it.id, nil)
+        task.wait(0.15)
+      else
+        aksLepas(it.id)
+      end
+    end
+    toast(on and "Semua aksesoris dipakai (visual)" or "Semua aksesoris dilepas",
+      on and Warna.Hijau or Warna.Merah)
+  end)
+end
+
+applyAksChar = function(char)
+  char = char or getChar()
+  if not char then return end
+  table.clear(AKS_COBA)
+  task.spawn(function()
+    for _, it in ipairs(AKS_LIST) do
+      if State.Removed then return end
+      if AKS_AKTIF[it.id] then
+        aksPasangSatu(it.id, char)
+        task.wait(0.2)
+      end
+    end
+  end)
+end
+
+local function aksWatcher(char)
+  if not char then return end
+  catat(char.ChildRemoved:Connect(function(child)
+    if State.Removed then return end
+    local sid = string.match(child.Name, "^SilauAccVisual_(%d+)$")
+    local id = sid and tonumber(sid) or nil
+    if id and AKS_AKTIF[id] then
+      -- PAKSA: dipasang lagi otomatis kalau dihapus script game
+      task.delay(0.2, function()
+        if not State.Removed and AKS_AKTIF[id] and getChar() == char then
+          aksPasangSatu(id, char)
+        end
+      end)
+    end
+  end))
+end
+
+catat(LocalPlayer.CharacterAdded:Connect(function(c)
+  aksWatcher(c)
+  task.delay(1.0, function()
+    if not State.Removed then applyAksChar(c) end
+  end)
+end))
+do
+  local c0 = getChar()
+  if c0 then
+    aksWatcher(c0)
+    task.spawn(function()
+      task.wait(0.8)
+      if not State.Removed then applyAksChar(getChar()) end
+    end)
+  end
+end
 
 -- CHAT COMMAND — /e 1..8 bawaan · /e 9..24 custom (16 emote)
 local function handleEmoteChat(msg)
@@ -1442,7 +1821,7 @@ local function handleEmoteChat(msg)
     return
   end
   if body == "last" or body == "ulang" then
-    if lastEmoteAbsolute then playEmoteSlot(lastEmoteAbsolute)
+    if lastEmoteData then playAbsoluteEmote(lastEmoteData.nama, lastEmoteData.id, lastEmoteAbsolute)
     else emoteStatusSet("Belum ada emote terakhir") end
     return
   end
@@ -1462,6 +1841,115 @@ local function handleEmoteChat(msg)
   emoteStatusSet("Perintah tidak dikenal: /e " .. body .. " — contoh: /e 5, /e stop, /e loop, /e last, /e list")
 end
 catat(LocalPlayer.Chatted:Connect(handleEmoteChat))
+
+-- [SYNC EMOTE PEMAIN] tab PEMAIN — tiru 1 emote yang sedang diputar pemain lain.
+--  • Klik SYNC = mainkan emote yang sama di karakterku (hanya 1 emote).
+--  • Kalau DIA ganti emote → klik SYNC lagi (tidak auto-ikutan).
+--  • Berhenti otomatis saat aku gerak (jalan/lompat) — sama seperti emote biasa.
+--  • H = panggil ulang emote terakhir (dari list sendiri ATAU hasil sync), auto loop.
+local ANIMASI_BAWAAN = {
+  -- animasi inti bawaan Roblox (R6 + R15) — tidak dianggap emote
+  [125750702] = true, [180426354] = true, [180435571] = true, [180435792] = true,
+  [180436148] = true, [180436334] = true, [178130996] = true, [182393478] = true,
+  [507766666] = true, [507766951] = true, [507766388] = true, [507767714] = true,
+  [507765000] = true, [507769652] = true, [507765644] = true, [507764529] = true,
+  [507764045] = true, [2506281703] = true,
+}
+local function ambilEmoteDariPemain(plr)
+  local char = plr and plr.Character
+  local hum = char and char:FindFirstChildOfClass("Humanoid")
+  local animator = hum and hum:FindFirstChildOfClass("Animator")
+  if not animator then return nil end
+  local ok, tracks = pcall(function() return animator:GetPlayingAnimationTracks() end)
+  if not ok or type(tracks) ~= "table" then return nil end
+  local best, bestPrio = nil, -1
+  for _, tr in ipairs(tracks) do
+    local an = tr.Animation
+    local aid = (an and an.AnimationId) or ""
+    local num = tonumber(string.match(aid, "%d+") or "")
+    if num and not ANIMASI_BAWAAN[num] then
+      local prio = 0
+      pcall(function() prio = tr.Priority.Value end)
+      if prio > bestPrio then
+        best, bestPrio = num, prio
+      end
+    end
+  end
+  return best
+end
+
+syncEmotePemain = function(plr)
+  if not plr or not plr.Parent then
+    emoteStatusSet("Pemain sudah keluar dari server")
+    return
+  end
+  local id = ambilEmoteDariPemain(plr)
+  if not id then
+    emoteStatusSet(tostring(plr.Name) .. " tidak sedang memutar emote — sync lagi saat dia emote")
+    toast("Tidak ada emote aktif dari " .. tostring(plr.Name), Warna.Kuning)
+    return
+  end
+  local ok = playAbsoluteEmote("Sync · " .. tostring(plr.DisplayName), id, nil)
+  if ok then
+    toast("Sync emote dari " .. tostring(plr.DisplayName)
+      .. " — tekan H buat panggil ulang", Warna.Hijau)
+  end
+end
+
+refreshPemainList = function()
+  if not pemainList or not pemainList.Parent then return end
+  for _, ch in ipairs(pemainList:GetChildren()) do
+    if ch:IsA("Frame") then ch:Destroy() end
+  end
+  local n = 0
+  for _, plr in ipairs(Players:GetPlayers()) do
+    if plr ~= LocalPlayer then
+      n = n + 1
+      local row = buat("Frame", {
+        BackgroundColor3 = Warna.AbuItem,
+        Size = UDim2.new(1, 0, 0, 34),
+        LayoutOrder = n,
+      }, pemainList)
+      buat("UICorner", {CornerRadius = UDim.new(0, 10)}, row)
+      buat("UIStroke", {Color = Warna.Card2, Thickness = 1, Transparency = 0.25}, row)
+      buat("TextLabel", {
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 12, 0, 0),
+        Size = UDim2.new(1, -108, 1, 0),
+        FontFace = fnt("med"),
+        TextSize = 12,
+        TextColor3 = Warna.TeksGelap,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextTruncate = Enum.TextTruncate.AtEnd,
+        Text = tostring(plr.DisplayName) .. " (@" .. tostring(plr.Name) .. ")",
+      }, row)
+      local btn = buat("TextButton", {
+        BackgroundColor3 = Warna.Hijau2,
+        Size = UDim2.new(0, 82, 0, 24),
+        Position = UDim2.new(1, -92, 0.5, -12),
+        FontFace = fnt("bold"),
+        TextSize = 12,
+        TextColor3 = Warna.Putih,
+        Text = "SYNC",
+        AutoButtonColor = false,
+      }, row)
+      buat("UICorner", {CornerRadius = UDim.new(0, 7)}, btn)
+      efekTombol(btn, 1.03)
+      btn.MouseButton1Click:Connect(function()
+        ripple(btn, Warna.Putih)
+        syncEmotePemain(plr)
+      end)
+    end
+  end
+  if pemainStatus and pemainStatus.Parent then
+    pemainStatus.Text = (n == 0)
+      and "Belum ada pemain lain di server ini"
+      or (tostring(n) .. " pemain di server — klik SYNC buat tiru emote yang sedang dia pakai")
+  end
+end
+catat(Players.PlayerAdded:Connect(function() task.defer(refreshPemainList) end))
+catat(Players.PlayerRemoving:Connect(function() task.defer(refreshPemainList) end))
+refreshPemainList()
 
 local function buildFX()
   local footer = buat("Frame", {
@@ -2779,12 +3267,25 @@ end
   end)
   for key, fn in pairs(ModeDots) do fn(key == State.PipeMode) end
   refreshList()
-  -- kode tunggal: langsung dimuat saat script jalan — tabung dari kode otomatis "dipanggil"
+  -- 2 kode simpanan: langsung dimuat saat script jalan — tabung dari kode otomatis "dipanggil"
   State.CloudCode = State.Kode
   State.CloudKind = (State.Kode:sub(1, 3) == "jb-") and "jsonblob" or "textdb"
   if codeBox then codeBox.Text = tostring(State.Kode or "") end
   task.delay(1.0, function()
-    if not State.Removed then importCloud(State.Kode, true) end
+    if State.Removed then return end
+    for _, kd in ipairs(CFG.KODE_SIMPANAN) do
+      if State.Removed then return end
+      pcall(function() importCloud(kd, true) end)
+      task.wait(0.8)
+    end
+    if State.Kode and State.Kode ~= "" then
+      local sudah = false
+      for _, kd in ipairs(CFG.KODE_SIMPANAN) do
+        if kd == State.Kode then sudah = true end
+      end
+      if not sudah then pcall(function() importCloud(State.Kode, true) end) end
+    end
+    toast("Kode simpanan dipanggil: " .. CFG.KODE_SIMPANAN[1] .. " + " .. CFG.KODE_SIMPANAN[2], Warna.Ungu)
   end)
   task.delay(0.15, function()
     local okG, errG = pcall(bukaGui)
@@ -2792,8 +3293,7 @@ end
       warn(TAG .. " bukaGui error: " .. tostring(errG))
     end
   end)
-  toast("Silau ft. Sathi' siap — kode " .. tostring(State.Kode or "?")
-    .. " dimuat otomatis (maks " .. CFG.MAX_TUBES .. " tabung)", Warna.Ungu)
+  toast("Silau ft. Sathi' siap — 2 kode simpanan + tab ACC (aksesoris) + tab PEMAIN (sync emote)", Warna.Ungu)
 end
 initLogic()
 GENVS.ICEPIPE_API = {
@@ -3475,6 +3975,14 @@ local function initSilau()
   end
   unloadExtras = function()
     pcall(function() stopAbsoluteEmote("script dihapus") end)
+    pcall(function()
+      local c0 = LocalPlayer.Character
+      if c0 then
+        for _, ch in ipairs(c0:GetChildren()) do
+          if string.sub(ch.Name, 1, #AKS_AWALAN) == AKS_AWALAN then ch:Destroy() end
+        end
+      end
+    end)
     pcall(setFeature, "Moon", false, true)
     pcall(setFeature, "Tengah", false, true)
     pcall(setFeature, "Hide", false, true)
@@ -3570,7 +4078,7 @@ local function initSilau()
     elseif kc == Enum.KeyCode.X then
       setFeature("Tangga", not State.TanggaOn)
     elseif kc == Enum.KeyCode.H then
-      if lastEmoteAbsolute then playEmoteSlot(lastEmoteAbsolute)
+      if lastEmoteData then playAbsoluteEmote(lastEmoteData.nama, lastEmoteData.id, lastEmoteAbsolute)
       else emoteStatusSet("H: belum ada emote terakhir — putar satu dulu") end
     end
   end))
